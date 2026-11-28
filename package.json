@@ -14,7 +14,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed-catalogue": "tsx prisma/seed-catalogue.ts",
     "test": "tsx --test tests/security-primitives.test.ts tests/media-access-policy.test.ts tests/media-playback-service.test.ts tests/video-player-contract.test.ts tests/cloudflare-stream.test.ts tests/playback-grant.test.ts tests/resend-email.test.ts",
-    "test:integration": "tsx --test tests/*.integration.test.ts",
+    "test:integration": "tsx --test --test-concurrency=1 tests/*.integration.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:playback": "playwright test --config=playwright.playback.config.ts"
   },
@@ -50,5 +50,8 @@
     "typescript": "^5.7.2",
     "@types/bcryptjs": "^2.4.6",
     "@playwright/test": "^1.55.0"
+  },
+  "engines": {
+    "node": ">=20.10.0"
   }
 }

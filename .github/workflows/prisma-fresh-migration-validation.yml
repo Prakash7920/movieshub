@@ -1,19 +1,6 @@
 name: Fresh Prisma Migration Validation
 
 on:
-  push:
-    branches:
-      - phase-5/consolidated-security-ops
-    paths:
-      - '.github/workflows/prisma-fresh-migration-validation.yml'
-      - 'prisma/migrations/**'
-      - 'prisma/schema.prisma'
-      - 'tests/media-control-plane.test.ts'
-      - 'tests/creator-rights-review.integration.test.ts'
-      - 'tests/media-technical-review.integration.test.ts'
-      - 'tests/media-content-review.integration.test.ts'
-      - 'package.json'
-      - 'package-lock.json'
   pull_request:
     branches:
       - main
@@ -39,8 +26,8 @@ concurrency:
 jobs:
   migrate-empty-postgres:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/phase-5/consolidated-security-ops') ||
-      (github.event_name == 'pull_request' && github.head_ref == 'phase-5/consolidated-security-ops')
+      (github.event_name == 'pull_request' && github.head_ref == 'phase-5/consolidated-security-ops') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/phase-5/consolidated-security-ops')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

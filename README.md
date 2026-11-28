@@ -25,7 +25,7 @@ The canonical milestones, current PASS/PARTIAL/BLOCKED states, blockers, and fin
 
 ## Local development
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 20.10 or newer.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local`.
 4. Create a dedicated development PostgreSQL database and set `DATABASE_URL` and `DIRECT_URL`.

@@ -76,3 +76,12 @@ Design target: **premium, cinematic, Indian-language OTT experience** with a con
 5. Responsive, accessibility, localization and visual-regression acceptance.
 
 This is a design/acceptance brief only. No UX/UI component or customer-facing behavior is changed by this cleanup commit.
+
+
+## Integration test and CI reliability follow-up
+
+- The full validation for commit `f7a69c0d3bbbdbed2804ea3cd572e64c88b8af9a` exposed one intermittent C3-I5 integration failure: the test transaction hit a PostgreSQL serialization/write conflict while other integration test files were running.
+- Node.js 20.20.2 CLI documents that the test runner executes up to `os.availableParallelism() - 1` files concurrently by default; `--test-concurrency` is supported from Node 20.10.0. The shared-database integration suite is now configured with `--test-concurrency=1`.
+- The package engine floor is now Node.js `>=20.10.0`, and README setup instructions match.
+- Fresh migration validation now runs on PRs (and manual dispatch) rather than on both branch push and PR synchronization. This removes duplicate runs for every commit in the existing PR while preserving a manual option.
+- Acceptance for this reliability correction: fresh migration validation and the full integration/unit/typecheck/build/browser validation must pass on the exact commit.
