@@ -122,6 +122,7 @@ function verifyTechnicalReviewAttempts(rows) {
 
 function verifyEarlierC3I6Migrations(rows) {
   for (const [name, info] of Object.entries(KNOWN_MIGRATIONS)) {
+    if (name === "20261128130000_media_technical_review") continue;
     const attempts = rowsFor(rows, name);
     assert(attempts.length === 1, name + " must have exactly one ledger row.");
     requireSingleApplied(rows, name, info.applied);
