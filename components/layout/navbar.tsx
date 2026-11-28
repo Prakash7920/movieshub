@@ -92,7 +92,7 @@ export function Navbar() {
           />
         </Link>
 
-        <nav aria-label={t.primaryNavigation} className="hidden items-center gap-2 md:flex">
+        <nav aria-label={t.primaryNavigation} className="hidden items-center gap-2 lg:flex">
           {navItems.map(({ href, labelKey, icon: Icon }) => (
             <Link
               key={href}
@@ -110,7 +110,7 @@ export function Navbar() {
           <button
             ref={mobileMenuButtonRef}
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:border-red-400 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition hover:border-red-400 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 lg:hidden"
             aria-label={isMobileMenuOpen ? t.closeNavigationMenu : t.openNavigationMenu}
             aria-controls="mobile-primary-navigation"
             aria-expanded={isMobileMenuOpen}
@@ -144,7 +144,7 @@ export function Navbar() {
         id="mobile-primary-navigation"
         aria-label={t.mobilePrimaryNavigation}
         hidden={!isMobileMenuOpen}
-        className="page-shell border-t border-white/10 pb-4 pt-3 md:hidden"
+        className="page-shell border-t border-white/10 pb-4 pt-3 lg:hidden"
       >
         <div className="grid gap-1">
           {navItems.map(({ href, labelKey, icon: Icon }) => (
