@@ -10,7 +10,7 @@ export function VideoCard({ video }: { video: DemoVideo }) {
       <Link
         href={`/videos/${video.id}`}
         className="video-thumb-link"
-        aria-label={`Open sample video: ${video.title}, ${video.artLabel}, ${video.duration}, sample`}
+        aria-label={`Open sample video: ${video.title}, ${video.artLabel}, ${video.duration}, SAMPLE`}
       >
         <div className="video-thumb" style={{ background: video.gradient }} aria-hidden="true">
           <div className="thumb-glow" />
