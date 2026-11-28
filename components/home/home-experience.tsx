@@ -14,7 +14,7 @@ type HomeMovie = {
   descriptionEn: string;
   descriptionTa: string;
   posterUrl: string;
-  backdropUrl: string | null;
+  backdropUrl: string;
   language: string;
   releaseYear: number;
   runtimeMinutes: number;
@@ -41,7 +41,8 @@ function isHomeMovie(value: unknown): value is HomeMovie {
     typeof movie.releaseYear === "number" &&
     typeof movie.runtimeMinutes === "number" &&
     typeof movie.genre === "string" &&
-    typeof movie.isFeatured === "boolean"
+    typeof movie.isFeatured === "boolean" &&
+    typeof movie.backdropUrl === "string"
   );
 }
 

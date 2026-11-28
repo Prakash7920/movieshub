@@ -58,8 +58,9 @@ test("home experience presents a territory-filtered featured story and responsiv
   await expect(page.locator(".home-film-card")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 
-  await page.setViewportSize({ width: 1440, height: 960 });
   await expect(page.locator(".home-hero__art")).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect(page.locator(".home-hero__art")).toBeVisible();
   await expect(page.locator(".home-film-card")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 });
