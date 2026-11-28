@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 
 export function SectionPlaceholder({ title, description, phase }: {
@@ -13,7 +14,7 @@ export function SectionPlaceholder({ title, description, phase }: {
         <span className="status-dot" />
         This area is planned, not active. No uploads, playback, or creator actions are simulated.
       </div>
-      <a href="/" className="placeholder-link">Back to discovery <ArrowUpRight size={16} /></a>
+      <Link href="/" className="placeholder-link">Back to discovery <ArrowUpRight size={16} /></Link>
     </section>
   );
 }
