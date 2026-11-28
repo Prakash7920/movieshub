@@ -1,6 +1,9 @@
 # NexaFilm Production Readiness Audit
 
-Last reviewed: 2026-11-16
+> **Historical snapshot — 2026-11-16.** This file records a point-in-time source/configuration review only. It is not the current production-readiness verdict and must not be used as release approval. The current milestone status, later implementation evidence, and open blockers are maintained in the [canonical NexaFilm roadmap](docs/ROADMAP.md). No Production release is implied by this historical review.
+
+
+Originally reviewed: 2026-11-16
 Scope: repository source and CI evidence on `phase-5/consolidated-security-ops`. This is a code/configuration review, not proof of a live Production deployment.
 
 ## Executive summary
