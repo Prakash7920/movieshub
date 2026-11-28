@@ -39,7 +39,7 @@ export default function VerifyEmailPage() {
         <h1 className="text-3xl font-bold text-white">Email verification</h1>
         <p role="status" aria-live="polite" className="mt-5 text-gray-300">{message}</p>
         {status !== "loading" && (
-          <Link href={status === "success" ? "/auth/login" : "/auth/resend-verification"} className="mt-8 inline-flex rounded-xl bg-red-600 px-5 py-3 font-medium text-white hover:bg-red-500">
+          <Link href={status === "success" ? "/auth/login" : "/auth/resend-verification"} className="mt-8 inline-flex rounded-xl bg-lime-300 text-[#10150b] px-5 py-3 font-medium text-white hover:bg-lime-200">
             {status === "success" ? "Continue to login" : "Try again"}
           </Link>
         )}

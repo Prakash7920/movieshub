@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/providers/language-provider";
 import { getTranslations } from "@/lib/translations";
@@ -102,7 +103,7 @@ export function AccountSettingsForm({
           maxLength={80}
           autoComplete="name"
           required
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-red-400"
+          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-lime-300"
         />
         <p className="mt-2 text-xs text-gray-500">{t.displayNameHelper}</p>
       </div>
@@ -116,7 +117,7 @@ export function AccountSettingsForm({
           name="languagePreference"
           value={languagePreference}
           onChange={(event) => setLanguagePreference(event.target.value as LanguagePreference)}
-          className="w-full rounded-xl border border-white/10 bg-[#151515] px-4 py-3 text-white outline-none transition focus:border-red-400"
+          className="w-full rounded-xl border border-white/10 bg-[#151515] px-4 py-3 text-white outline-none transition focus:border-lime-300"
         >
           <option value="en">English</option>
           <option value="ta">தமிழ் (Tamil)</option>
@@ -139,13 +140,13 @@ export function AccountSettingsForm({
         <button
           type="submit"
           disabled={isSaving}
-          className="inline-flex items-center justify-center rounded-full bg-red-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center justify-center rounded-full bg-lime-300 px-6 py-3 text-sm font-semibold text-[#10150b] transition hover:bg-lime-200 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSaving ? t.savingSettings : t.saveSettings}
         </button>
-        <a href="/auth/forgot-password" className="text-sm text-gray-300 underline decoration-white/30 underline-offset-4 hover:text-white">
+        <Link href="/auth/forgot-password" className="text-sm text-gray-300 underline decoration-white/30 underline-offset-4 hover:text-white">
           {t.resetPassword}
-        </a>
+        </Link>
       </div>
     </form>
   );

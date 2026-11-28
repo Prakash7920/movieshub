@@ -112,7 +112,7 @@ export function RegisterForm() {
       </div>
 
       {serverError ? (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-lime-300">
           {serverError}
         </p>
       ) : null}
@@ -131,7 +131,7 @@ export function RegisterForm() {
         </div>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} className="w-full bg-red-600 hover:bg-red-500">
+      <Button type="submit" disabled={isSubmitting} className="w-full bg-lime-300 text-[#10150b] hover:bg-lime-200">
         {isSubmitting ? "Creating account..." : "Create account"}
       </Button>
     </form>

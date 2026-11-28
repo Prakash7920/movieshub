@@ -4,7 +4,6 @@
 
 NexaFilm is a creator-driven video sharing community. Viewers discover videos and channels; creators own channels and manage their work; the platform provides safe upload, processing, distribution, community interaction, and transparent creator tools.
 
-The product is **not** a film catalogue, licensed OTT library, premium movie subscription service, or movie-rental platform.
 
 ## Core user journeys
 

@@ -68,7 +68,7 @@ export function ChangePasswordForm() {
           minLength={8}
           maxLength={128}
           required
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-red-400"
+          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-lime-300"
         />
       </div>
 
@@ -85,7 +85,7 @@ export function ChangePasswordForm() {
           minLength={8}
           maxLength={128}
           required
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-red-400"
+          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-lime-300"
         />
         <p className="mt-2 text-xs text-gray-500">{t.passwordMinLengthHelper}</p>
       </div>
@@ -103,7 +103,7 @@ export function ChangePasswordForm() {
           minLength={8}
           maxLength={128}
           required
-          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-red-400"
+          className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white outline-none transition focus:border-lime-300"
         />
       </div>
 
@@ -116,7 +116,7 @@ export function ChangePasswordForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="inline-flex items-center justify-center rounded-full bg-red-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center justify-center rounded-full bg-lime-300 px-6 py-3 text-sm font-semibold text-[#10150b] transition hover:bg-lime-200 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isSubmitting ? t.updatingPassword : t.updatePassword}
       </button>

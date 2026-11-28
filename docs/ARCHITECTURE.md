@@ -18,7 +18,7 @@
 
 ## Database migration boundary
 
-The previous OTT migration history is removed from this rebuild branch. It remains in Git history for historical traceability only. The old OTT Neon database is not reused, reset, migrated, or deleted by this code cleanup. A new empty video-platform database and a fresh migration baseline must be provisioned and validated in a separate checkpoint before any database deployment.
+The video platform uses a dedicated database and a fresh migration baseline. Historical repository history is retained for traceability, but no existing project database is reused, reset, migrated, or deleted by this code cleanup. Provision and validate a new empty database in a separate checkpoint before any database deployment.
 
 ## Provider selection
 

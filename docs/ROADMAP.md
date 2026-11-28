@@ -1,6 +1,6 @@
 # NexaFilm — Creator Video Platform Roadmap
 
-**This is the single canonical roadmap for the new product.** The former OTT roadmap is retired in this branch.
+**This is the single canonical roadmap and source of truth for NexaFilm.**
 
 - Product: creator-driven video sharing platform
 - Repository: `Prakash7920/movieshub`
@@ -10,7 +10,7 @@
 
 ## Product goal
 
-Build a reliable video community where viewers discover content and creators own channels, upload videos, build audiences, and interact safely. The product is inspired by the category of YouTube-like creator platforms; it is not an OTT catalogue or movie-subscription service.
+Build a reliable video community where viewers discover content and creators own channels, upload videos, build audiences, and interact safely. The product follows the creator-driven video-sharing model: channels, videos, community interaction, discovery and creator tools.
 
 ## Delivery rules
 
@@ -22,18 +22,18 @@ Build a reliable video community where viewers discover content and creators own
 - No Production changes, paid provider resources, uploads, payments, public playback, or data migration without separate scoped approval.
 - Demo data must be labelled; mock behavior must never be described as live functionality.
 
-## Phase 0 — Retire OTT and establish the new product base
-**Status: IN PROGRESS**
+## Phase 0 — Repository reset and new product foundation
+**Status: IMPLEMENTED — PR review pending**
 
-1. Replace movie/OTT product language and customer routes with video-platform concepts.
-2. Remove movie catalogue, film licensing, OTT subscriptions, Razorpay checkout, Cloudflare Stream-specific code, and old playback/recommendation flows from the new branch.
-3. Retain only reusable identity, account security, validation, audit, email, and developer tooling.
-4. Replace OTT Prisma models and migrations with a clean video-platform data model and a new migration baseline.
-5. Replace all old roadmap and README material with the new product specification.
-6. Verify no OTT product routes, models, provider integrations, or user-facing copy remain in the new branch.
-7. Keep prior Git history and old branches untouched for rollback/evidence; do not reuse the old OTT database.
+1. Replace the previous product surface with the new creator-video experience.
+2. Remove obsolete application routes, data models, provider adapters, payment flows, seeds, tests and documentation from the rebuild branch.
+3. Retain only reusable identity, account security, validation, audit, email and developer foundations.
+4. Establish a clean video-platform Prisma schema and a fresh migration baseline.
+5. Publish one canonical product vision, architecture and roadmap.
+6. Verify that the rebuild source tree contains only current video-platform routes, models and reusable foundations.
+7. Preserve repository history for rollback; use a new dedicated database for the video platform.
 
-**Exit criteria:** source-tree audit shows no movie/licensing/OTT subscription/Razorpay/Cloudflare Stream feature code; new schema validates; clean CI passes; legacy production/preview resources remain untouched.
+**Exit criteria:** source-tree audit passes; new schema validates and its fresh baseline applies in disposable CI; tests, TypeScript and build pass; existing databases and deployment resources remain untouched.
 
 ## Phase 1 — Product design system and core viewer experience
 **Status: NOT STARTED**
@@ -124,8 +124,16 @@ Build a reliable video community where viewers discover content and creators own
 
 **Acceptance:** separate architecture and cost review; safety controls and operational exercises before launch.
 
-## Current single task
+## Phase 0.1 — Repository reset and first video-community shell
+**Implementation: PASS — PR #20 review pending.**
 
-**Phase 0.1 — Produce the clean YouTube-style product tree.** Remove OTT-specific routes, models, services, provider integrations, seed data and documentation from the rebuild branch while retaining only the generic identity/security foundation. Add the new canonical README, architecture, product vision, roadmap, and a clearly-labelled preview feed shell.
+- Replaced the application source tree with creator-video platform routes, a fresh Prisma schema and a new migration baseline.
+- Retained generic account identity, authentication, email, rate limiting, audit, localization and backup-key foundations.
+- Added an original dark/lime responsive discovery shell, sample-only feed, search/category controls, creator-studio/shorts/following placeholders, and a sample watch detail state.
+- The sample feed is visual scaffolding only: no media is streamed and no real creator metrics are claimed.
+- Validation on commit `b80ca339474ab4bda71ca227eb89ebda0756d46f`: Prisma validate, Prisma generate, fresh migration deploy/status on disposable PostgreSQL, unit/security/email tests, TypeScript and Next.js build all PASS. GitHub Actions run [#46184501274](https://github.com/Prakash7920/movieshub/actions/runs/46184501274). Vercel Preview deployment READY at [movieshub-796fekenf-nexa-cead.vercel.app](https://movieshub-796fekenf-nexa-cead.vercel.app) for the same commit.
+- No existing database was modified, no provider was selected, and no uploads, playback, payments or publication were enabled.
 
-No new database is provisioned, no old database is reused, and no external media provider is activated in Phase 0.1.
+**Next single task after PR #20 is accepted:** Phase 1.1 — finalize the original visual design system and responsive viewer home/search/channel-page UX with mobile and desktop acceptance tests.
+
+A new video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database in a future, separately scoped checkpoint.
