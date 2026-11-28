@@ -219,11 +219,15 @@ BEGIN
     FROM "MediaTechnicalReview"
     WHERE "assetVersionId" = NEW."id";
 
-    IF decision_status IS NULL OR decision_status <> CASE
-      WHEN NEW."status" = 'READY_FOR_REVIEW' THEN 'APPROVED'::"MediaTechnicalReviewStatus"
-      ELSE 'REJECTED'::"MediaTechnicalReviewStatus"
-    END THEN
+    IF decision_status IS NULL THEN
       RAISE EXCEPTION 'Asset cannot leave TECHNICAL_REVIEW without its matching human technical decision'
+        USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF (NEW."status" = 'READY_FOR_REVIEW' AND decision_status <> 'APPROVED')
+      OR (NEW."status" = 'REJECTED' AND decision_status <> 'REJECTED')
+    THEN
+      RAISE EXCEPTION 'Asset technical decision does not match the requested asset state'
         USING ERRCODE = 'check_violation';
     END IF;
   END IF;
