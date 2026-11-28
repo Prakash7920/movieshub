@@ -59,10 +59,20 @@ test("home experience presents a territory-filtered featured story and responsiv
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 
   await expect(page.locator(".home-hero__art")).toBeHidden();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.locator(".home-hero__art")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+
   await page.setViewportSize({ width: 1440, height: 960 });
   await expect(page.locator(".home-hero__art")).toBeVisible();
   await expect(page.locator(".home-film-card")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const transitionDuration = await page.locator(".home-film-card__poster img").first().evaluate(
+    (element) => getComputedStyle(element).transitionDuration,
+  );
+  expect(transitionDuration).toBe("0s");
 });
 
 test("home experience keeps the cinematic brand fallback when no catalogue titles are returned", async ({ page }) => {

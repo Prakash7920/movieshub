@@ -133,7 +133,7 @@ export function HomeExperience() {
           <div className="home-hero__content">
             <div className="home-hero__copy">
               <p className="home-eyebrow">
-                {featured ? t.homeFeaturedEyebrow : t.homeEyebrow}
+                {featured?.isFeatured ? t.homeFeaturedEyebrow : t.homeEyebrow}
               </p>
               <h1 id="home-hero-title" className="home-hero__title">
                 {featured ? titleFor(featured) : t.homeHeroTitle}
