@@ -427,3 +427,154 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .video-card, .video-thumb, .creator-avatar { transition: none !important; }
 }
+
+
+/* Phase 1.2 — sample-only video detail and truthful watch state. */
+.video-detail-navigation { margin-bottom: 18px; }
+.video-player-placeholder {
+  min-height: 250px;
+  aspect-ratio: 16 / 9;
+  max-height: 620px;
+  padding: clamp(18px, 4vw, 42px);
+}
+.video-player-placeholder-inner { width: min(100%, 560px); }
+.video-playback-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(197,243,107,.25);
+  border-radius: 15px;
+  color: var(--accent);
+  background: rgba(197,243,107,.08);
+}
+.video-playback-kicker {
+  margin: 2px 0 0 !important;
+  color: var(--accent) !important;
+  font-size: 10px !important;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.video-player-placeholder-inner h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(19px, 2.5vw, 27px);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+.video-player-placeholder-inner p:not(.video-playback-kicker):not(.video-playback-status) {
+  max-width: 460px;
+  margin: 0;
+}
+.video-playback-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  margin: 4px 0 0 !important;
+  padding: 6px 11px;
+  border: 1px solid rgba(197,243,107,.2);
+  border-radius: 999px;
+  color: #d8e8bd !important;
+  background: rgba(197,243,107,.07);
+  font-size: 10px !important;
+  font-weight: 800;
+}
+.video-detail-header { padding: 25px 2px 0; }
+.video-detail-eyebrow {
+  margin: 0 0 8px !important;
+  color: var(--accent) !important;
+  font-size: 10px !important;
+  font-weight: 900;
+  letter-spacing: .16em;
+}
+.video-detail-header h1 {
+  max-width: 900px;
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
+  font-size: clamp(25px, 3.4vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+.video-detail-creator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.video-detail-creator-avatar {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 50%;
+  color: white;
+  font-size: 11px;
+  font-weight: 900;
+}
+.video-detail-creator-copy { display: grid; gap: 3px; }
+.video-detail-creator-copy > span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.video-detail-creator-copy a {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 800;
+}
+.video-detail-creator-copy a:hover { color: var(--accent); }
+.video-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.video-detail-meta > div { display: grid; gap: 5px; min-width: 0; }
+.video-detail-meta dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.video-detail-meta dd {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.video-detail-description { max-width: 820px; margin: 22px 2px 0; }
+.video-detail-description h2 {
+  margin: 0 0 8px;
+  color: var(--foreground);
+  font-size: 17px;
+  letter-spacing: -.02em;
+}
+.video-detail-description > p:not(.sample-notice) {
+  margin: 0;
+  color: #9ba6a8;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.video-detail-description .sample-notice { margin-top: 18px; }
+
+@media (max-width: 900px) {
+  .video-detail-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .video-detail { min-width: 0; }
+  .video-player-placeholder { min-height: 215px; border-radius: 16px; }
+  .video-detail-header { padding-top: 20px; }
+  .video-detail-header h1 { margin-bottom: 15px; }
+  .video-detail-meta { gap: 14px 10px; padding: 15px 0; }
+  .video-detail-description { margin-top: 18px; }
+}

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { demoVideos } from "../lib/demo-videos";
 import {
   getDemoChannelByCreator,
+  getDemoVideoById,
   getDemoChannelByHandle,
   searchDemoVideos,
 } from "../lib/demo-discovery";
@@ -32,4 +33,22 @@ test("topic filters and search terms combine without exposing unrelated samples"
   assert.deepEqual(searchDemoVideos("", "Music").map((video) => video.id), ["sample-03"]);
   assert.deepEqual(searchDemoVideos("Chennai", "Technology"), []);
   assert.equal(searchDemoVideos("", "For you").length, demoVideos.length);
+});
+
+test("video detail lookup resolves exact sample IDs and rejects unknown IDs", () => {
+  for (const video of demoVideos) {
+    assert.equal(getDemoVideoById(video.id), video);
+  }
+
+  assert.equal(getDemoVideoById("not-a-video"), null);
+  assert.equal(getDemoVideoById("../account/settings"), null);
+});
+
+test("every sample video has the detail metadata required by the watch page", () => {
+  for (const video of demoVideos) {
+    assert.ok(video.category.trim(), `Missing category for ${video.id}`);
+    assert.ok(video.duration.trim(), `Missing duration for ${video.id}`);
+    assert.ok(video.creatorHandle.trim(), `Missing creator handle for ${video.id}`);
+    assert.ok(video.description.trim(), `Missing description for ${video.id}`);
+  }
 });

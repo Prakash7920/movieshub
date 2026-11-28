@@ -68,6 +68,10 @@ const channelProfiles = [
   },
 ] as const;
 
+export function getDemoVideoById(videoId: string): DemoVideo | null {
+  return demoVideos.find((video) => video.id === videoId) ?? null;
+}
+
 export function getDemoChannelByHandle(handle: string): DemoChannel | null {
   const profile = channelProfiles.find((channel) => channel.handle === handle);
   if (!profile) return null;
