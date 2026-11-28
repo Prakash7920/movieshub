@@ -12,6 +12,7 @@ on:
       - 'tests/creator-rights-review.integration.test.ts'
       - 'tests/media-technical-review.integration.test.ts'
       - 'tests/media-content-review.integration.test.ts'
+      - 'tests/media-content-review.integration.test.ts'
       - 'package.json'
       - 'package-lock.json'
   pull_request:
@@ -24,6 +25,7 @@ on:
       - 'tests/media-control-plane.test.ts'
       - 'tests/creator-rights-review.integration.test.ts'
       - 'tests/media-technical-review.integration.test.ts'
+      - 'tests/media-content-review.integration.test.ts'
       - 'package.json'
       - 'package-lock.json'
   workflow_dispatch:
