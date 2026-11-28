@@ -409,31 +409,3 @@ $$;
 CREATE TRIGGER "MediaAssetVersion_content_decision_gate"
   BEFORE UPDATE OF "status" ON "MediaAssetVersion"
   FOR EACH ROW EXECUTE FUNCTION "guard_media_asset_version_content_decision"();
-
-
--- Extend the existing one-way asset state machine for the new, separately gated
--- human content-approval state. The following content-decision trigger still
--- requires a matching APPROVED MediaContentReview for this exact asset version.
-CREATE OR REPLACE FUNCTION "guard_media_asset_version_status_transition"()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-BEGIN
-  IF NEW."status" IS NOT DISTINCT FROM OLD."status" THEN
-    RETURN NEW;
-  END IF;
-
-  IF NOT (
-    (OLD."status" = 'QUARANTINED' AND NEW."status" IN ('PROCESSING', 'REJECTED', 'FAILED', 'TAKEDOWN_PENDING'))
-    OR (OLD."status" = 'PROCESSING' AND NEW."status" IN ('TECHNICAL_REVIEW', 'REJECTED', 'FAILED', 'TAKEDOWN_PENDING'))
-    OR (OLD."status" = 'TECHNICAL_REVIEW' AND NEW."status" IN ('READY_FOR_REVIEW', 'REJECTED', 'FAILED', 'TAKEDOWN_PENDING'))
-    OR (OLD."status" = 'READY_FOR_REVIEW' AND NEW."status" IN ('CONTENT_APPROVED', 'REJECTED', 'TAKEDOWN_PENDING'))
-    OR (OLD."status" = 'CONTENT_APPROVED' AND NEW."status" = 'TAKEDOWN_PENDING')
-    OR (OLD."status" = 'TAKEDOWN_PENDING' AND NEW."status" = 'REMOVED')
-  ) THEN
-    RAISE EXCEPTION 'Invalid media asset version status transition: % -> %', OLD."status", NEW."status'
-      USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NEW;
-END;
-$$;

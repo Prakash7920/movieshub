@@ -36,6 +36,8 @@ The initial creator pilot excludes A-rated content. A-rated records may be docum
 
 ## Fail-closed database and application rules
 
+The C3-I6 migration history is append-only. The already-applied `20261128150000_media_content_review` file is restored to its original applied version; all subsequent state-guard/idempotency corrections live in new numbered migrations.
+
 - Content review is allowed only from a private, validated asset in READY_FOR_REVIEW with an APPROVED C3-I5 technical decision, a completed/consumed matching UploadIntent, an approved exact submission revision, and a current effective C3-I4 rights approval matching language, territory and media role.
 - The C3-I4 rights decision is rechecked at review submission and at the final moderation decision. An expired, superseded, withdrawn, mismatched or incomplete rights decision blocks the operation.
 - The review record is one-to-one with MediaAssetVersion. Evidence, proposed rating, descriptors, checksum, metadata snapshot and submitter cannot be edited after creation; a decision is immutable.

@@ -19,7 +19,7 @@ BEGIN
     OR (OLD."status" = 'CONTENT_APPROVED' AND NEW."status" = 'TAKEDOWN_PENDING')
     OR (OLD."status" = 'TAKEDOWN_PENDING' AND NEW."status" = 'REMOVED')
   ) THEN
-    RAISE EXCEPTION 'Invalid media asset version status transition: % -> %', OLD."status", NEW."status'
+    RAISE EXCEPTION 'Invalid media asset version status transition: % -> %', OLD."status", NEW."status"
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
