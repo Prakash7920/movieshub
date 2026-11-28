@@ -10,7 +10,7 @@ export function VideoCard({ video }: { video: DemoVideo }) {
       <Link
         href={`/videos/${video.id}`}
         className="video-thumb-link"
-        {/* Keep the link name generated from its visible thumbnail content. */}
+        {/* The accessible name is generated from visible thumbnail content. */}
       >
         <span className="sr-only">Open sample video: {video.title}</span>
         <div className="video-thumb" style={{ background: video.gradient }}>

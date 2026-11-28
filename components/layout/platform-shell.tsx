@@ -38,7 +38,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="platform-root">
       <header className="topbar">
-        <Link href="/" className="brand-lockup" aria-label={`N NexaFilm ${t.brandDescriptor} home`}>
+        <Link href="/" className="brand-lockup" >
           <span className="brand-mark" aria-hidden="true">N</span>
           <span className="brand-name">NexaFilm</span>
           <span className="brand-divider" aria-hidden="true" />
