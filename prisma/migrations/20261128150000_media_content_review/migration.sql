@@ -204,8 +204,8 @@ BEGIN
     OR NOT rights."processingAllowed"
     OR NOT rights."ottVodStreamingAllowed"
     OR rights."downloadsAllowed"
-    OR NOT (rights."allowedTerritories" @> ARRAY[(SELECT intent."territoryCode"::text FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")]::text[])
-    OR NOT (rights."allowedLanguages" @> ARRAY[lower(btrim(revision."originalLanguage"))::text]::text[])
+    OR NOT (rights."allowedTerritories" @> ARRAY[(SELECT intent."territoryCode" FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")])
+    OR NOT (rights."allowedLanguages" @> ARRAY[lower(btrim(revision."originalLanguage"))])
     OR NOT (rights."permittedMediaRoles" @> ARRAY[(SELECT intent."mediaRole"::text FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")]::"CreatorMediaRole"[])
     OR rights.reviewer_role NOT IN ('ADMIN', 'SUPERADMIN')
     OR rights.reviewer_banned IS DISTINCT FROM FALSE
@@ -317,8 +317,8 @@ BEGIN
     OR NOT rights."processingAllowed"
     OR NOT rights."ottVodStreamingAllowed"
     OR rights."downloadsAllowed"
-    OR NOT (rights."allowedTerritories" @> ARRAY[(SELECT intent."territoryCode"::text FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")]::text[])
-    OR NOT (rights."allowedLanguages" @> ARRAY[lower(btrim(revision."originalLanguage"))::text]::text[])
+    OR NOT (rights."allowedTerritories" @> ARRAY[(SELECT intent."territoryCode" FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")])
+    OR NOT (rights."allowedLanguages" @> ARRAY[lower(btrim(revision."originalLanguage"))])
     OR NOT (rights."permittedMediaRoles" @> ARRAY[(SELECT intent."mediaRole"::text FROM "UploadIntent" intent WHERE intent."id" = asset."uploadIntentId")]::"CreatorMediaRole"[])
     OR rights.reviewer_role NOT IN ('ADMIN', 'SUPERADMIN')
     OR rights.reviewer_banned IS DISTINCT FROM FALSE
