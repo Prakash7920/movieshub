@@ -25,7 +25,7 @@ const catalogueFixture = {
       descriptionEn: "Another catalogue title.",
       descriptionTa: "மற்றொரு திரைப்படம்.",
       posterUrl: "/nexafilm-logo.svg",
-      backdropUrl: null,
+      backdropUrl: "/nexafilm-logo.svg",
       language: "en",
       releaseYear: 2025,
       runtimeMinutes: 108,
