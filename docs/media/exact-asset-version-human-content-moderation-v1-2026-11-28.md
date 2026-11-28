@@ -5,7 +5,7 @@
 - **Repository:** `Prakash7920/movieshub`
 - **Branch:** `phase-5/consolidated-security-ops`
 - **PR:** [#15 — OPEN / UNMERGED](https://github.com/Prakash7920/movieshub/pull/15)
-- **Current PR head:** `f0a03bf3ad06126229d068b23761622913ca0dbf`
+- **Application-validation head before the documentation-only evidence commit:** `f0a03bf3ad06126229d068b23761622913ca0dbf`
 - **Decision:** **IMPLEMENTATION + CLEAN-DATABASE CI PASS; isolated Neon operational recovery BLOCKED pending explicit authorization.**
 
 ## 1. Purpose and boundary
