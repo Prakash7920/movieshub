@@ -413,3 +413,18 @@ NexaFilm is complete only when **all five milestones are PASS** and the followin
 - A second manually dispatched attempt [run 46179024642](https://github.com/Prakash7920/movieshub/actions/runs/46179024642) stopped before applying or resolving anything because the idempotency migration was already present. It was a fail-closed duplicate attempt and did not alter the successful state.
 - No Neon Preview or Production database was accessed or changed. No provider, payment, upload, publication, playback or Production setting was enabled.
 - **C3-I6 implementation + isolated test database recovery: PASS.** Real work review, rights evidence and any publication/playback release remain separate approvals. PR #15 remains OPEN / UNMERGED.
+
+
+### Phase 5.62 — Premium Cinematic Home Experience v1 (2026-11-29)
+
+- Replaced the text-only Home hero with a cinematic, responsive editorial composition. When the territory-filtered catalogue contains an eligible featured title, the hero uses that title's approved catalogue metadata and artwork; when no eligible title exists, the Home page falls back to the NexaFilm brand presentation.
+- Added a curated poster shelf using only the existing `GET /api/movies` response. That API already filters to published titles with an active licence and the verified viewer country; no unfiltered Home-specific movie query was introduced.
+- Added catalogue loading skeletons, empty state, safe error/retry state, bilingual content and language labels, and the existing honest Preview/playback-disabled notice.
+- Introduced refined charcoal surfaces, restrained warm-gold/red accents, cinematic typography, deliberate poster ratios, responsive composition and reduced-motion handling.
+- Moved the shared desktop navigation breakpoint to 1024px so tablet widths retain the compact accessible menu. This fixed a real 768px horizontal overflow detected by Playwright.
+- Added `e2e/home-experience.spec.ts` coverage for Tamil catalogue hero, featured metadata, poster rail, no-catalogue brand fallback, mobile/tablet/desktop responsive navigation, horizontal overflow and reduced-motion behavior.
+- **Full application validation PASS** on exact current head `a5b9f00f41093f226037f129f4c7eb3735d5d2e0`: [GitHub Actions run 46182139933](https://github.com/Prakash7920/movieshub/actions/runs/46182139933). Integration tests PASS, unit tests PASS, TypeScript PASS, Next.js production build PASS, browser E2E **25/25 PASS**, playback E2E **10/10 PASS**.
+- **Fresh migration validation PASS** on the same schema/migration source and preceding app-code commit `e0390faa11ae1d2e2f8b1f4140c57a95e3fada2f`: [run 46181780798](https://github.com/Prakash7920/movieshub/actions/runs/46181780798). All repository migrations and the control-plane, rights, technical and content-review migration invariants passed. The latest commit changes only E2E selectors; no Prisma schema or migration changed after this check.
+- Vercel deployment status for current head is SUCCESS.
+- **Checkpoint result: PASS — Home visual refresh v1.** This is a Preview validation, not Production release approval. No database, licensing, provider, payment, upload, publication, playback or Production configuration was changed.
+- **Next single UI task:** Premium Catalogue discovery experience — poster-led grid, refined search/filter controls, active filter chips, empty/loading/error states and mobile-first density, retaining existing territory/licence filtering.
