@@ -10,7 +10,7 @@ import {
 const primaryLinks = [
   { href: "/", label: "Home", icon: Home },
   { href: "/shorts", label: "Shorts", icon: Clapperboard },
-  { href: "/subscriptions", label: "Subscriptions", icon: Radio },
+  { href: "/following", label: "Subscriptions", icon: Radio },
 ];
 const libraryLinks = [
   { href: "/history", label: "History", icon: History },
@@ -88,7 +88,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
           <Link href="/" aria-label="Home"><Home size={20} /><span>Home</span></Link>
           <Link href="/shorts" aria-label="Shorts"><Clapperboard size={20} /><span>Shorts</span></Link>
           <Link href="/studio" aria-label="Create"><Plus size={23} /><span>Create</span></Link>
-          <Link href="/subscriptions" aria-label="Subscriptions"><Radio size={20} /><span>Following</span></Link>
+          <Link href="/following" aria-label="Subscriptions"><Radio size={20} /><span>Following</span></Link>
           <Link href="/account/settings" aria-label="Account"><UserRound size={20} /><span>Account</span></Link>
         </nav>
       )}
