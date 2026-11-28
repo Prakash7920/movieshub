@@ -1,13 +1,13 @@
 name: C3-I6 Isolated Neon Test Database Recovery
 
 on:
-  push:
-    branches:
-      - phase-5/consolidated-security-ops
-    paths:
-      - '.github/workflows/c3-i6-isolated-prisma-recovery.yml'
-      - 'scripts/recover-c3-i6-p3009-isolated-test-db.cjs'
   workflow_dispatch:
+    inputs:
+      confirm_test_db_only:
+        description: "Confirm that this run may recover only the pinned isolated movieshub_test database."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   recover-isolated-test-database:
-    if: github.ref == 'refs/heads/phase-5/consolidated-security-ops'
+    if: github.ref == 'refs/heads/phase-5/consolidated-security-ops' && inputs.confirm_test_db_only == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

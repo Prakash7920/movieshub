@@ -182,7 +182,9 @@ async function main() {
         "Corrected C3-I6 state-guard migration is not applied.");
       const idempotencyChecksum = checksumFor("20261128170000_media_content_decision_idempotency");
       requireSingleApplied(rows, "20261128170000_media_content_decision_idempotency", idempotencyChecksum);
-      assert(Number(counts.total_rows) === 26 && Number(counts.finished_rows) === 24 &&
+      const rightsCastChecksum = checksumFor("20261128180000_media_content_rights_array_casts");
+      requireSingleApplied(rows, "20261128180000_media_content_rights_array_casts", rightsCastChecksum);
+      assert(Number(counts.total_rows) === 27 && Number(counts.finished_rows) === 25 &&
         Number(counts.rolled_back_rows) === 2 && Number(counts.unresolved_rows) === 0,
         "The final migration ledger must contain 24 applied migrations, two retained rolled-back attempts, and no unresolved rows.");
       assert(inventory.technical_table && inventory.technical_enum && inventory.content_table &&
@@ -206,6 +208,8 @@ async function main() {
       "The repository still contains the failed state-guard SQL; do not resolve this attempt.");
     assert(!rowsFor(rows, "20261128170000_media_content_decision_idempotency").length,
       "The idempotency migration is unexpectedly already present in the isolated ledger.");
+    assert(!rowsFor(rows, "20261128180000_media_content_rights_array_casts").length,
+      "The rights-array cast migration is unexpectedly already present in the isolated ledger.");
     assert(rows.length === 24 && Number(counts.total_rows) === 24 &&
       Number(counts.finished_rows) === 22 &&
       Number(counts.rolled_back_rows) === 1 &&
