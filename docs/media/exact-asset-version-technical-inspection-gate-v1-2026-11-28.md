@@ -5,7 +5,7 @@
 - **Branch:** \`phase-5/consolidated-security-ops\`
 - **PR:** #15 — OPEN / UNMERGED
 - **Scope:** Restricted scan-evidence intake, immutable exact-file fact binding, independent administrator decision, database transition gate and append-only audit.
-- **Status:** Implementation committed; exact-head CI verification pending.
+- **Status:** PASS — implementation, fresh PostgreSQL migration validation and full PR build/E2E validation succeeded on commit 7b91c5ad402874625286a56e4d649808795a1879. A separate isolated Neon test database still has an unresolved failed migration record from the first automated validation attempt; no recovery/reset was performed.
 
 ## 1. Workflow
 
@@ -29,9 +29,21 @@ This checkpoint does **not** run an antivirus scanner, media probe or parser san
 
 The form's initial checkbox values are convenience defaults only. They are not trusted as proof: a separate administrator must inspect the actual restricted report and database constraints require all checks and reviewer attestations before approval. Until an approved scanner process and real report exist, no real asset can pass this gate.
 
-## 4. Validation target
+## 4. Validation evidence
 
-- Fresh PostgreSQL migration validation must apply the new migration from an empty database and verify exact migration-ledger consistency.
-- Integration tests cover unauthenticated/non-admin denial, URL-like evidence-reference rejection, exact-version report binding, same-reviewer denial, required reviewer attestations, direct database transition denial and immutable terminal evidence.
-- Full PR validation must pass database integration, unit tests, type check, production build and browser suites.
+- **Fresh Prisma Migration Validation:** run 46169943010 — PASS. All 20 migrations applied to a clean PostgreSQL 16 database. Media control-plane regression 2/2, creator rights-review 2/2 and C3-I5 technical-review 1/1 passed. Exact migration ledger contained all 20 migrations with zero unresolved rows; Prisma reported the database schema up to date.
+- **Full Vercel build validation:** run 46169943007 — PASS. Database integration tests 46/46, unit tests 81/81, TypeScript check, Next.js production build, browser E2E 23/23 and playback E2E 10/10 passed. Vercel commit status is success.
+- The dedicated C3-I5 integration test verifies admin-only access, restricted evidence-reference validation, pending evidence creation, independent reviewer enforcement, required approval attestations, exact asset-version approval, asset state transition and immutable evidence.
+- Validation commit: 7b91c5a. PR #15 remains OPEN / UNMERGED.
+
+## 5. Separate isolated Neon test-database recovery note
+
+- The push-triggered Razorpay Prisma Isolated Validation workflow also targets a dedicated Neon test database. On the first C3-I5 attempt it tried to apply this migration before the SQL syntax correction and reported P3018. A following read-only P3009 preflight confirmed the migration is recorded as failed; the subsequent isolated validation attempt stopped at P3009.
+- This is separate from both successful primary validations above. The fresh migration and PR integration workflows use disposable GitHub Actions PostgreSQL containers and passed.
+- No prisma migrate resolve, schema reset/drop, manual SQL repair or further migration was run against that Neon test database. Its failed-migration/possible partial-DDL state remains to be reconciled through a separately approved recovery procedure.
+- No Neon Preview or Production database was migrated or changed. This note is explicit so the isolated test-branch issue is not mistaken for Preview/Production readiness.
+
+## 6. Final checkpoint result
+
+**C3-I5: PASS for implementation and primary validation.** The technical gate is implemented and regression-tested. It does not select or execute a scanner, accept an actual media file, publish a title or enable playback. Real evidence remains required before any asset can be approved.
 
