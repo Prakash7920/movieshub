@@ -1,3 +1,14 @@
+# ARCHIVED HISTORICAL WORKFLOW — NOT EXECUTABLE FROM GITHUB ACTIONS
+#
+# This was the C3-I5 P3009 recovery workflow. Its exact isolated-test recovery
+# is complete and independently recorded in docs/ROADMAP.md and the C3-I6
+# recovery report. The executable workflow has been removed from
+# .github/workflows to prevent accidental reuse. The original recovery script
+# is retained under scripts/ for audit history.
+#
+# Do not move this file back into .github/workflows or run it against any
+# database. Current isolated C3-I6 recovery is a separate manual-only workflow.
+#
 name: P3009 Isolated Neon Test Database Recovery
 
 on:

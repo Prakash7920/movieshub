@@ -1,13 +1,8 @@
-name: P3009 Isolated Prisma Recovery Preflight
+name: Legacy P3009 Isolated Prisma Preflight (Manual / Read-Only)
 
+# Historical read-only checksum preflight. Manual only; the C3-I6 recovery
+# has its own exact-target verifier and is not triggered by repository pushes.
 on:
-  push:
-    branches:
-      - phase-5/consolidated-security-ops
-    paths:
-      - '.github/workflows/p3009-isolated-prisma-preflight.yml'
-      - 'prisma/**'
-      - 'package.json'
   workflow_dispatch:
 
 permissions:

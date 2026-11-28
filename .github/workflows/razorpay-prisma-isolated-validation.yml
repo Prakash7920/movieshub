@@ -1,15 +1,13 @@
-name: Razorpay Prisma Isolated Validation
+name: Razorpay Isolated Test DB Migration Validation (Manual)
 
 on:
-  push:
-    branches:
-      - phase-5/consolidated-security-ops
-    paths:
-      - '.github/workflows/razorpay-prisma-isolated-validation.yml'
-      - 'prisma/migrations/**'
-      - 'prisma/schema.prisma'
-      - 'package.json'
   workflow_dispatch:
+    inputs:
+      confirm_isolated_test_db_only:
+        description: "Confirm that this run may apply migrations only to the pinned isolated movieshub_test database."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ concurrency:
 
 jobs:
   migrate-clean-isolated-database:
-    if: github.ref == 'refs/heads/phase-5/consolidated-security-ops'
+    if: github.ref == 'refs/heads/phase-5/consolidated-security-ops' && inputs.confirm_isolated_test_db_only == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -52,6 +50,25 @@ jobs:
 
       - name: Validate Prisma schema
         run: npx prisma validate
+
+      - name: Verify exact isolated Neon endpoint and database
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const expectedHost = "ep-royal-dream-b33w6cv6.c-4.ap-southeast-1.aws.neon.tech";
+          const expectedDatabase = "movieshub_test";
+          for (const key of ["DATABASE_URL", "DIRECT_URL"]) {
+            const raw = process.env[key];
+            if (!raw) throw new Error(`${key} is missing`);
+            const parsed = new URL(raw);
+            const database = parsed.pathname.split("/").filter(Boolean)[0] || "";
+            if (parsed.hostname !== expectedHost || database !== expectedDatabase) {
+              throw new Error(`${key} is not pinned to the approved isolated test database`);
+            }
+          }
+          console.log("EXACT ISOLATED DATABASE TARGET PASS; secrets were not printed.");
+          NODE
 
       - name: Apply migrations using Prisma CLI on isolated test database
         run: npx prisma migrate deploy
