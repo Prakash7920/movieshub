@@ -429,10 +429,20 @@ export async function PATCH(request: Request) {
         select: { id: true, assetVersionId: true, status: true, proposedRating: true, contentDescriptors: true },
       });
       if (decision.status === "APPROVED" || decision.status === "REJECTED") {
-        await tx.mediaAssetVersion.update({
+        const targetAssetStatus = decision.status === "APPROVED" ? "CONTENT_APPROVED" : "REJECTED";
+        const assetState = await tx.mediaAssetVersion.findUnique({
           where: { id: current.assetVersionId },
-          data: { status: decision.status === "APPROVED" ? "CONTENT_APPROVED" : "REJECTED" },
+          select: { status: true },
         });
+        if (!assetState) return { kind: "NOT_FOUND" as const };
+        // The migration's AFTER trigger may already have applied this exact state.
+        // Skip a same-value update so status guards remain forward-only and idempotent.
+        if (assetState.status !== targetAssetStatus) {
+          await tx.mediaAssetVersion.update({
+            where: { id: current.assetVersionId },
+            data: { status: targetAssetStatus },
+          });
+        }
       }
       await writeAdminAuditEvent(tx, {
         actorUserId: auth.userId,
