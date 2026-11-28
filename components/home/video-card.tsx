@@ -10,7 +10,7 @@ export function VideoCard({ video }: { video: DemoVideo }) {
       <Link
         href={`/videos/${video.id}`}
         className="video-thumb-link"
-        aria-label={`Open sample video: ${video.title}`}
+        aria-label={`Open sample video: ${video.title}, ${video.artLabel}, ${video.duration}, sample`}
       >
         <div className="video-thumb" style={{ background: video.gradient }} aria-hidden="true">
           <div className="thumb-glow" />
@@ -26,7 +26,7 @@ export function VideoCard({ video }: { video: DemoVideo }) {
           href={`/channels/${video.creatorHandle}`}
           className="creator-avatar"
           style={{ background: video.avatarGradient }}
-          aria-label={`Open sample channel: ${video.creator}`}
+          aria-label={`Open sample channel: ${video.creatorInitials}, ${video.creator}`}
         >
           {video.creatorInitials}
         </Link>

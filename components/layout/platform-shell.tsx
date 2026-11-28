@@ -12,7 +12,7 @@ function NavLink({ href, label, icon: Icon, active }: {
   href: string; label: string; icon: typeof Home; active: boolean;
 }) {
   return (
-    <Link href={href} aria-current={active ? "page" : undefined}
+    <Link href={href} aria-label={label} aria-current={active ? "page" : undefined}
       className={`nav-link ${active ? "nav-link-active" : ""}`}>
       <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
       <span>{label}</span>
@@ -38,7 +38,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="platform-root">
       <header className="topbar">
-        <Link href="/" className="brand-lockup" aria-label="NexaFilm home">
+        <Link href="/" className="brand-lockup" aria-label={`NexaFilm ${t.brandDescriptor} home`}>
           <span className="brand-mark" aria-hidden="true">N</span>
           <span className="brand-name">NexaFilm</span>
           <span className="brand-divider" aria-hidden="true" />
@@ -52,8 +52,8 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
         </form>
 
         <div className="top-actions">
-          <Link href="/studio" className="create-button"><Plus size={18} aria-hidden="true" /> <span>{t.create}</span></Link>
-          <Link href="/auth/login" className="account-button"><UserRound size={18} aria-hidden="true" /><span>{t.signIn}</span></Link>
+          <Link href="/studio" className="create-button" aria-label={t.create}><Plus size={18} aria-hidden="true" /> <span>{t.create}</span></Link>
+          <Link href="/auth/login" className="account-button" aria-label={t.signIn}><UserRound size={18} aria-hidden="true" /><span>{t.signIn}</span></Link>
         </div>
       </header>
 
