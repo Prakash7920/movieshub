@@ -2,6 +2,7 @@ export type DemoVideo = {
   id: string;
   title: string;
   creator: string;
+  creatorHandle: string;
   creatorInitials: string;
   views: string;
   publishedLabel: string;
@@ -22,6 +23,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-01",
     title: "A quiet morning in the heart of Chennai",
     creator: "NexaFilm Sample Studio",
+    creatorHandle: "nexa-sample-studio",
     creatorInitials: "NS",
     views: "2.4K",
     publishedLabel: "2 days ago",
@@ -36,6 +38,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-02",
     title: "Build a tiny website from a simple idea",
     creator: "The Maker Desk · Sample",
+    creatorHandle: "the-maker-desk",
     creatorInitials: "MD",
     views: "8.1K",
     publishedLabel: "5 days ago",
@@ -50,6 +53,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-03",
     title: "The sound of rain, strings and a late evening",
     creator: "Room Tone · Sample",
+    creatorHandle: "room-tone",
     creatorInitials: "RT",
     views: "15K",
     publishedLabel: "1 week ago",
@@ -64,6 +68,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-04",
     title: "Learn one new thing in ten minutes",
     creator: "Curious Everyday · Sample",
+    creatorHandle: "curious-everyday",
     creatorInitials: "CE",
     views: "980",
     publishedLabel: "1 day ago",
@@ -78,6 +83,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-05",
     title: "A slow route through the Western Ghats",
     creator: "Miles & Moments · Sample",
+    creatorHandle: "miles-and-moments",
     creatorInitials: "MM",
     views: "6.7K",
     publishedLabel: "3 days ago",
@@ -92,6 +98,7 @@ export const demoVideos: DemoVideo[] = [
     id: "sample-06",
     title: "Small worlds, big adventures",
     creator: "Pixel Camp · Sample",
+    creatorHandle: "pixel-camp",
     creatorInitials: "PC",
     views: "21K",
     publishedLabel: "6 days ago",

@@ -3,20 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bookmark, Compass, History, Home, Plus, Search, Settings2,
-  Clapperboard, UserRound, Radio, Menu,
+  Bookmark, History, Home, Plus, Search, Settings2,
+  Clapperboard, UserRound, Radio,
 } from "lucide-react";
-
-const primaryLinks = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/shorts", label: "Shorts", icon: Clapperboard },
-  { href: "/following", label: "Subscriptions", icon: Radio },
-];
-const libraryLinks = [
-  { href: "/history", label: "History", icon: History },
-  { href: "/watch-later", label: "Watch later", icon: Bookmark },
-  { href: "/account/settings", label: "Settings", icon: Settings2 },
-];
+import { useLanguage } from "@/components/providers/language-provider";
 
 function NavLink({ href, label, icon: Icon, active }: {
   href: string; label: string; icon: typeof Home; active: boolean;
@@ -32,64 +22,75 @@ function NavLink({ href, label, icon: Icon, active }: {
 
 export function PlatformShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const isAuthPage = pathname.startsWith("/auth");
+  const primaryLinks = [
+    { href: "/", label: t.home, icon: Home },
+    { href: "/shorts", label: t.shorts, icon: Clapperboard },
+    { href: "/following", label: t.following, icon: Radio },
+  ];
+  const libraryLinks = [
+    { href: "/history", label: t.history, icon: History },
+    { href: "/watch-later", label: t.watchLater, icon: Bookmark },
+    { href: "/account/settings", label: t.settings, icon: Settings2 },
+  ];
 
   return (
     <div className="platform-root">
       <header className="topbar">
         <Link href="/" className="brand-lockup" aria-label="NexaFilm home">
-          <span className="brand-mark">N</span>
+          <span className="brand-mark" aria-hidden="true">N</span>
           <span className="brand-name">NexaFilm</span>
-          <span className="brand-divider" />
-          <span className="brand-caption">VIDEO COMMUNITY</span>
+          <span className="brand-divider" aria-hidden="true" />
+          <span className="brand-caption">{t.brandDescriptor}</span>
         </Link>
 
-        <form action="/search" className="top-search" role="search">
+        <form action="/search" method="get" className="top-search" role="search">
           <Search size={18} aria-hidden="true" />
-          <input name="q" type="search" placeholder="Search videos, creators and channels" aria-label="Search videos, creators and channels" />
-          <button type="submit" aria-label="Submit search"><Search size={17} /></button>
+          <input name="q" type="search" placeholder={t.searchPlaceholder} aria-label={t.searchPlaceholder} />
+          <button type="submit" aria-label={t.submitSearch}><Search size={17} aria-hidden="true" /></button>
         </form>
 
         <div className="top-actions">
-          <Link href="/studio" className="create-button"><Plus size={18} /> <span>Create</span></Link>
-          <Link href="/auth/login" className="account-button"><UserRound size={18} /><span>Sign in</span></Link>
+          <Link href="/studio" className="create-button"><Plus size={18} aria-hidden="true" /> <span>{t.create}</span></Link>
+          <Link href="/auth/login" className="account-button"><UserRound size={18} aria-hidden="true" /><span>{t.signIn}</span></Link>
         </div>
       </header>
 
       {!isAuthPage && (
-        <aside className="sidebar" aria-label="Main navigation">
+        <aside className="sidebar" aria-label={t.mainNavigation}>
           <div className="sidebar-group">
-            <p className="sidebar-heading">Discover</p>
+            <p className="sidebar-heading">{t.discover}</p>
             {primaryLinks.map((item) => (
               <NavLink key={item.href} {...item} active={pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href))} />
             ))}
           </div>
           <div className="sidebar-separator" />
           <div className="sidebar-group">
-            <p className="sidebar-heading">Your space</p>
+            <p className="sidebar-heading">{t.yourSpace}</p>
             {libraryLinks.map((item) => (
               <NavLink key={item.href} {...item} active={pathname === item.href || pathname.startsWith(item.href + "/")} />
             ))}
           </div>
           <div className="sidebar-create">
-            <div className="sidebar-create-icon"><Clapperboard size={19} /></div>
-            <p className="sidebar-create-title">Your stories belong here.</p>
-            <p className="sidebar-create-copy">Build a channel and share what you create.</p>
-            <Link href="/studio">Open Creator Studio <span>→</span></Link>
+            <div className="sidebar-create-icon"><Clapperboard size={19} aria-hidden="true" /></div>
+            <p className="sidebar-create-title">{t.creatorStudioPrompt}</p>
+            <p className="sidebar-create-copy">{t.creatorStudioDescription}</p>
+            <Link href="/studio">{t.openCreatorStudio} <span aria-hidden="true">→</span></Link>
           </div>
-          <div className="sidebar-foot">A space to watch. A place to create.</div>
+          <div className="sidebar-foot">{t.sidebarFooter}</div>
         </aside>
       )}
 
-      <main className={isAuthPage ? "auth-main" : "platform-main"}>{children}</main>
+      <main id="main-content" className={isAuthPage ? "auth-main" : "platform-main"}>{children}</main>
 
       {!isAuthPage && (
-        <nav className="mobile-dock" aria-label="Mobile navigation">
-          <Link href="/" aria-label="Home"><Home size={20} /><span>Home</span></Link>
-          <Link href="/shorts" aria-label="Shorts"><Clapperboard size={20} /><span>Shorts</span></Link>
-          <Link href="/studio" aria-label="Create"><Plus size={23} /><span>Create</span></Link>
-          <Link href="/following" aria-label="Subscriptions"><Radio size={20} /><span>Following</span></Link>
-          <Link href="/account/settings" aria-label="Account"><UserRound size={20} /><span>Account</span></Link>
+        <nav className="mobile-dock" aria-label={t.mobileNavigation}>
+          <Link href="/" aria-label={t.home}><Home size={20} aria-hidden="true" /><span>{t.home}</span></Link>
+          <Link href="/shorts" aria-label={t.shorts}><Clapperboard size={20} aria-hidden="true" /><span>{t.shorts}</span></Link>
+          <Link href="/studio" aria-label={t.create}><Plus size={23} aria-hidden="true" /><span>{t.create}</span></Link>
+          <Link href="/following" aria-label={t.following}><Radio size={20} aria-hidden="true" /><span>{t.following}</span></Link>
+          <Link href="/account/settings" aria-label={t.yourAccount}><UserRound size={20} aria-hidden="true" /><span>{t.yourAccount}</span></Link>
         </nav>
       )}
     </div>
