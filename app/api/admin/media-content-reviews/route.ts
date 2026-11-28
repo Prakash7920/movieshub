@@ -428,6 +428,12 @@ export async function PATCH(request: Request) {
         },
         select: { id: true, assetVersionId: true, status: true, proposedRating: true, contentDescriptors: true },
       });
+      if (decision.status === "APPROVED" || decision.status === "REJECTED") {
+        await tx.mediaAssetVersion.update({
+          where: { id: current.assetVersionId },
+          data: { status: decision.status === "APPROVED" ? "CONTENT_APPROVED" : "REJECTED" },
+        });
+      }
       await writeAdminAuditEvent(tx, {
         actorUserId: auth.userId,
         action: decision.status === "APPROVED"
