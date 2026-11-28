@@ -105,6 +105,36 @@ enum MediaTechnicalReviewStatus {
   REJECTED
 }
 
+enum MediaContentReviewStatus {
+  PENDING
+  APPROVED
+  NEEDS_CHANGES
+  REJECTED
+}
+
+enum MediaContentRating {
+  U
+  UA_7_PLUS
+  UA_13_PLUS
+  UA_16_PLUS
+  A
+}
+
+enum MediaContentDescriptor {
+  VIOLENCE
+  GORE
+  HORROR
+  SEXUAL_CONTENT
+  NUDITY
+  STRONG_LANGUAGE
+  SUBSTANCE_USE
+  SELF_HARM
+  DANGEROUS_BEHAVIOUR
+  DISCRIMINATION
+  FEAR
+  THEMATIC_ELEMENTS
+}
+
 enum CreatorMediaRole {
   PRIMARY_VIDEO
   TRAILER
@@ -171,6 +201,8 @@ model User {
   reviewedCreatorRightsReviews CreatorRightsReview[] @relation("CreatorRightsReviewReviewedBy")
   submittedMediaTechnicalReviews MediaTechnicalReview[] @relation("MediaTechnicalReviewSubmittedBy")
   reviewedMediaTechnicalReviews MediaTechnicalReview[] @relation("MediaTechnicalReviewReviewedBy")
+  submittedMediaContentReviews MediaContentReview[] @relation("MediaContentReviewSubmittedBy")
+  reviewedMediaContentReviews MediaContentReview[] @relation("MediaContentReviewReviewedBy")
 
   @@index([email])
   @@index([role])
@@ -603,6 +635,7 @@ model MediaAssetVersion {
   submissionRevision   CreatorSubmissionRevision @relation(fields: [submissionRevisionId], references: [id], onDelete: Cascade)
   uploadIntent         UploadIntent              @relation(fields: [uploadIntentId, submissionRevisionId], references: [id, submissionRevisionId], onDelete: Cascade)
   technicalReview      MediaTechnicalReview?
+  contentReview        MediaContentReview?
 
   @@unique([submissionRevisionId, versionNumber])
   @@unique([uploadIntentId, submissionRevisionId])
@@ -645,6 +678,46 @@ model MediaTechnicalReview {
   assetVersion MediaAssetVersion @relation(fields: [assetVersionId], references: [id], onDelete: Cascade)
   submittedBy  User              @relation("MediaTechnicalReviewSubmittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict)
   reviewedBy   User?             @relation("MediaTechnicalReviewReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([reviewedByUserId])
+  @@index([submittedByUserId])
+}
+
+/// Independent human content moderation and internal classification for one exact immutable asset version.
+model MediaContentReview {
+  id                           String                   @id @default(cuid())
+  assetVersionId               String                   @unique
+  status                       MediaContentReviewStatus @default(PENDING)
+  contentPolicyVersion         String                   @db.VarChar(80)
+  inspectionEvidenceReference  String                   @db.VarChar(300)
+  inspectionEvidenceSha256     String                   @db.Char(64)
+  sourceSha256                 String                   @db.Char(64)
+  metadataSha256               String                   @db.Char(64)
+  titleSnapshot                String                   @db.VarChar(160)
+  originalLanguageSnapshot     String                   @db.VarChar(3)
+  runtimeMinutesSnapshot       Int
+  releaseYearSnapshot          Int
+  contentTypeSnapshot          CreatorContentType
+  proposedRating               MediaContentRating
+  contentDescriptors           MediaContentDescriptor[]
+  inspectionCompletedAt        DateTime
+  contentInspected             Boolean                  @default(false)
+  prohibitedContentClear       Boolean                  @default(false)
+  contextAndSafetyReviewed     Boolean                  @default(false)
+  classificationConfirmed      Boolean                  @default(false)
+  metadataAccuracyConfirmed    Boolean                  @default(false)
+  accessibilityReviewed        Boolean                  @default(false)
+  submittedByUserId             String
+  reviewedAt                    DateTime?
+  reviewedByUserId              String?
+  reviewNotes                   String?                  @db.VarChar(1000)
+  createdAt                     DateTime                 @default(now())
+  updatedAt                     DateTime                 @updatedAt
+
+  assetVersion MediaAssetVersion @relation(fields: [assetVersionId], references: [id], onDelete: Cascade)
+  submittedBy  User              @relation("MediaContentReviewSubmittedBy", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  reviewedBy   User?             @relation("MediaContentReviewReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: Restrict)
 
   @@index([status, createdAt])
   @@index([reviewedByUserId])
