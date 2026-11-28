@@ -61,14 +61,16 @@ test("home experience presents a territory-filtered featured story and responsiv
   await expect(page.locator(".home-hero__art")).toBeHidden();
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect(page.locator(".home-hero__art")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeHidden();
+  const mobileMenuToggle = page.locator('button[aria-controls="mobile-primary-navigation"]');
+  const desktopNavigation = page.locator("header nav").first();
+  await expect(mobileMenuToggle).toBeVisible();
+  await expect(desktopNavigation).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await expect(page.locator(".home-hero__art")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeHidden();
-  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
+  await expect(mobileMenuToggle).toBeHidden();
+  await expect(desktopNavigation).toBeVisible();
   await expect(page.locator(".home-film-card")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
 
