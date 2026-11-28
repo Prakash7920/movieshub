@@ -294,13 +294,11 @@ test("revision snapshots, upload intents and asset versions are revision-scoped 
     where: { id: asset.id },
     data: { status: MediaAssetVersionStatus.TECHNICAL_REVIEW, validatedAt: new Date() },
   });
-  await prismaTest.mediaAssetVersion.update({
-    where: { id: asset.id },
-    data: { status: MediaAssetVersionStatus.READY_FOR_REVIEW },
-  });
+  // The C3-I5 human technical-review gate now blocks this direct transition.
+  // A matching approved MediaTechnicalReview is required before READY_FOR_REVIEW.
   await assert.rejects(() => prismaTest.mediaAssetVersion.update({
     where: { id: asset.id },
-    data: { status: MediaAssetVersionStatus.PROCESSING },
+    data: { status: MediaAssetVersionStatus.READY_FOR_REVIEW },
   }));
   await assert.rejects(() => prismaTest.mediaAssetVersion.update({
     where: { id: asset.id },

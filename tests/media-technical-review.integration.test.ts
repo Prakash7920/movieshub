@@ -242,14 +242,14 @@ test("C3-I5 requires admin-only evidence intake and independent exact-version ap
   assert.ok(submitterId && reviewerId && memberId && assetVersionId);
 
   const unauthenticated = await asAdmin(null, () => getTechnicalReviews(request("/api/admin/media-technical-reviews", "GET")));
-  assert.equal(unauthenticated.status, 401);
+  assert.ok(unauthenticated); assert.equal(unauthenticated.status, 401);
   const nonAdmin = await asAdmin(memberId, () => getTechnicalReviews(request("/api/admin/media-technical-reviews", "GET")));
-  assert.equal(nonAdmin.status, 403);
+  assert.ok(nonAdmin); assert.equal(nonAdmin.status, 403);
 
   const invalidReference = await asAdmin(submitterId, () => createTechnicalReview(request(
     "/api/admin/media-technical-reviews", "POST", technicalEvidence({ evidenceReference: "https://outside.invalid/report.json" }),
   )));
-  assert.equal(invalidReference.status, 400);
+  assert.ok(invalidReference); assert.equal(invalidReference.status, 400);
 
   if (process.env.MEDIA_TECHNICAL_REVIEW_MIGRATION_TEST === "true") {
     await assert.rejects(prismaTest.mediaAssetVersion.update({
@@ -261,7 +261,7 @@ test("C3-I5 requires admin-only evidence intake and independent exact-version ap
   const created = await asAdmin(submitterId, () => createTechnicalReview(request(
     "/api/admin/media-technical-reviews", "POST", technicalEvidence(),
   )));
-  assert.equal(created.status, 201, await created.clone().text());
+  assert.ok(created); assert.equal(created.status, 201, await created.clone().text());
   const createdData = await created.json() as { reviewId: string; status: string };
   assert.equal(createdData.status, "PENDING");
 
@@ -269,13 +269,13 @@ test("C3-I5 requires admin-only evidence intake and independent exact-version ap
     "/api/admin/media-technical-reviews", "PATCH",
     { id: createdData.reviewId, status: "APPROVED", evidenceInspected: true, fileFactsMatched: true, technicalCriteriaConfirmed: true },
   )));
-  assert.equal(sameReviewer.status, 409);
+  assert.ok(sameReviewer); assert.equal(sameReviewer.status, 409);
 
   const missingAttestation = await asAdmin(reviewerId, () => decideTechnicalReview(request(
     "/api/admin/media-technical-reviews", "PATCH",
     { id: createdData.reviewId, status: "APPROVED", evidenceInspected: true },
   )));
-  assert.equal(missingAttestation.status, 400);
+  assert.ok(missingAttestation); assert.equal(missingAttestation.status, 400);
 
   const approved = await asAdmin(reviewerId, () => decideTechnicalReview(request(
     "/api/admin/media-technical-reviews", "PATCH",
@@ -287,7 +287,7 @@ test("C3-I5 requires admin-only evidence intake and independent exact-version ap
       technicalCriteriaConfirmed: true,
     },
   )));
-  assert.equal(approved.status, 200, await approved.clone().text());
+  assert.ok(approved); assert.equal(approved.status, 200, await approved.clone().text());
   const asset = await prismaTest.mediaAssetVersion.findUnique({ where: { id: assetVersionId } });
   assert.ok(asset);
   assert.equal(asset.status, "READY_FOR_REVIEW");
