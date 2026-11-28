@@ -40,6 +40,7 @@ const translations = {
     homeNoTitles: "There are no titles to show here right now. Explore the catalogue for the latest availability.",
     homeCatalogueUnavailable: "We couldn't load the catalogue. You can still explore NexaFilm while we reconnect.",
     homeLoadingTitles: "Finding titles for your catalogue…",
+    minutesLabel: "min",
     homeLanguageIntro: "A home for stories in",
     homePosterArtLabel: "Catalogue artwork for",
 
@@ -251,6 +252,7 @@ const translations = {
     homeNoTitles: "இப்போது காட்டுவதற்கு படங்கள் இல்லை. சமீபத்திய பட்டியலைப் பார்க்க திரைப்படத் தொகுப்பிற்குச் செல்லுங்கள்.",
     homeCatalogueUnavailable: "திரைப்படப் பட்டியலை ஏற்ற முடியவில்லை. NexaFilm முகப்பைத் தொடர்ந்து பயன்படுத்தலாம்.",
     homeLoadingTitles: "உங்கள் பட்டியலுக்கான படங்கள் ஏற்றப்படுகின்றன…",
+    minutesLabel: "நிமி",
     homeLanguageIntro: "கதைகள் மலரும் மொழிகள்",
     homePosterArtLabel: "திரைப்படப் பட்டியல் படம்",
 

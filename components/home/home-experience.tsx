@@ -145,7 +145,7 @@ export function HomeExperience() {
                 <div className="home-hero__meta" aria-label={t.catalogueMetadata}>
                   <span className="home-hero__meta-item">{featured.releaseYear}</span>
                   <span className="home-hero__meta-dot" aria-hidden="true" />
-                  <span className="home-hero__meta-item">{featured.runtimeMinutes} {t.runtimeMinutes}</span>
+                  <span className="home-hero__meta-item">{featured.runtimeMinutes} {t.minutesLabel}</span>
                   <span className="home-hero__meta-dot" aria-hidden="true" />
                   <span className="home-hero__meta-item">{languageName(featured.language, t)}</span>
                 </div>
