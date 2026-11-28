@@ -357,3 +357,16 @@ NexaFilm is complete only when **all five milestones are PASS** and the followin
 - Implementation details and legal boundary: [creator-work-version-rights-review-v1-2026-11-28.md](creators/creator-work-version-rights-review-v1-2026-11-28.md).
 - Validation: **PASS** — Fresh Prisma Migration Validation [#128](https://github.com/Prakash7920/movieshub/actions/runs/46126263588) and full Vercel build validation [#737](https://github.com/Prakash7920/movieshub/actions/runs/46126263634) both succeeded on implementation commit `a9c1613e0533a9a6ee253c69259aab891bd18771`. Fresh PostgreSQL 16 migration chain, C3-I4 tests, migration ledger/up-to-date checks, integration/unit tests, typecheck, Next.js production build and browser E2E all passed.
 - No evidence file was uploaded to NexaFilm/GitHub, no real legal rights were approved, and no Neon Preview/Production database, provider, credential, payment, environment or playback setting was changed.
+
+
+### Phase 5.58 — Exact Asset-Version Technical Inspection Gate (C3-I5, 2026-11-28)
+
+- Added a one-to-one `MediaTechnicalReview` record bound to one immutable `MediaAssetVersion`, with restricted scan-report reference + SHA-256, scanner/tool identity and policy version, scan timestamp, source checksum and immutable media facts.
+- Added four explicit technical results: malware scan clean, file-signature/MIME verified, media probe passed and parser sandbox passed. Source checksum, size, MIME, duration and dimensions are copied from the asset row by the server and cannot be browser-asserted.
+- Added admin-only `GET/POST/PATCH /api/admin/media-technical-reviews` with private no-store responses, same-origin/bounded JSON, IP/user rate limits, exact revision/rights/territory/media-role checks, independent reviewer, explicit evidence/fact/safety attestations and transaction-coupled audit events.
+- Added an Admin technical-inspection panel. Restricted report references are not URLs and are not copied into audit metadata.
+- Database constraints require an eligible private asset already in `TECHNICAL_REVIEW`, a completed matching UploadIntent, exact immutable file facts, PENDING-only review creation, reviewer separation, all passing scan results and immutable terminal decisions. A separate database trigger blocks `TECHNICAL_REVIEW → READY_FOR_REVIEW` or `REJECTED` without its matching human technical decision.
+- Approval moves the exact asset only to `READY_FOR_REVIEW`, the entry point for a separate human content-moderation task. No Movie, License, publication, provider upload capability or playback is created.
+- **Explicit limitation:** this checkpoint does not run a scanner, media probe or parser sandbox and does not choose or configure a scanner/provider. Only externally generated, genuinely inspected reports can support a real decision. No actual media asset was reviewed.
+- **C3-I5 implementation result:** pending exact-head CI validation. No Neon Preview/Production migration, provider resource, secret, payment, media transfer, playback activation or PR merge.
+- **Next single task after PASS:** C3-I6 — exact asset-version human content moderation and classification workflow, separately gated from technical inspection and rights clearance.
