@@ -10,9 +10,10 @@ export function VideoCard({ video }: { video: DemoVideo }) {
       <Link
         href={`/videos/${video.id}`}
         className="video-thumb-link"
-        aria-label={`Open sample video: ${video.title}, ${video.artLabel}, ${video.duration}, SAMPLE`}
+        {/* Keep the link name generated from its visible thumbnail content. */}
       >
-        <div className="video-thumb" style={{ background: video.gradient }} aria-hidden="true">
+        <span className="sr-only">Open sample video: {video.title}</span>
+        <div className="video-thumb" style={{ background: video.gradient }}>
           <div className="thumb-glow" />
           <div className="thumb-orbit" />
           <div className="thumb-brand">{video.artLabel}</div>

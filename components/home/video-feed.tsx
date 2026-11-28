@@ -56,18 +56,6 @@ export function VideoFeed({ initialQuery = "" }: { initialQuery?: string }) {
         </section>
       )}
 
-      <div className="feed-mobile-search">
-        <label htmlFor="mobile-video-search">{t.searchPlaceholder}</label>
-        <input
-          id="mobile-video-search"
-          name="q"
-          type="search"
-          placeholder={t.searchPlaceholder}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-
       <section className="feed-control" aria-label={t.videoDiscoveryControls}>
         <div className="category-scroller" role="group" aria-label={t.filterVideosByTopic}>
           {videoCategories.map((category) => {
