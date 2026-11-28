@@ -63,7 +63,7 @@ async function getInventory(prisma) {
 async function getMigrationState(prisma) {
   const migrationRows = await prisma.$queryRawUnsafe(
     "SELECT migration_name, checksum, started_at, finished_at, rolled_back_at, applied_steps_count " +
-    "FROM public.\"_prisma_migrations\" WHERE migration_name = $1",
+    "FROM public.\"_prisma_migrations\" WHERE migration_name = $1 ORDER BY started_at DESC",
     MIGRATION
   );
   const counts = await prisma.$queryRawUnsafe(
@@ -77,7 +77,7 @@ async function getMigrationState(prisma) {
     "FROM public.\"_prisma_migrations\" WHERE migration_name <> $1 ORDER BY migration_name",
     MIGRATION
   );
-  return { row: migrationRows[0], counts: counts[0], historical };
+  return { row: migrationRows[0], attempts: migrationRows, counts: counts[0], historical };
 }
 
 function verifyHistoricalRows(rows) {
@@ -96,10 +96,14 @@ function currentMigrationChecksum() {
 }
 
 async function verifyApplied(prisma, state, inventory) {
-  assert(state.row, "The technical-review migration ledger row is missing.");
-  assert(state.row.finished_at !== null && state.row.rolled_back_at === null, "Technical-review migration is not applied.");
-  assert(state.row.checksum === currentMigrationChecksum(), "Applied technical-review migration checksum does not match repository SQL.");
-  assert(Number(state.counts.total_rows) === 20, "Expected exactly 20 migration ledger rows.");
+  assert(state.attempts.length === 2, "Expected one rolled-back first attempt and one successful C3-I5 attempt.");
+  const appliedAttempt = state.attempts.find(row => row.finished_at !== null && row.rolled_back_at === null);
+  const rolledBackAttempt = state.attempts.find(row => row.finished_at === null && row.rolled_back_at !== null);
+  assert(appliedAttempt, "The corrected technical-review migration attempt is not applied.");
+  assert(rolledBackAttempt, "The original failed technical-review attempt is not marked rolled back.");
+  assert(rolledBackAttempt.checksum === EXPECTED_FAILED_CHECKSUM && Number(rolledBackAttempt.applied_steps_count) === 0, "The historical rolled-back attempt is not the expected zero-step failed migration.");
+  assert(appliedAttempt.checksum === currentMigrationChecksum(), "Applied technical-review migration checksum does not match repository SQL.");
+  assert(Number(state.counts.total_rows) === 21, "Expected 21 ledger rows, including the retained rolled-back attempt.");
   assert(Number(state.counts.finished_rows) === 20 && Number(state.counts.unresolved_rows) === 0, "Migration ledger is not fully resolved.");
   verifyHistoricalRows(state.historical);
   assert(inventory.table_exists === true && inventory.enum_exists === true, "Technical-review table/enum are missing.");
@@ -124,7 +128,15 @@ async function main() {
     }
 
     verifyHistoricalRows(state.historical);
-    assert(state.row, "The expected failed C3-I5 migration row is missing.");
+    assert(state.row, "The expected C3-I5 migration ledger row is missing.");
+
+    // Make the recovery workflow safe to re-run after the migration has completed.
+    if (state.row.finished_at !== null) {
+      await verifyApplied(prisma, state, inventory);
+      console.log("RECOVERY GUARD PASS: the corrected migration is already applied; no resolve action required.");
+      return;
+    }
+
     assert(state.row.checksum === EXPECTED_FAILED_CHECKSUM, "Failed migration checksum is not the known first-attempt SQL.");
     assert(Number(state.counts.total_rows) === 20, "Expected exactly 20 migration rows before recovery.");
     assert(Number(state.counts.finished_rows) === 19, "Expected exactly 19 previously completed migrations.");
@@ -136,13 +148,6 @@ async function main() {
       Number(inventory.function_count) === 0 &&
       Number(inventory.trigger_count) === 0 &&
       Number(inventory.index_count) === 0;
-
-    if (state.row.finished_at !== null) {
-      assert(state.row.rolled_back_at === null, "Migration row has conflicting finished/rolled-back timestamps.");
-      await verifyApplied(prisma, state, inventory);
-      console.log("RECOVERY GUARD PASS: the corrected migration is already applied; no resolve action required.");
-      return;
-    }
 
     assert(noPartialObjects, "Partial C3-I5 DDL exists; automatic rollback recovery is prohibited.");
     assert(Number(state.row.applied_steps_count) === 0, "Failed migration reports applied SQL steps; automatic recovery is prohibited.");
