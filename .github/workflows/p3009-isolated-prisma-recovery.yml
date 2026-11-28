@@ -1,0 +1,54 @@
+name: P3009 Isolated Neon Test Database Recovery
+
+on:
+  push:
+    branches:
+      - phase-5/consolidated-security-ops
+    paths:
+      - '.github/workflows/p3009-isolated-prisma-recovery.yml'
+      - 'scripts/recover-p3009-isolated-test-db.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexafilm-p3009-isolated-test-db-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover-isolated-test-database:
+    if: github.ref == 'refs/heads/phase-5/consolidated-security-ops'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: \${{ secrets.NEON_P3009_TEST_DATABASE_URL }}
+      DIRECT_URL: \${{ secrets.NEON_P3009_TEST_DIRECT_URL }}
+    steps:
+      - name: Checkout the approved recovery branch
+        uses: actions/checkout@v4
+        with:
+          ref: phase-5/consolidated-security-ops
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies and generate Prisma Client
+        run: npm install --no-package-lock
+
+      - name: Validate the repository Prisma schema
+        run: npx prisma validate
+
+      - name: Guarded Prisma P3009 recovery on the isolated test database only
+        run: node scripts/recover-p3009-isolated-test-db.cjs
+
+      - name: Apply the corrected repository migrations
+        run: npx prisma migrate deploy
+
+      - name: Confirm Prisma migration status
+        run: npx prisma migrate status
+
+      - name: Verify isolated recovery, exact historical checksums and schema guards
+        run: node scripts/recover-p3009-isolated-test-db.cjs --verify
