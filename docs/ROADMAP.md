@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 1 — viewer discovery UX (Phase 1.1 implementation PASS; visual QA pending)**
+- Status: **Phase 1.1 complete — responsive/accessibility QA PASS; Phase 1.2 not started**
 
 ## Product goal
 
@@ -36,7 +36,7 @@ Build a reliable video community where viewers discover content and creators own
 **Exit criteria:** source-tree audit passes; new schema validates and its fresh baseline applies in disposable CI; tests, TypeScript and build pass; existing databases and deployment resources remain untouched.
 
 ## Phase 1 — Product design system and core viewer experience
-**Status: IN PROGRESS — Phase 1.1 implementation PASS; viewport/accessibility QA pending**
+**Status: IN PROGRESS — Phase 1.1 PASS; Phase 1.2 not started**
 
 - Premium but original video-platform visual identity.
 - Mobile-first application shell: top search, responsive sidebar/bottom navigation, creator action, profile menu.
@@ -135,7 +135,7 @@ Build a reliable video community where viewers discover content and creators own
 - No existing database was modified, no provider was selected, and no uploads, playback, payments or publication were enabled.
 
 ## Phase 1.1 — Responsive viewer discovery and channel experience
-**Implementation: PASS — manual viewport/accessibility QA remains open.**
+**Implementation + Preview responsive/accessibility QA: PASS — verified 2026-11-29 (Asia/Kolkata).**
 
 - Refined the original dark/lime design system, focus states, mobile header/search, bottom navigation and channel-page visual surfaces.
 - Search renders sample-only results and a clear empty state, with topic filters.
@@ -146,8 +146,23 @@ Build a reliable video community where viewers discover content and creators own
 - Vercel Preview deployment [READY](https://movieshub-cb3sf4u3m-nexa-cead.vercel.app) for that application commit (deployment `dpl_2m1bSfcX8gc8MNg8AF3vKjJpnGT6`). HTTP smoke checks: home 200, search 200, all six channel pages 200, unknown channel 404, and no-results search 200 with the expected empty state.
 - No Production environment, existing database, media provider, upload, playback, payment or publication capability was activated.
 
-**Not yet verified:** actual screenshots at 390px, 768px, 1024px and 1440px, and hands-on keyboard/screen-reader testing. The responsive CSS breakpoints and visible focus styling are present, but these manual checks must not be considered complete.
+**QA evidence — Preview commit `780a01a92ee314d53b535508ef2ff95dad78e738`:**
 
-**Current single task:** finish Phase 1.1 visual viewport and accessibility QA. Do not begin Phase 1.2 until the remaining acceptance checks are verified and recorded PASS.
+- Vercel Preview deployment [READY](https://movieshub-beace3ckn-nexa-cead.vercel.app) (`dpl_ADztzr1MhHXVqbxUcXRyHqLhL44m`) on branch `rebuild/youtube-style-video-platform`.
+- Captured viewport screenshots at 390px, 768px, 1024px and 1440px. Each returned HTTP 200 and had `document.documentElement.scrollWidth === window.innerWidth`; no horizontal overflow.
+- Axe accessibility scan: **0 violations at all four viewports**.
+- At 390px, mobile search was visible (360×42 CSS px). Enter activated the Tamil filter; Space activated Technology. Tab and Shift+Tab moved forward and backward as expected; focused controls showed a visible 2px solid outline.
+- Playwright ARIA snapshot exposed the page heading, named video discovery controls, sample video links and labelled mobile navigation. A manual NVDA/VoiceOver session was not performed; this is recorded as a limitation rather than claimed as a device-level test.
+- GitHub Actions run [#46191480239](https://github.com/Prakash7920/movieshub/actions/runs/46191480239) on the same commit: Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deployment/status, unit tests, TypeScript and Next.js build all **PASS**.
+- No Production changes were made. PR #20 remains open and unmerged.
+
+**Phase 1.1 exit: PASS.**
+
+## Phase 1.2 — Video detail and truthful watch states
+**Status: NOT STARTED.**
+
+Scope: refine the current `/videos/[videoId]` experience so it clearly communicates sample, unavailable and processing states without implying that real media playback is available. Public playback remains blocked until the secure media plane is separately implemented and approved.
+
+**Next single task:** perform a read-only gap audit of the current video-detail route and sample data, then define its acceptance criteria. Do not implement upload, public playback, media-provider integration or Production changes in that task.
 
 A new video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database in a future, separately scoped checkpoint.
