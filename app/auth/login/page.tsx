@@ -11,7 +11,7 @@ export default function LoginPage() {
           <p className="mb-3 text-sm uppercase tracking-[0.22em] text-red-200">Welcome back</p>
           <h1 className="text-4xl font-black text-white">Login to NexaFilm</h1>
           <p className="mt-4 max-w-md text-gray-300">
-            Sign in with your registered email address and password to manage your account, saved titles, and preferences.
+            Sign in with your registered email address and password to manage your NexaFilm account and creator profile.
           </p>
           <p className="mt-5 text-xs leading-5 text-gray-500">
             Email and password sign-in is currently supported. Other sign-in methods are not enabled yet.

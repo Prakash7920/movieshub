@@ -1,1 +1,0 @@
-ALTER TYPE "MediaAssetVersionStatus" ADD VALUE 'CONTENT_APPROVED';

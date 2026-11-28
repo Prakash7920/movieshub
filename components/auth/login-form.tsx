@@ -48,7 +48,7 @@ export function LoginForm() {
       const destination =
         requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
           ? requestedPath
-          : "/dashboard";
+          : "/";
 
       router.push(destination);
       router.refresh();

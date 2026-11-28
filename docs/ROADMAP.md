@@ -1,430 +1,131 @@
-# NexaFilm OTT Platform Roadmap
+# NexaFilm — Creator Video Platform Roadmap
 
-**Canonical roadmap:** This file is the single source of truth for product milestones, delivery status, evidence, blockers, and final acceptance. Update this file when a milestone changes; do not create parallel checklists for the same work.
+**This is the single canonical roadmap for the new product.** The former OTT roadmap is retired in this branch.
 
-- **Last reviewed:** 2026-11-29 (Asia/Kolkata)
-- **Repository:** `Prakash7920/movieshub`
-- **Active delivery branch:** `phase-5/consolidated-security-ops`
-- **Current pull request:** [#15 — Phase 5: consolidated security and operational hardening](https://github.com/Prakash7920/movieshub/pull/15)
-- **Current focus:** Milestone 2 — Rights-cleared catalogue and secure media delivery (BLOCKED pending rights evidence and owner-approved provider activation)
-- **Overall product status:** IN PROGRESS — not production-ready
+- Product: creator-driven video sharing platform
+- Repository: `Prakash7920/movieshub`
+- Rebuild branch: `rebuild/youtube-style-video-platform`
+- Reviewed: 2026-11-29 (Asia/Kolkata)
+- Status: **Phase 0 — reset and foundation**
 
 ## Product goal
 
-Deliver a usable, legally operated Indian-language entertainment platform: customers can discover and watch rights-cleared films and episodic stories, manage an account and personal library, and use eligible paid or free experiences. The platform is planned to extend into a controlled creator-powered model where verified creators can submit original works, build series/channels, and earn from approved monetisation; viewers can discover, follow, watch, and support creators. Operators must manage catalogue, creator submissions, rights, moderation, payments and delivery safely. The platform must not expose unlicensed titles, public source media, payment secrets, or privileged operations.
-
-The creator-powered model is a staged extension of the existing NexaFilm product and roadmap, not a rebuild or an unmoderated open-upload service. Existing catalogue and account foundations remain in place; creator submission, moderation, monetisation and viewer-reward capabilities must pass their own legal, security, product and operational gates before activation.
-
-A working Preview, a green CI run, or a completed security checklist is not by itself proof that the OTT product is complete.
-
-## Status rules
-
-- **PASS** — the stated acceptance condition has direct, recorded evidence for the relevant commit/environment.
-- **PARTIAL** — implementation or tests exist, but a meaningful part of the user-facing or provider-backed flow remains unverified.
-- **BLOCKED** — progress depends on an external provider, rights evidence, owner decision, or evidence that is not currently available.
-- **IN PROGRESS** — this is the current milestone being implemented.
-- **NOT STARTED** — no implementation/evidence has been recorded yet.
-- **NOT APPROVED** — a release/production action is not authorized. Never infer authorization from a passing test or earlier approval for a narrower scope.
-
-Every PASS must name its evidence and scope. Test fixtures and mocked provider calls must never be presented as live provider verification.
-
-## Five delivery milestones
-
-### Milestone 1 — Complete the customer product experience
-**Status: PASS — COMPLETED (Preview acceptance; not Production release approval)**
-
-Deliver the complete usable customer-facing experience around the capabilities that can be safely tested before live media delivery is enabled.
-
-Scope:
-- Home page, navigation, catalogue discovery, search, language/genre filters, empty/loading/error states, and responsive layouts.
-- Movie detail pages with metadata, audio/subtitle information, territory/licence-aware visibility, and clear playback availability messaging.
-- Registration, email verification, login, logout, password recovery/change, and account identity.
-- Customer dashboard, profile/settings, language preference, watchlist, and watch-history management.
-- Clear subscription/plan status and truthful messaging about which actions are available in Preview.
-- Remove dead links, missing routes, non-functional controls, misleading labels, and stale product documentation.
-
-Existing evidence:
-- **PASS (source-level):** Home, catalogue, movie detail, registration/authentication, dashboard, watchlist, and watch-history routes/components exist on the active branch.
-- **PASS (security boundary):** Catalogue, detail, watchlist, and history queries apply the current publication/licence/territory filters in the reviewed paths.
-- **PASS — account settings increment:** The missing `/dashboard/settings` route, profile GET/PATCH API, display-name and language-preference persistence, same-origin/JSON/schema guards, private no-store responses, account-isolation integration tests, and mobile Playwright test were added in commit `4417e433979440b0428bdd0f80ef94429d7cfa58`. GitHub Actions run [#593](https://github.com/Prakash7920/movieshub/actions/runs/45546261296) completed successfully: database integration tests, unit tests, TypeScript check, Next.js production build, and the complete browser E2E job all passed. Vercel reported deployment success for the same code commit. This PASS is limited to the account-settings increment; Milestone 1 remains IN PROGRESS until the other customer-experience criteria pass.
-- **PASS — email-verification recovery and honest auth UI increment:** Added the missing `/auth/resend-verification` customer page/form and connected the verification-error path to it; registration now displays the API's actual result and provides a resend route. Removed inert Google/OTP placeholder actions from login, registration, and password-reset pages, updated authentication copy to advertise only supported flows, and corrected the README's stale implementation claims. Commit `df1b6cb15ad9f860d621fba883123763e449903e`; GitHub Actions run [#596](https://github.com/Prakash7920/movieshub/actions/runs/45571369242) completed successfully for isolated DB integration tests, unit tests, TypeScript, Next.js production build, and the full browser E2E job including the new mobile resend-verification and unsupported-CTA checks. Vercel Preview deployment [dpl_BMZTNZgpJPXPKf7xE1Z3Y5vugKUH](https://vercel.com/nexa-cead/movieshub/BMZTNZgpJPXPKf7xE1Z3Y5vugKUH) is READY for the same commit. This PASS covers this auth journey increment only; Milestone 1 remains IN PROGRESS.
-- **PASS — cross-browser account language preference sync:** The global language provider now loads an authenticated user's saved profile language, keeps local/browser language as the guest fallback, and refreshes the preference after credentials login so an already-mounted layout adopts the signed-in account's setting. Commit `dc583c07a9794e6cbf3a8c8e2e2d2d1be5c6f87d`; GitHub Actions run [#598](https://github.com/Prakash7920/movieshub/actions/runs/45571959865) completed successfully: database integration, unit tests, TypeScript, Next.js build, and Playwright E2E all PASS. The updated account-settings E2E saves Tamil in one browser, creates a second context without the first context's cookies/localStorage, signs in, and verifies both `html[lang=ta]` and the Tamil navigation label. Vercel Preview deployment [dpl_9i893bAvkuwsQyyNrvagAwaxjgmd](https://vercel.com/nexa-cead/movieshub/9i893bAvkuwsQyyNrvagAwaxjgmd) is READY for the same commit. Milestone 1 remains IN PROGRESS.
-- **PASS — customer navigation and account-library journey audit:** Updated watchlist copy to reflect account sync (not device-only storage), made payment return pages explicit that opening them does not validate/decline a transaction, and clarified dashboard plan/settings copy. Added `e2e/customer-journey.spec.ts` with an isolated published/licensed IN fixture and full customer smoke path across home, movies, categories redirect, auth, detail, watchlist, history, settings, plans, payment return pages, disabled playback, protected admin, and mobile/desktop overflow checks. Commit `f58bac910730bfbb59483259d553834ed92cccc4`; GitHub Actions run [#600](https://github.com/Prakash7920/movieshub/actions/runs/45572809394) completed successfully: database integration, unit tests, typecheck, Next.js production build, full Playwright E2E, and cleanup all PASS. Vercel Preview deployment [dpl_9x6E6MfDqEQqgLHbVUoGQwkX1T6H](https://vercel.com/nexa-cead/movieshub/9x6E6MfDqEQqgLHbVUoGQwkX1T6H) is READY for the same commit. Milestone 1 remains IN PROGRESS.
-- **PASS — accessible mobile primary navigation:** Added a mobile navigation disclosure with Home/Movies/Dashboard/AI Picks/Admin destinations, `aria-expanded`/`aria-controls`, keyboard Escape-to-close, and automatic close after route selection, while keeping the desktop primary navigation intact. Extended the customer-journey Playwright test to verify guest mobile navigation, signed-in account destinations, Escape close, and desktop navigation visibility. Commit `4033e650a076273e22ff8ae477767ccc00e7852c`; GitHub Actions run [#602](https://github.com/Prakash7920/movieshub/actions/runs/45573419954) completed successfully: isolated database integration, unit tests, TypeScript, production build, full Playwright E2E, and cleanup all PASS. Vercel Preview deployment [dpl_92R6rQUmWHjBegjTaraafcRKjaiQ](https://vercel.com/nexa-cead/movieshub/92R6rQUmWHjBegjTaraafcRKjaiQ) is READY for the same commit. Milestone 1 remains IN PROGRESS.
-- **PASS — customer password-change experience:** Added a credential-account password-change form to Account Settings using the existing authenticated, rate-limited API. The UI validates confirmation, clearly rejects an incorrect current password, and sends the customer back to sign-in after the API updates the password hash and invalidates existing sessions. The login screen confirms the password update. E2E verifies incorrect-current-password rejection, forced re-login, old-password rejection, and successful sign-in with the new password. Implementation commit `2f7de4b0e6d01c8f9d45f2a2990e3ed5133a8e4a`; final test-selector correction commit `21c3f250c6986b14a6648f7aae9c04f8bc47647a`. GitHub Actions run [#606](https://github.com/Prakash7920/movieshub/actions/runs/45574903235) completed successfully: database integration, unit tests, TypeScript, Next.js build, full Playwright E2E, and cleanup all PASS. Vercel Preview deployment [dpl_8xvrHJoECGVqNGVw4V6LMry2f7d1](https://vercel.com/nexa-cead/movieshub/8xvrHJoECGVqNGVw4V6LMry2f7d1) is READY for the final exact test commit. Milestone 1 remains IN PROGRESS.
-- **PASS — complete catalogue discovery journey:** Reused the existing debounced search, language/genre and territory/licence filters, combined filtering, Clear filters, no-results and retry behavior; added a deterministic stale-request E2E proving an older delayed search cannot overwrite a newer result, loading is visible within the Explore movies region, and the mobile catalogue has no horizontal overflow. Narrowed two Playwright locators to avoid duplicate loading/alert matches. Exact final commit: `5ea092ad8c7184b5380fcc9e03a2e941f952fcf3`. GitHub Actions run [#45667356488](https://github.com/Prakash7920/movieshub/actions/runs/45667356488) completed successfully for that exact commit: isolated database integration, unit tests, TypeScript, Next.js production build, browser E2E (18/18), playback E2E (10/10), and cleanup all PASS. Vercel Preview deployment [dpl_27GRxb1JhFJuAfs7JkqxuHebtoV1](https://vercel.com/nexa-cead/movieshub/27GRxb1JhFJuAfs7JkqxuHebtoV1) is READY for the same SHA at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). This PASS covers the catalogue discovery increment only; Milestone 1 remains IN PROGRESS.\n- **PASS — core English/Tamil customer-interface localization:** Completed the grouped saved-language experience across the core customer screens. The movie-detail screen now localizes its back link, catalogue eyebrow, audio/subtitle labels, playback-disabled notice, and uncategorised fallback; shared navigation accessible names and secure-logout failure copy also follow the selected language. The central dictionary has exact parity: 178 English keys and 178 Tamil keys, with no missing keys in either language. The existing account-settings E2E verifies saved language use across Home, Catalogue, Dashboard, Watchlist/History, Account Settings/password, Plans, and payment return pages; the customer-journey E2E now verifies English and Tamil movie-detail copy and responsive mobile (390px) and desktop (1280px) layouts. Source movie titles/descriptions and language metadata remain catalogue data and are intentionally not translated as interface copy. Final code/test commit: `fe18ab4d4d05250c41d968d6ae907d3fdef9aa14`. GitHub Actions run [#45650213426](https://github.com/Prakash7920/movieshub/actions/runs/45650213426) completed successfully on that exact commit: isolated database integration tests, unit tests, TypeScript, Next.js production build, Chromium installation, full Playwright browser E2E (including playback test suite), and cleanup all PASS. Vercel Preview deployment [dpl_5PZw43L2WsmFSNLKPRxFsApi7Khb](https://vercel.com/nexa-cead/movieshub/5PZw43L2WsmFSNLKPRxFsApi7Khb) is READY for the same commit at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). This PASS is limited to localization; Milestone 1 remains IN PROGRESS.
-- **PASS — integrated customer account activation and recovery journey (CI fixture-backed token flow):** Enforced verified-email login in the application regardless of the optional verification environment flag. The joined isolated-browser journey confirms a newly registered unverified account cannot sign in, a test-created one-time verification token activates the account, verified login succeeds, logout revokes the session, and password reset allows sign-in with the new password while the old password is rejected. Exact code/test commit: `43756e81d39c111df98836e7ddbf82da0e4faa74`. GitHub Actions run [#630](https://github.com/Prakash7920/movieshub/actions/runs/45670383088) completed successfully for isolated database integration, unit tests, TypeScript, Next.js production build, browser E2E (18/18), and playback E2E (10/10). Vercel Preview deployment [`dpl_6fLG1E9WpMHu4mv7tLGYS18BaZJE`](https://vercel.com/nexa-cead/movieshub/dpl_6fLG1E9WpMHu4mv7tLGYS18BaZJE) is READY for the same SHA at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). **Scope limitation at that checkpoint:** verification and reset tokens were test-created fixtures in CI; this proved account lifecycle logic, not live Resend delivery. The separate provider-backed Preview email checkpoint below subsequently closed that delivery gap. This PASS remains limited to the isolated auth journey.
-- **ACCEPTED RELEASE-GATED LIMITATION:** Watch-history management is available as manually/API-recorded Preview data. Automatic playback progress and resume are intentionally deferred while provider-backed playback remains disabled. The UI does not claim that real viewing progress or playback is live; this does not block Milestone 1 and remains subject to Milestone 2 media-delivery acceptance.
-- **PASS — final Milestone 1 customer-product acceptance (Preview):** Exact final branch commit `48cecbddeae5f55368925e04b1a79d4098003440` passed GitHub Actions run [#45684486339](https://github.com/Prakash7920/movieshub/actions/runs/45684486339) / #640: isolated database integration tests, unit tests (81), TypeScript, Next.js production build, Chromium setup, browser E2E (18/18), playback-policy E2E (10/10), and cleanup all completed successfully. Vercel deployment [`dpl_5DKTibFjZPzJme3mdBVwFJg3U1z5`](https://vercel.com/nexa-cead/movieshub/5DKTibFjZPzJme3mdBVwFJg3U1z5) is READY for that exact SHA at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). The browser suite covers the customer route smoke path, navigation, catalogue states, account/library flows, accessibility/keyboard, and mobile/desktop layouts. Provider-backed Preview email delivery was separately verified for registration verification, resend verification, and password reset; the user confirmed inbox receipt and successful reset/login. E2E also covers expired and replayed verification/reset tokens using isolated test fixtures. This is a Preview milestone acceptance, not Production proof.
-
-Milestone 1 acceptance:
-1. Every visible navigation item, CTA, button, and dashboard link reaches a working destination or is explicitly disabled with an honest explanation.
-2. No customer-facing route linked from the app returns an unintended 404/500.
-3. A new customer can register, verify email, sign in, sign out, and complete available password-recovery flows in Preview.
-4. A signed-in customer can view and update supported account settings; persisted settings load correctly on the next session and cannot affect another account.
-5. A customer can browse/search/filter the catalogue, view only currently published and territory-licensed titles, open details, and manage watchlist/history.
-6. Empty, loading, validation, authorization, service-error, and success states are understandable and accessible.
-7. Responsive checks pass on narrow mobile and desktop layouts; controls are keyboard-operable and have accessible labels.
-8. No feature claims that video playback, downloads, payments, or real viewing progress are live when their release gates are closed.
-9. Unit/integration tests, TypeScript, production build, and the agreed browser smoke suite pass on the milestone commit.
-
-### Milestone 2 — Rights-cleared catalogue and secure media delivery
-**Status: BLOCKED — provider activation and rights evidence pending**
-
-Scope:
-- Confirm documentary distribution rights, territories, term, permitted languages, and download permissions per title.
-- Ingest approved assets into a managed video pipeline; maintain provider asset IDs separately from source URLs.
-- Keep assets private and require short-lived signed playback grants after account, publication, licence, territory, and subscription checks.
-- Validate adaptive HLS manifest and segment access, token expiry, denied access, and download restrictions on real non-production provider assets.
-- Keep all playback flags off until the provider-backed test and release approval pass.
-
-Existing evidence:
-- **PASS (source/tests):** Fail-closed authorization service, territory/licence/entitlement checks, Cloudflare Stream adapter constraints, short-lived grant parsing, and player contract have targeted automated tests.
-- **PASS (default safety):** Watch page remains disabled by default; absent provider configuration returns a controlled denial instead of a public/raw video URL.
-- **PARTIAL:** Provider-backed Stream integration is implemented in source and tested with mocked provider responses; mocked tests are not proof of real Cloudflare delivery.
-- **PASS — admin rights-evidence approval workflow hardening (code + isolated CI only):** On exact branch commit `c25b0c6e262810f4cb8ff5cb9ae0f05d5f03833c`, licence review now stores a controlled document reference (not a public URL), a normalized 64-character SHA-256, explicit rights-scope attestation, review timestamp, and reviewer user ID. New licences default to `PENDING` at both Prisma and database level. The ACTIVE transition requires the document reference/hash/attestation and a current PENDING licence; changing licence details resets prior evidence approval; rejection records reviewer/time; approval writes the evidence hash and scope attestation to the append-only admin audit record. NexaFilm stores metadata only—the signed contract stays in the organization's controlled legal store. Hash presence does not verify the contract's content or establish legal rights; an authorized human reviewer must inspect the actual signed document. Integration tests cover valid approval, missing/malformed hash rejection, missing scope attestation, evidence reset, and missing licence behavior. GitHub Actions PR validation run [#651](https://github.com/Prakash7920/movieshub/actions/runs/45688222855) completed successfully: database integration (40), unit tests (81), TypeScript, Next.js build, browser E2E (18/18), and playback-policy E2E (10/10). Fresh PostgreSQL migration validation run [#20](https://github.com/Prakash7920/movieshub/actions/runs/45688222853) completed successfully against a newly created empty PostgreSQL 16 CI database: schema validation, all repository migrations applied, migration ledger exact-count/no-unresolved verification, and Prisma up-to-date check all PASS. Vercel Preview deployment [`dpl_GcWj73NY574XZoPy3xPLxHC2aArk`](https://vercel.com/nexa-cead/movieshub/GcWj73NY574XZoPy3xPLxHC2aArk) is READY for the same SHA at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). **Scope limits:** the migration was tested only in ephemeral CI PostgreSQL; it was not applied to Neon Preview or Production. No title rights were legally approved, no licence rows were created/changed in any shared database, and this workflow does not itself prove rights ownership, upload permissions, or title-level clearance. No Cloudflare account, payment method, credentials, media upload, feature flag, DNS, or Production system was changed.
-- **PASS — title-wise rights evidence inventory (read-only audit; no legal clearance):** Inventory document [`docs/media/title-wise-rights-evidence-inventory-2026-11-26.md`](media/title-wise-rights-evidence-inventory-2026-11-26.md) records all 12 Movie rows found in the Neon `movieshub` Preview branch `br-floral-scene-aopb9cme`: 10 lack a License row, `96` has a legacy `ACTIVE` row without verifiable source evidence, and `Dune: Part Two` has an expired `PENDING` row (term ended 2026-11-03). All 12 are unpublished and have no `videoUrl`; catalogue language/territory metadata are explicitly not treated as rights grants. The Preview audit-log query returned no License review events. The separate isolated E2E database's prior zero-catalogue result is not conflated with this Preview catalogue. Every title remains **UNVERIFIED / NOT CLEARED**. The document also keeps the procedurally generated internal test fixture separate from film titles and records its narrow non-public test-use boundary; the vidIQ/MiniMax clip remains rights-blocked. This is an inventory/documentation PASS only, not title clearance or legal advice. It used read-only inspection of the Preview branch; Production branch was not queried and no database, licence record, migration, media, provider, billing, DNS, environment variable or playback flag was changed.
-- **BLOCKED:** Cloudflare Stream account/resource, payment method, credentials, and provider activation are not configured/authorized for this POC. Owner instruction on 2026-11-24 deferred subscription/payment setup until the build and validation are complete. Do not add a payment method or subscribe now.
-- **BLOCKED:** Operational POC execution and actual HLS/segment/expiry/edge-denial verification remain pending. The approved procedural test asset is restricted to the specified non-public Preview/test use; do not upload or expose other content without rights evidence.
-
-Milestone 2 acceptance:
-1. Each enabled title has inspected and recorded rights evidence, territories, licence dates, language, and allowed uses.
-2. A lawful test asset is ingested into the approved non-production provider account.
-3. Real provider responses confirm the asset is private, ready, and signed-playback-only.
-4. Authorized users receive a short-lived grant; anonymous, banned, unlicensed, out-of-territory, unpublished, non-entitled, unknown-asset, and expired-token requests are denied.
-5. Real HLS manifest and segment requests succeed before expiry and fail after expiry; no public ID, raw URL, download URL, API token, or signing secret is exposed.
-6. Playback is verified on agreed mobile/desktop browsers and supported devices.
-7. Playback/download flags remain off outside the explicitly approved test scope until all gates pass.
-
-### Milestone 3 — Subscription, payments, and entitlements
-**Status: PARTIAL — application foundation passes; provider webhook and production activation remain blocked**
-
-Scope:
-- Define Free/Premium plans, prices, billing cycles, eligibility, entitlement rules, and customer-visible subscription states.
-- Create orders server-side and verify payments independently with the provider.
-- Process provider webhooks using raw-body signature verification, durable unique event receipts, idempotency, and safe transaction boundaries.
-- Support successful, failed, duplicate, delayed, mismatched, cancelled, expired, and refunded payment states.
-- Add reconciliation, customer support, alerting, and auditable recovery procedures.
-- Keep Production credentials and real-money activation separate from Preview Test Mode.
-
-Existing evidence:
-- **PASS (automated/code):** Authenticated Razorpay order creation, server-side INR pricing, user-bound idempotency, callback signature checks, captured-payment verification, webhook signature verification, durable event receipts, duplicate handling, and amount/currency mismatch review paths have targeted tests.
-- **PASS (manual Preview):** ₹299 Razorpay Test Mode checkout and authenticated Preview callback were reported successful on 2026-11-20. This is checkout/callback evidence, not provider-originated webhook evidence.
-- **PASS (Preview correlation):** Captured test payment correlates with a PAID order and active Premium subscription in the isolated Preview E2E database; recorded receipt is callback-prefixed.
-- **BLOCKED:** Actual Razorpay-originated webhook delivery, provider-supplied event ID, successful provider HTTP response, and matching durable non-`callback:` receipt remain unverified.
-- **PARTIAL:** Monitoring/alert routing, staffed REVIEW reconciliation, and audited data-level recovery remain outstanding.
-- **NOT APPROVED:** Production payment credentials, real payments, Production domain testing, and payment activation have not been authorized.
-
-Milestone 3 acceptance:
-1. Published plan/pricing/benefit terms match server-side pricing and entitlement rules.
-2. Preview Test Mode proves order creation, provider checkout, independent verification, provider-originated webhook delivery, and durable receipt correlation.
-3. Duplicate/retried events cannot create duplicate subscriptions or regress paid state.
-4. Failed, mismatched, unknown, refunded, and delayed events produce correct customer state and a traceable REVIEW/reconciliation path.
-5. Subscription status and expiry are reflected accurately in the customer dashboard and protected playback authorization.
-6. Alerting, operational ownership, support/reconciliation runbook, and recovery tests are accepted.
-7. Production activation remains a separate explicit owner decision after all Production gates pass.
-
-### Milestone 4 — Admin, catalogue, and operational workflows
-**Status: PARTIAL — reviewed foundations pass; end-to-end operator workflows need completion**
-
-Scope:
-- Admin/Superadmin access, role management, and safe customer administration.
-- Draft creation, metadata editing, review/approval, publishing/unpublishing, archival, and rights/licence lifecycle.
-- Catalogue quality, poster/backdrop/trailer metadata, language/subtitle metadata, search discoverability, and territory-aware availability.
-- Atomic audit logs for privileged changes, operator visibility, support/reconciliation workflow, and safe operational actions.
-- Documented ownership and separation of duties for high-impact actions.
-
-Existing evidence:
-- **PASS (reviewed scope):** Server-side ADMIN/SUPERADMIN checks protect the reviewed movie and licence APIs.
-- **PASS (reviewed scope):** Reviewed movie/licence mutations write audit records in the same transaction; append-only audit controls and failure rollback tests exist.
-- **PARTIAL:** The existing admin UI/API scope covers movie drafts and licence actions. The repository audit does not establish complete coverage of every admin page/API, customer-support workflow, analytics, or publishing operation.
-- **PARTIAL:** Audit/backup/security documentation exists; live alert routing and staffed operational processes are not verified.
-
-Milestone 4 acceptance:
-1. Admin/Superadmin permissions are server-enforced on every privileged page and API, with negative tests.
-2. Operators can create, edit, review, approve/reject, publish, unpublish, and archive titles without bypassing licence checks.
-3. Rights, territory, release windows, languages, and asset readiness are visible and validated before publication.
-4. Every privileged mutation is attributable and atomically audited; audit history is append-only and queryable by authorized operators.
-5. Customer support, payment REVIEW, refund/escalation, and incident workflows have named owners and evidence.
-6. All admin workflows pass isolated integration and browser tests.
-
-### Milestone 5 — Production readiness, compliance, and launch
-**Status: BLOCKED — Preview readiness is not Production approval**
-
-Scope:
-- Complete security review, vulnerability/dependency checks, secrets/environment configuration, least-privilege access, and branch protection.
-- Validate database migrations, backup retention, restore/PITR, disaster recovery, and rollback.
-- Establish production monitoring, alert routing, incident ownership, log retention, and operational runbooks.
-- Complete privacy policy, terms, content-rights evidence, takedown/contact process, payment disclosures, and jurisdiction-specific legal review.
-- Verify performance, accessibility, SEO, analytics/privacy controls, and supported device/browser matrix.
-- Perform staged Production deployment and post-deployment smoke tests only with explicit owner approval.
-
-Existing evidence:
-- **PASS (Preview/CI):** Phase 5 current-head CI and Vercel checks passed; Playwright browser E2E passed 12/12 on the recorded run.
-- **PASS (Preview):** Protected Preview health endpoint returned HTTP 200 with database `ok`; security headers and `X-Robots-Tag: noindex` were observed.
-- **PASS (migration CI):** A fresh ephemeral PostgreSQL 16 workflow applied the repository migrations and verified the migration ledger with no unresolved rows for the recorded run.
-- **PASS (review snapshot):** Independent approval was recorded for PR #15 head `81da4c3d7c2e0d6c98376dd87214feeb2226034c` on 2026-11-25. Any subsequent commit changes the PR head and requires fresh review of that exact head.
-- **PARTIAL:** Backup/restore automation and runbooks exist, but a complete Production recovery/PITR drill and operational acceptance are not established by the evidence recorded here.
-- **BLOCKED:** Production payment activation, real provider-backed media playback, production monitoring/alert routing, legal/compliance sign-off, and end-to-end Production smoke evidence remain outstanding.
-- **NOT APPROVED:** No Production deployment, Production database/environment mutation, Production payment, public media activation, custom DNS change, or provider subscription/payment-method change is authorized by this roadmap.
-
-Milestone 5 acceptance:
-1. All Milestones 1–4 are PASS with no unresolved critical/high-severity blockers.
-2. Independent security review approves the exact release candidate commit; CI, migration, browser E2E, and deployment checks match that same commit.
-3. Production environment variables are configured through approved secret stores, least-privilege roles are verified, and no secret is present in source/history.
-4. Backup retention, restore, PITR, rollback, and incident exercises pass with recorded evidence and assigned owners.
-5. Monitoring and alert delivery are tested end-to-end; on-call and customer-support escalation are staffed.
-6. Legal/privacy/terms, title rights, licensing, payment disclosures, and customer support/takedown contacts are approved.
-7. Performance, accessibility, security, and supported-device acceptance tests pass.
-8. The owner explicitly approves the production release scope; controlled deployment and post-deploy smoke checks pass.
-9. The public platform is safe, usable, legally entitled to deliver every enabled title, and operationally supportable.
-
-## Final platform acceptance — definition of complete
-
-NexaFilm is complete only when **all five milestones are PASS** and the following end-to-end customer journey is demonstrated on the approved Production release:
-
-1. A new customer can register, verify, sign in, and manage their profile securely.
-2. The customer can discover and search a catalogue containing only titles licensed for their territory and current date.
-3. The customer can view accurate title details, audio/subtitle options, and transparent plan terms.
-4. The customer can subscribe through a verified payment flow; payment state and entitlement remain correct under duplicate, failed, delayed, refund, and retry scenarios.
-5. The customer can play the entitled title over private adaptive streaming with signed, expiring access; unauthorized or expired access is denied.
-6. Watchlist, viewing progress, continue-watching, and history work against the customer's account and recover correctly across sessions/devices.
-7. Operators can manage content and rights safely, with complete auditability and support/reconciliation procedures.
-8. The service passes production monitoring, backup/restore, security, legal, accessibility, performance, and incident-readiness checks.
-
-**No public launch based on a green build alone.** If any mandatory acceptance item is not evidenced, the platform remains Preview / NOT APPROVED.
-
-## Delivery rules — to prevent endless checklist work
-
-- Work on one milestone at a time. Current delivery milestone: **Milestone 2** (BLOCKED on external rights/provider evidence); continue only non-provider, non-production preparation that does not bypass that gate. The Creator Economy expansion is a staged cross-cutting track, not permission to skip Milestones 2–5.
-- Within a milestone, group related changes into a meaningful user-visible product increment; do not split every tiny concern into an independent task.
-- Before implementation, state the outcome and acceptance tests. After implementation, run the tests and record PASS/FAIL with evidence here.
-- Do not repeat a PASS unless new code or evidence invalidates it.
-- Do not start a future milestone while the current milestone has unmet acceptance criteria, except to resolve a true blocking dependency.
-- Keep provider setup, subscriptions, payment-method changes, real payments, media upload/activation, Production resources, DNS, and Production database changes behind separate explicit owner approval.
-- Never mark a mocked provider test as live provider proof, a Preview test as Production proof, or an old reviewed commit as approval for a newer commit.
-- When a milestone passes, record its commit, environment, test evidence, known limitations, and exactly one next milestone.
-
-## Current milestone handoff
-
-**Completed Milestone 1 increments:** (1) Account settings and persistence — PASS, run #593. (2) Email-verification recovery, removal of inert auth actions, and truthful documentation — PASS, run #596. (3) Cross-browser account language preference sync — PASS, run #598. (4) Customer navigation/account-library journey audit — PASS, run #600. (5) Accessible mobile primary navigation — PASS, run #602. (6) Customer password-change experience — PASS, implementation commit `2f7de4b0e6d01c8f9d45f2a2990e3ed5133a8e4a`, final exact-head test commit `21c3f250c6986b14a6648f7aae9c04f8bc47647a`, run #606, Preview deployment READY. (7) Core English/Tamil localization — PASS, exact commit `fe18ab4d4d05250c41d968d6ae907d3fdef9aa14`, GitHub Actions run #45650213426, full test suite PASS, Vercel Preview READY. (8) Complete catalogue discovery journey — PASS, exact commit `5ea092ad8c7184b5380fcc9e03a2e941f952fcf3`, GitHub Actions run #45667356488 (18/18 browser E2E and 10/10 playback E2E), Vercel Preview deployment `dpl_27GRxb1JhFJuAfs7JkqxuHebtoV1` READY. (9) Integrated customer account activation and recovery journey — PASS, exact code/test commit `43756e81d39c111df98836e7ddbf82da0e4faa74`, GitHub Actions run #45670383088 / #630 (18/18 browser E2E and 10/10 playback E2E; DB integration, unit, TypeScript, and build all PASS), Vercel Preview deployment `dpl_6fLG1E9WpMHu4mv7tLGYS18BaZJE` READY at [phase5-preview.nexafilm.in](https://phase5-preview.nexafilm.in). This increment uses test-created token fixtures; live Resend/transactional email delivery is not yet verified. (10) Final customer experience acceptance and usability closure — PASS, exact code/test commit `1d4750da49607512dc2325424c9a4e53bdbdba48`, GitHub Actions run [#45673903038](https://github.com/Prakash7920/movieshub/actions/runs/45673903038) / #634 SUCCESS (isolated PostgreSQL integration, unit tests, TypeScript, Next.js build, browser E2E 18/18, playback-policy E2E 10/10), Vercel Preview deployment `dpl_C8dBTTCcyEN5YqpyoEKXUepMoEaW` READY on the same SHA at [current Preview deployment](https://movieshub-atx1q0sff-nexa-cead.vercel.app). The browser journey verifies the customer/public route set returns HTTP 200, mobile and desktop layout bounds, keyboard-operated navigation/focus restoration, catalogue debounce/loading/empty/error-retry, watchlist/history add/remove and empty states, account settings, plan and payment-return messaging, Tamil detail UI, and that playback remains honestly disabled.
-
-**Known acceptance limitations:** Milestone 1 is PASS for the tested Preview customer experience. Live transactional email delivery is verified in Preview for registration verification, resend verification, and password reset. Watch history remains manually/API-recorded Preview data; automatic playback progress/resume and real provider-backed playback remain disabled. These limitations are release-gated under Milestone 2 and do not change the M1 Preview acceptance. The overall NexaFilm product remains **IN PROGRESS and not Production-ready**.
-
-**PASS — Preview transactional email delivery (provider-backed, scoped):** The Preview branch sender was changed from the Resend testing sender to `NexaFilm <no-reply@nexafilm.in>` using the already-verified Resend domain, after owner approval for the Preview configuration/test. Registration verification email, resend-verification email, and password-reset email were triggered in Preview; Resend records reported delivery, and the user confirmed inbox receipt and successful password reset/login with the new password. This proves those transactional-email journeys for the tested Preview environment/recipient. It does **not** establish Production delivery, domain/DNS changes, Production secret changes, or independent expiry/one-time-link edge-case testing. Production was not changed. Preview sender variable was branch-scoped. This closes the scoped Preview email-delivery acceptance item and, together with the final customer-product CI/Preview verification recorded above, completes Milestone 1. Production email delivery, DNS, Production secrets, and independent live-link expiry testing are not implied.
-**Milestone handoff:** Milestone 1 is PASS for the tested Preview customer experience. NexaFilm overall remains IN PROGRESS and **not production-ready**. Milestone 2 remains BLOCKED: no Cloudflare Stream subscription/payment method or provider activation is authorised, and documentary rights evidence for any enabled title is still required. The creator-powered direction is being planned as an extension of this existing platform; it does not clear the current 12-title sample catalogue or authorise uploads. Continue only non-provider, non-production preparation. Do not subscribe, add payment details, upload media, change DNS, alter playback flags, mutate shared databases, merge PRs, or touch Production without separate explicit approval.
-
-### Phase 5.47 — Independent creator partnership onboarding pack (2026-11-26)
-- Added `docs/creators/creator-partnership-onboarding-pack-2026-11-26.md` on `phase-5/consolidated-security-ops` with: Tamil/English first-contact outreach templates; a title-specific rights-holder, chain-of-title, contributor/music, territory/term/language, monetisation, technical-processing and ancillary-rights intake checklist; and a non-exclusive short-film streaming licence negotiation draft with completed-scope schedules and explicit AI/download/promotional exclusions by default.
-- The draft requires exact parties, work/version, rights, territories, duration, consideration and commercial terms to be completed; it contains no assumed worldwide grant, fixed revenue split, minimum guarantee, or automatic ancillary rights. It flags Indian Copyright Act sections 30 and 30A / section 19 for current counsel review and is expressly not ready for signature.
-- **Preparation result: PASS — onboarding materials drafted and committed.** This PASS applies only to preparing the templates. Subsequent to that preparation, the owner reported on 2026-11-26 that first-contact outreach to one previously shortlisted prospective creator was sent outside this repository; no reply had been received as of this roadmap update. This is an owner-reported contact status, not a provider-verified delivery receipt. No creator has accepted, no film has been identified or rights-cleared, no agreement has been signed, no creator evidence has been received, and no legal opinion has been issued.
-- **Milestone 2 remains BLOCKED** pending an actual rights holder / authorised distributor, documentary authority and chain-of-title evidence, a signed title-specific licence, authorised human/legal review, and separately approved Preview/provider/media/playback/publication gates.
-- Safety boundary: no Movie/License row changes, no Neon Preview or Production database/schema migration, no media upload, Cloudflare or other provider provisioning, subscription/payment/credential/environment/DNS change, feature-flag change, playback activation, customer publication, PR merge or Production operation was performed.
-- **Handoff superseded:** C0, C1 and C2 have since been completed in Phases 5.49–5.51. The first creator outreach remains owner-reported as sent and awaiting a reply; do not repeat it. The current product handoff is C2-I1, which requires explicit owner approval for schema/code implementation before work starts. Title-specific rights intake resumes only when a creator responds or another owner-approved lead is selected.
-
-### Phase 5.48 — Creator-powered NexaFilm expansion roadmap (2026-11-26)
-- Recorded the owner's product direction: extend the existing OTT platform with a controlled YouTube-like creator ecosystem. Creators should be able to submit original films and episodic series, build an audience, and participate in approved revenue; viewers should be able to discover, follow, watch, continue to the next episode, and support creators. This is an extension of the existing NexaFilm product, not a reset or a new repository/branch.
-- **Roadmap relationship:** retain the existing five delivery milestones and their PASS/PARTIAL/BLOCKED evidence. The Creator Economy track is cross-cutting across Milestones 2–5. It does not relax the title-rights gate, provider gate, payment gate, moderation gate, or Production approval boundary.
-- **Reuse before rebuild:** review and extend the existing authentication/customer accounts, catalogue, admin review, licence-evidence workflow, entitlements/payment foundation, audit controls and secure playback design. Do not create parallel accounts, duplicate catalogue systems, or a second roadmap. Implementation must be based on current-head code inspection and tests, not assumptions in this strategy note.
-- **Creator Economy delivery stages:**
-  1. **C0 — Product and revenue rules (PASS — specification complete):** consolidated requirements and proposed economics are recorded in [Creator Economy MVP Requirements & Revenue Rules v1](creators/creator-economy-mvp-requirements-revenue-rules-v1-2026-11-26.md). Sponsorship-first is recommended for the small pilot; 70/30 creator/platform sharing of Eligible Net Creator Revenue and ₹1,000 monthly payout threshold are proposals only, pending owner, finance and qualified legal/tax approval. No creator earnings or payment is promised.
-  2. **C1 — Rights, trust and platform policy (PASS — policy specification complete):** requirements are recorded in [Creator Platform Policy & Rights / Moderation Requirements v1](creators/creator-platform-policy-rights-moderation-requirements-v1-2026-11-26.md). It distinguishes potential intermediary and online-curated-content-publisher functions, current IT Rules response routes, title-specific rights evidence, content / AI-media moderation, age classification, complaints, takedown, appeals, privacy and DPDP commencement. The document remains an internal draft pending written Indian counsel review; it is not published policy or a legal classification.
-  3. **C2 — Creator Studio MVP:** verified creator application/profile; channel and series/season/episode structure; title metadata and media submission; rights and permission declarations; draft/submitted/needs-changes/approved/rejected states; creator-facing status and admin review. No open public publishing by default.
-  4. **C3 — Safe media and moderation pipeline:** private upload/ingest, file and malware checks, content and metadata review, approved transcoding/packaging/CDN processing, private asset storage, signed playback grants, audit history, and reliable takedown/removal. Provider provisioning, paid subscriptions, media upload and playback activation remain separately approval-gated.
-  5. **C4 — Viewer and creator experience:** creator/channel pages, follow/subscribe-to-creator, series and episode navigation, end-of-episode next action, watch history/continue watching when supported, creator support options, reporting, and accessible mobile/desktop journeys. Viewer rewards, if retained, start as clearly budgeted non-cash engagement benefits; do not pay for ad clicks or incentivise invalid ad views.
-  6. **C5 — Monetisation and creator earnings:** evaluate ad-supported revenue share, sponsorship, subscription revenue pools and fan support. Define gross versus eligible net revenue, permitted deductions, invalid-traffic exclusions, refunds/chargebacks, taxes/withholding, statements, payout thresholds/timing/currency, creator identity/bank/tax verification, disputes, reserves and audit trail before implementation. Any split is a product/finance/legal decision, not approved by this roadmap.
-  7. **C6 — Controlled creator pilot:** proposed target of 3–5 verified creators and 5–10 original/authorised works, subject to owner approval and readiness. Begin with manual review and limited access; no automatic earnings promise. Expand only after rights, moderation, delivery, accounting and support acceptance.
-- **Rights and catalogue boundary:** creators may only submit works they own or are demonstrably authorised to license. Each film/version needs a separate rights scope and signed permission before upload, promotion, monetisation or streaming. The existing 12 sample catalogue records remain UNVERIFIED / NOT CLEARED and are not converted into creator submissions or rights-cleared titles by this plan.
-- **Viewer benefit boundary:** viewer participation can include following creators, community discovery, watchlists, episode continuity and separately funded perks. Any cash, points with cash value, contests, referral incentives or other rewards require a separate fraud, tax, consumer and legal assessment. Do not offer payment for ad clicks, forced ad watches or artificial engagement.
-- **No premature commitment:** no fixed creator/platform percentage, minimum guarantee, viewer cash reward, open uploader, creator payout, paid advertising stack, payment provider, media provider, upload, new database schema/migration, shared database mutation, feature flag, PR merge, DNS or Production action is approved by this strategy roadmap.
-- **Phase 5.48 result: PASS — strategic roadmap documented only.** No application code, schema, database, provider, payment, media, playback, content, policy setting or Production resource was changed by this documentation update.
-- **Handoff superseded:** C1 and C2 were subsequently completed in Phases 5.50 and 5.51. The current handoff is C2-I1, which requires explicit owner approval for schema/code work; do not duplicate the completed policy or read-only assessment.
-
-### Phase 5.49 — Creator Economy MVP requirements and revenue rules v1 (2026-11-26)
-- Added [`docs/creators/creator-economy-mvp-requirements-revenue-rules-v1-2026-11-26.md`](creators/creator-economy-mvp-requirements-revenue-rules-v1-2026-11-26.md) as the single C0 decision/specification document on the existing delivery branch.
-- Defined the creator-powered model as a curated extension of the existing NexaFilm platform, not an unrestricted upload site or a parallel product. MVP content is independent Tamil short films and episodic works; first cohort is invitation-led and adult-only; the existing account, catalogue, licence, admin, audit and playback foundations should be reused after current-head engineering inspection.
-- Compared sponsorship, programmatic advertising, subscription revenue pool, fan support, transactional episodes and viewer rewards. Recommended a manually reconciled, creator-specific sponsorship pilot first; programmatic ads, pooled subscriptions, fan support and TVOD are deferred until audience, accounting, payment and trust controls are ready.
-- Documented creator and viewer journeys, non-cash viewer benefits, sponsored-content disclosure, sponsor campaign approvals, content and rights gates, reporting/takedown and manual-review requirements.
-- Proposed — **not approved** — 70% creator / 30% NexaFilm split of clearly defined Eligible Net Creator Revenue for directly attributable sponsorship, plus a proposed ₹1,000 payout threshold and monthly statements/settlement timing. The formula excludes applicable pass-through taxes, refunds/chargebacks, only pre-approved direct campaign costs, and actual collection fees; an illustrative ₹10,000 receipt calculation is included. No minimum guarantee or payment promise is made.
-- Added pilot proposal: 3–5 verified creators, 5–10 works, 6–8 weeks after all gates pass, free-to-watch audience validation, and sponsorship only if a sponsor contract is signed and funds clear. Success metrics include 100% rights-cleared publication, no unverified uploads, viewer completion/follow/next-episode measures, fully reconciled sponsorship statements, and logged safety reports.
-- **C0 result: PASS — documentation/specification complete.** This PASS confirms the requested product and revenue requirements are defined; it does not approve commercial rates, creator contracts, sponsor commitments, tax treatment, creator payouts or release.
-- **Owner/finance/legal approval still required before external commitment or implementation:** creator eligibility/terms, proposed 70/30 split, payout threshold/timing, revenue deductions, tax/withholding/invoicing, and sponsorship contract/disclosure rules. Qualified Indian legal and tax review is required before these become binding.
-- Safety boundary: no application code, tests, database/schema, Movie/License row, Neon Preview or Production resource, media, Cloudflare or other provider, subscription/payment method, payout, environment variable, DNS, feature flag, playback activation, publication, PR merge or Production operation was changed.
-- **Handoff superseded:** C2 was subsequently completed and recorded in Phase 5.51; the current implementation handoff is C2-I1 and remains blocked on explicit owner approval for schema/code work.
-
-### Phase 5.50 — Creator Platform Policy & Rights / Moderation Requirements v1 (2026-11-26)
-- Added [`docs/creators/creator-platform-policy-rights-moderation-requirements-v1-2026-11-26.md`](creators/creator-platform-policy-rights-moderation-requirements-v1-2026-11-26.md) on the existing delivery branch as the single C1 policy-specification deliverable.
-- Defined creator eligibility, contracting-party and signatory verification, per-title / per-version chain-of-title evidence, contributor / music / underlying / ancillary permissions, default excluded rights, confidential evidence handling and required human review.
-- Defined prohibited and restricted content, synthetic / AI media declaration and provenance requirements, content classification, child-safety and privacy guardrails, reporting channels, takedown, appeals, repeat-infringer controls, retention and operator duties.
-- Recorded a legal-classification decision gate: NexaFilm's user-submission / hosting functions may require intermediary treatment under IT Rules Part II; its curated, licensed on-demand catalogue may require online-curated-content-publisher treatment under Part III. Classification is feature- and conduct-specific and requires a written Indian counsel opinion before launch; a policy label or creator contract does not decide the issue.
-- Updated the policy against the MeitY-hosted IT Rules text consolidated as on 2026-02-10 (including the 2026 amendment / corrigendum), the 2025 DPDP Rules and commencement schedule, the 2026 DPDP Removal of Difficulties Order and the Copyright Act. The policy distinguishes intermediary response routes (including 24h acknowledgement / 7-day general resolution, specified 36h and 2h routes, and the 3h lawful-order route) from publisher-track 24h acknowledgement / 15-day decision requirements. It also records publisher content-rating and access-control obligations where applicable.
-- Recorded DPDP phased commencement accurately as reviewed on 2026-11-26: Consent Manager provisions commenced on 2026-11-13; the main processing / child-data provisions and specified Rules are scheduled for 2027-05-13. The document requires a forward privacy-readiness plan and does not describe the full DPDP regime as already commenced.
-- **C1 result: PASS — consolidated policy requirements and legal / operational gates documented.** This PASS is only for the specification. No legal opinion, formal platform classification, appointed Grievance Officer, published Creator Terms, signed licence, public content acceptance or launch is claimed.
-- **Pending before operational use:** written feature-specific Indian counsel opinion; counsel review of IT Rules / copyright / privacy obligations; named grievance and safety owners; final Creator Terms and rights declaration; classification / age-control design; and approved private submission / evidence / retention process.
-- Safety boundary: no code, tests, schema, database row, Movie / License data, Neon Preview / Production resource, media upload, provider, subscription, payment, payout, environment, DNS, feature flag, playback activation, PR merge or Production operation was changed.
-- **Handoff superseded:** C2 was completed in Phase 5.51; use the Phase 5.51 C2-I1 approval gate as the single current handoff.
-
-### Phase 5.51 — Creator Studio MVP implementation-impact assessment (2026-11-27)
-- Inspected the exact PR #15 head at the start of C2: `102a55082b383cd19be88f1c3a75640ff4e8ccff`, branch `phase-5/consolidated-security-ops`, PR #15 open and unmerged. Read-only review covered the Prisma schema, NextAuth / User / Profile, account profile API, admin movie and licence APIs / UI, public catalogue / movie detail, rights evidence migration, audit helper, playback policy / grant / route, payment foundations, relevant integration tests and repository route/model inventory.
-- Added [`docs/creators/creator-studio-mvp-implementation-impact-assessment-v1-2026-11-27.md`](creators/creator-studio-mvp-implementation-impact-assessment-v1-2026-11-27.md) as the single C2 assessment deliverable.
-- **Reuse confirmed:** existing User/NextAuth identity and email verification; Profile account settings; admin role checks; Movie catalogue and DRAFT publication controls; License ACTIVE / date / territory gate and evidence reviewer attestation; transaction-coupled append-only AdminAuditLog; territory-filtered public catalogue; entitlement and signed short-lived playback checks; isolated database testing patterns.
-- **Gaps confirmed:** no CreatorProfile/application or creator-owned submission routes; no creator ownership on Movie; no Series/Season/Episode hierarchy; no separate creator submission state machine; existing License evidence pointer / broad scope attestation is not the full C1 per-right matrix; no private creator upload/ingest endpoint (the existing media route is playback-grant GET); no functioning report / moderation queue despite a minimal Report model; no creator campaign / revenue ledger / statements / payout system. Existing customer subscription payments are not creator payouts.
-- **Recommended reuse-first design:** keep User identity and admin roles unchanged; add a separate CreatorProfile and creator-owned CreatorSubmission lifecycle; keep Movie as the canonical streamable item for standalone short films and episodes, with an explicit Series / Season / Episode organisation linked to each episode's Movie record; preserve current License and playback gates while designing a more granular rights-evidence matrix before creator media ingest. This is a design recommendation, not an approved schema.
-- **Recommended first implementation increment:** C2-I1 — Creator Application + metadata-only Draft Submission and admin review queue. Enforce verified / non-banned users, ownership-scoped APIs, strict validation, rate limiting, no-store responses, transactional audit, and negative tests for cross-creator access. Submissions stay private and unpublished; creators cannot activate rights, publication, media IDs or playback. Video upload, provider activation, creator revenue and payout remain out of scope.
-- **C2 result: PASS — read-only codebase implementation-impact assessment completed.** This confirms inspection and recommendations only. It is not implementation approval and no tests/build were run as part of this documentation-only assessment.
-- Safety boundary: no source code, tests, Prisma schema or migration, database row, Neon Preview or Production resource, media, provider, subscription/payment method, payout, credential/environment variable, DNS, feature flag, playback, publication, PR merge or Production operation was changed.
-- **Handoff superseded:** C2-I1 was implemented and verified in Phase 5.52. The only next step requiring an owner decision is whether to approve applying the two creator-schema migrations to Neon Preview for a controlled Preview smoke test. No such shared-database migration is authorised by the C2-I1 code approval.
-
-### Phase 5.52 — Creator Application + Metadata-only Submission + Admin Review (C2-I1, 2026-11-27)
-- Implemented on the existing branch `phase-5/consolidated-security-ops`; latest verified source head: `8b39e2304d5967c2574049b5930ca4e35eeb687c`. PR #15 remains OPEN and UNMERGED.
-- Added separate `CreatorProfile` and `CreatorSubmission` models and enums. Existing `User` identity and the `USER / ADMIN / SUPERADMIN` role model are preserved; creator status is not an administrative role. Added two additive Prisma migrations: `20261127150000_creator_application_submissions` and `20261127160000_creator_adult_eligibility_attestation`.
-- Added authenticated creator application/profile API with verified-email and non-banned account requirements, strict payload validation, same-origin / JSON guards, rate limits, private no-store responses, duplicate-application protection, and transaction-coupled audit events. Application requires an 18+ self-declaration; it does not collect date of birth or identity documents.
-- Added creator-owned metadata draft API for approved creators. Drafts can be saved and submitted for admin review; owner scoping prevents cross-creator reads / mutations. Submission states are separate from Movie publication state. Metadata validation is strict and rejects unexpected fields, including media URL / upload fields.
-- Added admin creator application / submission review API and review queue UI. Admin approval requires an explicit 18+ eligibility review confirmation in addition to creator self-declaration; the audit event records that review attestation. This is an internal operator attestation, not automatic age verification and not a substitute for the approved restricted verification process.
-- Added Creator Studio UI at `/creator/studio`, linked from the customer dashboard. Added the admin Creator Review Queue to the existing admin page. Creators can apply, view status, create/edit metadata drafts and submit for review. Review decisions and reasons are visible in the UI.
-- **Critical scope boundary:** approval of a CreatorProfile permits metadata submission only. `APPROVED_FOR_CATALOGUE` approves metadata for a separate rights/catalogue step only; it does not create a Movie, create a License, verify copyright, upload a video, assign a provider asset ID, publish a title, or enable playback. No series/season/episode hierarchy, revenue ledger or payout system was added.
-- **PASS — exact-head validation:** GitHub Actions [Vercel build validation #684](https://github.com/Prakash7920/movieshub/actions/runs/46035064384) completed SUCCESS on exact commit `8b39e2304d5967c2574049b5930ca4e35eeb687c`: isolated PostgreSQL database integration tests, unit tests, TypeScript typecheck, Next.js production build and browser end-to-end tests all passed. GitHub Actions [Fresh Prisma Migration Validation #57](https://github.com/Prakash7920/movieshub/actions/runs/46035064115) completed SUCCESS on the same exact commit: fresh PostgreSQL 16 database assertion, Prisma schema validation, every repository migration applied, exact migration-ledger verification with zero unresolved rows, and Prisma migrate status up-to-date.
-- **Environment limitation:** database integration tests ran only against the workflow's isolated local `movieshub_test` PostgreSQL database. Migration validation applied to a disposable CI PostgreSQL 16 instance. No Neon Preview or Production database migration has been applied. A deployed Preview build must not be considered operational for Creator Studio until a separate Preview migration approval and controlled Preview smoke test are complete.
-- **C2-I1 result: PASS — implementation and exact-head CI verification complete within the approved scope.**
-- Safety boundary: no source files outside this creator feature scope, Neon Preview / Production database rows or schema, real creator data, title rights, Movie / License records, media, provider resource, payment/subscription/payout, secrets/environment variable, DNS, feature flag, playback activation, PR merge or Production operation was changed.
-- **Next single task:** owner decision — whether to authorise applying only the two creator-schema migrations to the Neon Preview branch `br-floral-scene-aopb9cme` for a controlled Preview smoke test. This is a separate shared-database action and requires explicit approval. Production remains excluded and must not be touched.
-
-### Phase 5.53 — Creator Studio authenticated Preview smoke test and cleanup (2026-11-28)
-
-- Executed against the existing Vercel Preview deployment for branch `phase-5/consolidated-security-ops`, deployment `dpl_ES5sEpFgdbzyCtwzVS2Ljr8neiqf`, source commit `337cd45d8efad7cc6ebe0582d65629cfde681a6c`. PR #15 remains OPEN and UNMERGED.
-- Confirmed the deployed Preview app returned a healthy application/database response and completed real NextAuth credentials sessions for two synthetic, verified test accounts (one USER / creator, one ADMIN). Both authenticated sessions were confirmed via `/api/auth/session`.
-- **Creator application PASS:** Creator profile GET returned no existing profile; POST created the application with HTTP 201 and status `PENDING`.
-- **Admin boundary PASS:** the ordinary creator account received HTTP 403 from `/api/admin/creators`; the ADMIN account read the pending review queue and approved the creator application with HTTP 200, including the required explicit age-review confirmation flag.
-- **Creator metadata lifecycle PASS:** approved creator created a metadata-only draft (HTTP 201), saved the draft (HTTP 200), and submitted it for review (HTTP 200; `SUBMITTED`). Admin queue returned the submission and the ADMIN review action returned HTTP 200 with `APPROVED_FOR_CATALOGUE`.
-- **Publication boundary preserved:** the API response explicitly stated that the review decision does not publish content or enable playback. No Movie, License, media upload, provider asset, playback grant, rights evidence or publication record was created.
-- **Database target / scope:** runtime activity and app-role connection confirmed the deployed Preview app exercised the isolated E2E Neon project `nexafilm-e2e-isolated` (`autumn-surf-26965712`), branch `test` (`br-delicate-breeze-b3s9x6pu`), database `movieshub_test`. This is the branch-specific isolated test database, not the main NexaFilm Preview branch `br-floral-scene-aopb9cme`. The main Preview branch's Creator migration state had already been inspected separately; this authenticated runtime smoke test does **not** claim that the live application was exercised against that main Preview branch.
-- **Cleanup PASS:** both synthetic User rows, both Profile rows, the CreatorProfile and its cascading CreatorSubmission were removed using the application test role. Post-cleanup counts returned to baseline: Users 4, Profiles 4, CreatorProfiles 0, CreatorSubmissions 0, Movies 0. Six transaction-coupled append-only audit events remain intentionally as test evidence; the audit log's immutability controls were not bypassed. Rate-limit buckets are time-expiring controls.
-- No Creator schema migration was rerun. No Vercel environment variable, provider, billing item, feature flag, DNS record, PR merge or Production resource was changed. Production remains untouched.
-- **Access cleanup:** the owner confirmed revocation of the temporary Project Automation Bypass from Vercel Dashboard after the test. A subsequent project read still showed SSO protection enabled; the bypass inventory itself is not exposed by the read-only project response, so the revocation evidence is the owner's dashboard confirmation.
-- **Phase 5.53 result: PASS — authenticated Creator application → Admin review → metadata draft/submission → Admin metadata review → temporary-data cleanup, within the isolated E2E database boundary.** This is not a legal age-verification result, not rights clearance, not a production-readiness decision, and not a claim that creator works can be published or streamed.
-- **Next single task:** C3-I1 — read-only Safe Media Ingest and Moderation Pipeline implementation-impact assessment on the current branch. Inspect current storage/provider integrations, private asset handling, upload/ingest routes, file validation, malware/content moderation controls, rights-evidence gates, signed playback boundaries, auditability and takedown paths. Deliver one gap matrix and a reuse-first staged design. Do not add schema/migrations, create provider resources, upload files, change environment variables, incur costs, activate playback, merge PR #15 or touch Production without separate explicit approval.
-
-### Phase 5.54 — Safe Media Ingest & Moderation Pipeline impact assessment (C3-I1, 2026-11-28)
-
-- Added [`docs/media/safe-media-ingest-moderation-impact-assessment-v1-2026-11-28.md`](media/safe-media-ingest-moderation-impact-assessment-v1-2026-11-28.md) on the existing branch as the single C3-I1 read-only assessment deliverable.
-- Reviewed current branch source at assessment commit `9f46b4d3e8a51e22b8354428b7302f26b83738c9`; its only difference from deployed application source commit `337cd45d8efad7cc6ebe0582d65629cfde681a6c` was the Phase 5.53 roadmap documentation update.
-- Confirmed the existing playback foundation: server-side account/publication/licence/territory/entitlement checks, default-off provider configuration, user-scoped grant throttling, Cloudflare private/ready asset verification, short-lived country-bound HLS grants, download denial and mocked/deterministic tests.
-- Confirmed the ingest/moderation gaps: no upload/direct-upload-intent route, no provider ingest webhook/reconciliation route, no provider-neutral asset/version/quarantine model, no CreatorSubmission-to-file-version link, no application scanning/inspection lifecycle, no report intake/admin moderation queue, and no operational takedown/appeal route.
-- Current branch-specific Vercel Preview environment metadata lists no `CLOUDFLARE_*` keys. The Cloudflare adapter is configured only when both playback flags and all required provider configuration are present. Provider account/resource provisioning, credentials and asset upload remain pending/not authorized; the owner's payment-method/subscription deferral remains in force.
-- Rights control remains partial: License provides Movie-level reviewer/evidence-reference/hash/scope fields but actual instruments require out-of-band human inspection; creator submissions remain metadata-only. The C1 creator policy remains an internal draft pending qualified Indian legal review and does not authorize public terms, moderation service promises or uploads.
-- **C3-I1 result: PASS — read-only impact assessment, gap matrix and reuse-first staged design completed.** No application code, tests, schema/migration, database rows, provider, asset, credentials, payment, environment variable, playback flag, PR merge or Production resource was changed.
-- **Next single task:** C3-I2 — owner decision on the first provider-neutral control-plane increment only: submission revision + UploadIntent + MediaAssetVersion schema/state model and isolated tests. This approval would not authorize Cloudflare account/resource/payment setup, upload of the test asset or creator works, media transfer, playback activation, PR merge or Production changes. Ask for separate explicit approval before implementation.
-
-### Phase 5.55 — Provider-neutral Creator Media Control Plane v1 (C3-I2, 2026-11-28)
-
-- Added [`docs/media/provider-neutral-control-plane-v1-2026-11-28.md`](media/provider-neutral-control-plane-v1-2026-11-28.md) as the implementation record.
-- Added additive Prisma models/enums for `CreatorSubmissionRevision`, `UploadIntent` and `MediaAssetVersion`; no existing Creator Studio route or playback behavior was replaced.
-- Submission revision metadata snapshots are database-immutable. Revision, upload-intent and asset-version statuses have forward-only database transition guards.
-- Upload intents must begin in `PENDING`; asset versions must begin `QUARANTINED` and are only created against a completed matching intent. One intent can bind to at most one version, and composite FK/unique constraints bind it to the same submission revision.
-- Source SHA-256, detected MIME, size/duration/dimensions and opaque private storage reference are immutable facts. Invalid checksums, non-positive file facts, HTTP(S) storage URLs, direct initial-state skips, invalid transitions and unvalidated review states are rejected by database constraints/triggers.
-- Added dedicated isolated test `tests/media-control-plane.test.ts`; it runs in the fresh migration workflow after other integration tests, avoiding parallel test-file cleanup interference. Workflow path filters include this dedicated test.
-- **Fresh Prisma Migration Validation run #91:** clean disposable PostgreSQL 16 database assertion PASS; Prisma validation PASS; every repository migration deployed PASS; control-plane test 2/2 PASS; exact migration ledger PASS (0 unresolved); `prisma migrate status` PASS (schema up to date).
-- **Full Vercel validation run #705:** existing integration tests 41/41 PASS; unit tests 81/81 PASS; type-check PASS; Next.js production build PASS; Chromium install PASS; browser E2E 23/23 PASS; playback E2E 10/10 PASS.
-- Both runs used disposable GitHub Actions PostgreSQL containers. The new migration was not applied to Neon Preview or Production.
-- No upload/ingest API, signed upload URL, provider adapter, provider account/resource, payment method, credentials, media asset, playback activation, rights approval, moderation queue, PR merge or Production change was created.
-- **C3-I2 result: PASS — provider-neutral revision/upload-intent/asset-version schema and lifecycle guards implemented and validated.** This is persistence/control-plane only; Creator Studio does not yet create revisions or UploadIntents, and no media transfer is possible.
-- **Next single task:** C3-I3 — implement Creator Studio revision lifecycle and authenticated UploadIntent control-plane API in a fail-closed provider-neutral form; include ownership, creator approval, rights-gate placeholders that fail closed, expiry, idempotency and audit tests. Do not generate provider upload URLs or transfer media in C3-I3. Provider-specific upload remains a separate owner/resource/rights approval gate.
-
-### Phase 5.56 — Creator Revision Lifecycle & UploadIntent API (C3-I3, 2026-11-28)
-
-- Added [`docs/creators/creator-revision-upload-intent-api-v1-2026-11-28.md`](creators/creator-revision-upload-intent-api-v1-2026-11-28.md) as the implementation and validation record.
-- Creator draft creation now creates revision 1; changed saves create the next immutable metadata revision and withdraw the prior editable snapshot. Repeated saves with identical metadata reuse the current DRAFT revision rather than manufacturing duplicate versions.
-- Submit-for-review transitions the exact current revision to SUBMITTED. The admin queue carries the latest submitted revision identity; admin review updates that revision and its parent CreatorSubmission together, with reviewer fields and transaction-coupled audit events.
-- Creator Studio responses include the latest 10 revisions; the UI renders revision history. Browser E2E asserts v1 WITHDRAWN and v2 SUBMITTED after a changed draft is sent for review.
-- Added authenticated `GET /api/creator/upload-intents` and `POST /api/creator/upload-intents`: verified active approved-creator context, exact owner-scoped revision lookup, same-origin + bounded strict JSON, user/IP rate limits, server-owned MIME/size/duration policies, per-revision idempotency, 15-minute expiry, safe status serialization and audit.
-- The public API's rights resolver is deliberately fail-closed because the current schema has no separate reviewer-approved rights record tied to the exact work/version and signed rights evidence. Metadata approval never implies upload permission. API attempts for an otherwise metadata-approved revision return `RIGHTS_REVIEW_REQUIRED`, are audit-logged, and create no UploadIntent.
-- The internal service's allowed path is covered only with a synthetic test decision to verify policy caps, idempotent replay, key conflict, expiry and audit. This synthetic decision is not reachable through the API and does not approve any real work.
-- **Fresh Prisma Migration Validation run #115:** clean disposable PostgreSQL 16; Prisma validate PASS; all existing migrations applied; media-control-plane regression 2/2 PASS; exact migration ledger PASS; Prisma reports schema up-to-date.
-- **Full Vercel validation run #729:** integration tests 43/43 PASS; unit tests 81/81 PASS; type-check PASS; Next.js production build PASS; Chromium install PASS; browser E2E 23/23 PASS; playback E2E 10/10 PASS.
-- Both CI workflows used disposable GitHub Actions PostgreSQL containers. No new schema/migration was created in C3-I3 and no Neon Preview or Production database was touched.
-- **C3-I3 result: PASS — Creator Studio revision lifecycle, revision-aware admin review, authenticated UploadIntent create/status API, rate limits, expiry/idempotency, audit and fail-closed rights gate implemented and validated.** No upload URL/capability, media transfer, provider resource, payment, publication or playback was enabled.
-- **C3-I4 status:** Implemented and validated on the active Phase 5 branch. The independent exact-work/version rights-evidence review and fail-closed UploadIntent gate are complete; real-work clearance still requires genuine signed evidence and separately verified owner/legal approvals.
-
-
-
-### Phase 5.57 — Creator Work/Version Rights-Evidence Review (C3-I4, 2026-11-28)
-
-- Implemented a separate `CreatorRightsReview` record for one immutable `CreatorSubmissionRevision`, with numbered review sequences, restricted evidence reference + normalized SHA-256, separate owner/legal approval references, rights holder, effective term, territories, languages, and permitted media roles.
-- Added database constraints/triggers for format validation, PENDING-only creation, two-person review, required approval attestations, forward-only terminal decisions and immutable evidence/scope after submission. Downloads remain disabled.
-- Added admin-only `GET/POST/PATCH /api/admin/creator-rights-reviews` and a dedicated Admin rights-review panel. Approval requires a different admin reviewer, actual-evidence inspection, scope confirmation and explicit owner/legal approval confirmations; all decisions are transaction-coupled to append-only audit events.
-- UploadIntent POST now requires an explicit territory and resolves the newest approved rights sequence inside the same serializable transaction. The gate requires exact revision, media role, original language, country, effective term and all upload/hosting/processing/OTT-VOD scopes; missing/expired/mismatched rights remain denied.
-- A new review sequence supersedes older approvals and cancels outstanding PENDING/AUTHORIZED intents for that revision. The allowed path creates only a short-lived PENDING intent; no URL, provider capability, upload route or media transfer was introduced.
-- Implementation details and legal boundary: [creator-work-version-rights-review-v1-2026-11-28.md](creators/creator-work-version-rights-review-v1-2026-11-28.md).
-- Validation: **PASS** — Fresh Prisma Migration Validation [#128](https://github.com/Prakash7920/movieshub/actions/runs/46126263588) and full Vercel build validation [#737](https://github.com/Prakash7920/movieshub/actions/runs/46126263634) both succeeded on implementation commit `a9c1613e0533a9a6ee253c69259aab891bd18771`. Fresh PostgreSQL 16 migration chain, C3-I4 tests, migration ledger/up-to-date checks, integration/unit tests, typecheck, Next.js production build and browser E2E all passed.
-- No evidence file was uploaded to NexaFilm/GitHub, no real legal rights were approved, and no Neon Preview/Production database, provider, credential, payment, environment or playback setting was changed.
-
-
-### Phase 5.58 — Exact Asset-Version Technical Inspection Gate (C3-I5, 2026-11-28)
-
-- Added a one-to-one MediaTechnicalReview record bound to one immutable MediaAssetVersion, with restricted scan-report reference + SHA-256, scanner/tool identity and policy version, scan timestamp, source checksum and immutable media facts.
-- Added four explicit technical results: malware scan clean, file-signature/MIME verified, media probe passed and parser sandbox passed. Source checksum, size, MIME, duration and dimensions are copied from the asset row by the server and cannot be browser-asserted.
-- Added admin-only GET/POST/PATCH /api/admin/media-technical-reviews with private no-store responses, same-origin/bounded JSON, IP/user rate limits, exact revision/rights/territory/media-role checks, independent reviewer, explicit evidence/fact/safety attestations and transaction-coupled audit events.
-- Added an Admin technical-inspection panel. Restricted report references are not URLs and are not copied into audit metadata.
-- Database constraints require an eligible private asset already in TECHNICAL_REVIEW, a completed matching UploadIntent, exact immutable file facts, PENDING-only review creation, reviewer separation, all passing scan results and immutable terminal decisions. A separate database trigger blocks TECHNICAL_REVIEW → READY_FOR_REVIEW or REJECTED without its matching human technical decision.
-- Approval moves the exact asset only to READY_FOR_REVIEW, the entry point for a separate human content-moderation queue. No Movie, License, publication, provider upload capability or playback is created.
-- Explicit limitation: this checkpoint does not run an antivirus scanner, media probe or parser sandbox and does not select or configure a scanner/provider. Only externally generated and genuinely inspected reports can support a real decision. No actual media asset was reviewed.
-- Validation PASS: Fresh Prisma Migration Validation [run 46171490508](https://github.com/Prakash7920/movieshub/actions/runs/46171490508) applied all 20 migrations on an empty PostgreSQL 16 database; media control-plane 2/2, rights-review 2/2 and C3-I5 1/1 tests passed; migration ledger and Prisma up-to-date checks passed. Full Vercel build validation [run 46171490503](https://github.com/Prakash7920/movieshub/actions/runs/46171490503) passed integration 46/46, unit 81/81, typecheck, Next.js build, browser E2E 23/23 and playback E2E 10/10.
-- C3-I5 implementation and primary validation passed on commit 7b91c5a. PR #15 remains open/unmerged. No production deployment, provider activation, payment, media transfer, playback activation or PR merge occurred.
-
-### Phase 5.59 — P3009 Recovery of the Dedicated Isolated Neon Test Database (2026-11-28)
-
-- Identified the recovery target from the exact host used by the CI secret: project nexafilm-e2e-isolated, branch test, database movieshub_test. It is separate from the movieshub Production and Preview project.
-- Before recovery, created and verified the ready snapshot branch backup-before-p3009-recovery-2026-11-28 (br-cool-pond-b3pxhwj7), with no compute endpoint.
-- Read-only inspection found 19 completed historical migrations and one failed C3-I5 attempt with applied_steps_count 0. No partial C3-I5 table, enum, functions, triggers or indexes existed; all 19 historical checksums matched their pre-recovery values.
-- A guarded GitHub Actions workflow pinned both connection URLs to the exact isolated host and database, verified all 19 checksums and the zero-step/no-partial-DDL preconditions, then used Prisma CLI migrate resolve --rolled-back for only that failed row and Prisma migrate deploy for the corrected repository migration.
-- Recovery validation [run 46171485758](https://github.com/Prakash7920/movieshub/actions/runs/46171485758) — PASS. The corrected migration applied successfully; Prisma migrate status reported up to date; the failed first attempt remains retained as rolled back.
-- Final ledger contains 21 rows: 20 successfully applied migrations, 1 rolled-back historical attempt and 0 unresolved rows. The corrected migration checksum is 8ce98734dba6f48850914224ade813c1b25e08f3890cb667a6d876e5115d8e65. All 19 historical checksums remain unchanged.
-- Independent read-only catalog verification: technical-review table and enum present; 3 guard functions, 3 triggers and 4 indexes present; technical-review table has 0 rows.
-- No Production/Preview database was touched. No schema reset, drop, manual SQL migration-ledger repair, provider, credentials, payment, real evidence or media asset was introduced.
-
-**Next single roadmap task: C3-I6 — Exact Asset-Version Human Content Moderation and Classification Workflow**, separately gated from technical inspection and rights clearance.
-
-### Phase 5.60 — Exact Asset-Version Human Content Moderation and Classification (C3-I6, 2026-11-28)
-
-- Added a one-to-one \`MediaContentReview\` bound to an exact immutable \`MediaAssetVersion\`, including restricted inspection-evidence reference + SHA-256, exact source checksum, server-derived revision metadata snapshot + canonical metadata SHA-256, internal proposed rating, controlled content descriptors and policy version.
-- Added a separate content-review state and asset state \`CONTENT_APPROVED\`. A content decision advances only the matching asset version; it does not create a Movie or publish, expose catalogue visibility, enable an upload/provider, issue a playback grant or change a playback feature flag.
-- Added admin-only GET/POST/PATCH \`/api/admin/media-content-reviews\`, an independent-review Admin panel, private no-store and rate-limit protections, same-origin/bounded JSON, current exact-revision rights revalidation, technical approval checks, distinct reviewer and transaction-coupled append-only audit events.
-- Added six explicit final-review attestations: actual content inspected, prohibited-content screening, context/safety, classification/descriptors, metadata accuracy and accessibility metadata. Needs-changes/rejection require reasons; decisions and evidence are terminal/immutable.
-- Database migration adds \`CONTENT_APPROVED\`, review/rating/descriptor enums, constraints, exact asset/revision checks, active-admin checks, two-person review, current rights-scope checks, A-rating approval denial and triggers preventing direct asset-state bypass. Audit metadata excludes restricted evidence reference paths.
-- Initial creator-pilot policy excludes A-rated material. Proposed U/U-A ratings remain internal review fields only and are not public labels or legal classifications. The panel does not render or retrieve the actual source media; a human must inspect it in a separately approved restricted workflow.
-- Automated integration tests use only synthetic fixtures on isolated local PostgreSQL. They verify non-admin denial, evidence-reference validation, direct state-transition bypass denial, independent reviewer/required attestations, exact checksum binding, immutable terminal evidence and A-rated approval denial. Live-content moderation, provider-backed source viewing, legal classification opinion, public grievance/appeal route, viewer age controls and actual publication are not evidenced by this checkpoint.
-- Preserved deployed migration immutability: `20261128150000_media_content_review` was restored byte-for-byte from its original applied source (the isolated Neon ledger checksum is `a307cc6425947a1c86e92e5047e07e1e5b22771790498459a5d7dcb335eeb0c4`). The two PostgreSQL text-array cast corrections were moved into the forward-only follow-up migration `20261128180000_media_content_rights_array_casts`; the already-applied 15000 migration was not rewritten in the database.
-- Added reviewer-visible exact revision synopsis and release year to the pending candidate and review queue. The C3-I6 integration test now asserts these actual moderation-context fields are returned to the reviewer.
-- **Fresh migration CI PASS:** [run 46176283595](https://github.com/Prakash7920/movieshub/actions/runs/46176283595) on code commit `6fd0cce0e289430628a731c1cc86911466ccbe6a`: PostgreSQL 16 fresh database; all 25 repository migrations applied; C3-I6 migration-gate test 1/1; migration ledger exactly 25 applied, zero unresolved; Prisma reports schema up to date.
-- **Full build validation PASS:** [run 46176288271](https://github.com/Prakash7920/movieshub/actions/runs/46176288271) on the same application/test/migration code: database integration tests, unit tests, TypeScript check, Next.js production build and Playwright browser E2E all completed successfully. The later `f0a03bf` commit changes only the isolated recovery workflow/script gating; PR #15 latest head is `f0a03bf3ad06126229d068b23761622913ca0dbf`.
-- **Isolated Neon operational gate remains BLOCKED / NOT RECOVERED:** read-only inspection of project `nexafilm-e2e-isolated`, branch `test`, database `movieshub_test` shows 24 ledger rows: 22 applied, one historical rollback (C3-I5 original zero-step attempt), and one unresolved zero-step C3-I6 attempt for `20261128160000_media_content_state_guard` (checksum `9fab7fe3b68d3bad84722c55d0c30cf4a8c46d055e23038210fc610927d775e0`). Its `applied_steps_count=0`; catalog inspection found zero `guard_media_asset_version_status_transition` functions and zero `MediaAssetVersion_status_transition_guard` triggers, so the failed migration produced no partial state-guard DDL. The original 15000 migration and 14500 migration ledger rows remain successful and unchanged.
-- A pre-recovery backup branch `backup-before-c3-i6-p3009-recovery-2026-11-28` (`br-hidden-hat-b3vy42y6`) is READY and its parent is the exact isolated `test` branch. The C3-I6 recovery workflow is now `workflow_dispatch` only and requires the explicit boolean `confirm_test_db_only=true`; no resolve/deploy/recovery was run in this checkpoint. P3009 preflight and a separate isolated Razorpay validation both stopped on the same unresolved 16000 row before applying migrations.
-- **Checkpoint decision:** C3-I6 implementation and clean-database CI validation PASS. Isolated Neon operational recovery is still pending explicit owner authorization; do not label C3-I6 fully operationally closed until that exact test-only recovery and post-recovery ledger/guard verification pass. PR #15 remains OPEN / UNMERGED. No Preview/Production database, provider, credential, payment, upload, publication, playback or Production setting was changed.
-
-
-
-### Phase 5.61 — C3-I6 Isolated Neon Recovery Completion (2026-11-29)
-
-- **Operational status: PASS.** The owner-dispatched, exact-target recovery workflow completed successfully in [GitHub Actions run 46178993028](https://github.com/Prakash7920/movieshub/actions/runs/46178993028).
-- The workflow verified the isolated project `nexafilm-e2e-isolated`, branch `test` (`br-delicate-breeze-b3s9x6pu`), database `movieshub_test`, exact endpoint and READY backup branch `br-hidden-hat-b3vy42y6`. It retained the historical migration checksums and used Prisma CLI `migrate resolve --rolled-back` only for the previously verified zero-step `20261128160000_media_content_state_guard` attempt.
-- `prisma migrate deploy` applied corrected migrations `20261128160000_media_content_state_guard`, `20261128170000_media_content_decision_idempotency`, and `20261128180000_media_content_rights_array_casts`; `prisma migrate status` reported the schema up to date. The workflow verifier reported 24/24 repository migrations applied, two known zero-step attempts retained as rolled back, zero unresolved rows, all rights/technical/content state guards present, and no review data.
-- Independent read-only Neon verification after the successful run confirmed the migration ledger: **27 rows, 25 applied, 2 rolled back, 0 unresolved**. The corrected C3-I6 16000 migration is applied with checksum `899248f37fb4bca52c1746a18f15f6f748caad13079324d5f66e16cf4f710a13`; 17000 checksum `f1bd9bc6fb2d63b01e992b98b7cd8b49aef27ade0439b03dc3e65b320855d7e3`; 18000 checksum `30b306d2787f5635b1f2c0d3e8c9f637b55a503d0deb7f9c641a7fc6610616d5`. Previously applied migration checksums remain preserved.
-- Independent read-only catalog verification found the expected selected guard-function and trigger families present. `MediaTechnicalReview`, `MediaContentReview` and `CreatorRightsReview` remain empty; no actual asset or real work was reviewed.
-- A second manually dispatched attempt [run 46179024642](https://github.com/Prakash7920/movieshub/actions/runs/46179024642) stopped before applying or resolving anything because the idempotency migration was already present. It was a fail-closed duplicate attempt and did not alter the successful state.
-- No Neon Preview or Production database was accessed or changed. No provider, payment, upload, publication, playback or Production setting was enabled.
-- **C3-I6 implementation + isolated test database recovery: PASS.** Real work review, rights evidence and any publication/playback release remain separate approvals. PR #15 remains OPEN / UNMERGED.
-
-
-### Phase 5.62 — Premium Cinematic Home Experience v1 (2026-11-29)
-
-- Replaced the text-only Home hero with a cinematic, responsive editorial composition. When the territory-filtered catalogue contains an eligible featured title, the hero uses that title's approved catalogue metadata and artwork; when no eligible title exists, the Home page falls back to the NexaFilm brand presentation.
-- Added a curated poster shelf using only the existing `GET /api/movies` response. That API already filters to published titles with an active licence and the verified viewer country; no unfiltered Home-specific movie query was introduced.
-- Added catalogue loading skeletons, empty state, safe error/retry state, bilingual content and language labels, and the existing honest Preview/playback-disabled notice.
-- Introduced refined charcoal surfaces, restrained warm-gold/red accents, cinematic typography, deliberate poster ratios, responsive composition and reduced-motion handling.
-- Moved the shared desktop navigation breakpoint to 1024px so tablet widths retain the compact accessible menu. This fixed a real 768px horizontal overflow detected by Playwright.
-- Added `e2e/home-experience.spec.ts` coverage for Tamil catalogue hero, featured metadata, poster rail, no-catalogue brand fallback, mobile/tablet/desktop responsive navigation, horizontal overflow and reduced-motion behavior.
-- **Full application validation PASS** on exact current head `a5b9f00f41093f226037f129f4c7eb3735d5d2e0`: [GitHub Actions run 46182139933](https://github.com/Prakash7920/movieshub/actions/runs/46182139933). Integration tests PASS, unit tests PASS, TypeScript PASS, Next.js production build PASS, browser E2E **25/25 PASS**, playback E2E **10/10 PASS**.
-- **Fresh migration validation PASS** on the same schema/migration source and preceding app-code commit `e0390faa11ae1d2e2f8b1f4140c57a95e3fada2f`: [run 46181780798](https://github.com/Prakash7920/movieshub/actions/runs/46181780798). All repository migrations and the control-plane, rights, technical and content-review migration invariants passed. The latest commit changes only E2E selectors; no Prisma schema or migration changed after this check.
-- Vercel deployment status for current head is SUCCESS.
-- **Checkpoint result: PASS — Home visual refresh v1.** This is a Preview validation, not Production release approval. No database, licensing, provider, payment, upload, publication, playback or Production configuration was changed.
-- **Next single UI task:** Premium Catalogue discovery experience — poster-led grid, refined search/filter controls, active filter chips, empty/loading/error states and mobile-first density, retaining existing territory/licence filtering.
+Build a reliable video community where viewers discover content and creators own channels, upload videos, build audiences, and interact safely. The product is inspired by the category of YouTube-like creator platforms; it is not an OTT catalogue or movie-subscription service.
+
+## Delivery rules
+
+- Exactly one active task at a time.
+- Define acceptance criteria before implementation.
+- Do not start the next task until the current task has verified evidence.
+- Record PASS/FAIL against the exact commit, environment, and test evidence.
+- Do not repeat already-passed tasks unless a new change invalidates the evidence.
+- No Production changes, paid provider resources, uploads, payments, public playback, or data migration without separate scoped approval.
+- Demo data must be labelled; mock behavior must never be described as live functionality.
+
+## Phase 0 — Retire OTT and establish the new product base
+**Status: IN PROGRESS**
+
+1. Replace movie/OTT product language and customer routes with video-platform concepts.
+2. Remove movie catalogue, film licensing, OTT subscriptions, Razorpay checkout, Cloudflare Stream-specific code, and old playback/recommendation flows from the new branch.
+3. Retain only reusable identity, account security, validation, audit, email, and developer tooling.
+4. Replace OTT Prisma models and migrations with a clean video-platform data model and a new migration baseline.
+5. Replace all old roadmap and README material with the new product specification.
+6. Verify no OTT product routes, models, provider integrations, or user-facing copy remain in the new branch.
+7. Keep prior Git history and old branches untouched for rollback/evidence; do not reuse the old OTT database.
+
+**Exit criteria:** source-tree audit shows no movie/licensing/OTT subscription/Razorpay/Cloudflare Stream feature code; new schema validates; clean CI passes; legacy production/preview resources remain untouched.
+
+## Phase 1 — Product design system and core viewer experience
+**Status: NOT STARTED**
+
+- Premium but original video-platform visual identity.
+- Mobile-first application shell: top search, responsive sidebar/bottom navigation, creator action, profile menu.
+- Home feed with editorial discovery, creator/channel context, watch metadata and meaningful skeleton/empty/error states.
+- Search results, category/topic filters and channel pages.
+- Video detail/watch experience with a truthful unavailable/processing state until the secure media plane is ready.
+- English/Tamil localization and accessibility acceptance.
+
+**Acceptance:** responsive screenshots at 390px, 768px, 1024px and 1440px; keyboard/screen-reader checks; no dead links; UI test coverage; strong visual consistency.
+
+## Phase 2 — Identity and channel ownership
+**Status: PARTIAL — reusable account foundation retained; channel product not implemented**
+
+- Verified account lifecycle, password recovery/change, session revocation and rate limits.
+- One channel per owner at first; unique handle, profile image, banner, description and public channel page.
+- Channel creation/editing and owner-only settings.
+- Authorization tests for owner, another user, admin and banned account.
+
+**Acceptance:** channel ownership and handle uniqueness enforced in service and database; account settings remain isolated; audit events cover privileged actions.
+
+## Phase 3 — Creator Studio and safe upload lifecycle
+**Status: NOT STARTED**
+
+- Creator Studio dashboard and upload form.
+- Server-created upload intents with size/type/duration limits, expiry and idempotency.
+- Resumable upload to private storage; no browser-visible storage credentials.
+- Quarantine, checksum, media probing, malware scan and transcoding pipeline.
+- Asset versioning, retries, cancellation, deletion and retention rules.
+- Processing progress and clear creator-facing state.
+
+**Acceptance:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; upload state transitions tested.
+
+## Phase 4 — Secure playback and viewer engagement
+**Status: NOT STARTED**
+
+- Short-lived playback grants and private HLS delivery.
+- Authorization rechecked for public, unlisted and private videos.
+- Views, watch progress, likes, comments, channel subscriptions, playlists and Watch Later.
+- Comment controls, blocking/muting and creator moderation tools.
+- Privacy settings and user data export/deletion workflows.
+
+**Acceptance:** no direct source-media URLs; unauthorized grants fail closed; engagement ownership and uniqueness tests pass; deletion rules tested.
+
+## Phase 5 — Trust, safety, copyright and moderation
+**Status: NOT STARTED — design begins before open uploads**
+
+- Community guidelines and prohibited-content policy.
+- Video reporting with reason codes and escalation.
+- Copyright complaint, counter-notice/appeal, claimant verification and takedown workflow.
+- Human moderator queue, reviewer separation where appropriate, decision reasons and immutable audit log.
+- Age-safety policy, repeat-infringer handling, account enforcement, privacy requests and transparency reporting.
+- Abuse rate limits and anti-spam protections for comments, likes and subscriptions.
+
+**Acceptance:** policy/legal review, documented response processes, appeal path, restricted evidence storage and independent audit verification before public uploads.
+
+## Phase 6 — Discovery and recommendations
+**Status: NOT STARTED**
+
+- Search indexing and ranking.
+- Topic/category taxonomy, creator/channel discovery.
+- Home feed ranking with freshness, relevance and user controls.
+- Shorts feed and session controls.
+- Explainable recommendation signals, abuse resistance and privacy-preserving analytics.
+
+**Acceptance:** relevance and latency baselines, no private/unlisted leakage, safe fallback when ranking services are unavailable.
+
+## Phase 7 — Creator analytics and monetization
+**Status: NOT STARTED — no payment provider selected**
+
+- Creator analytics: views, watch time, returning viewers and channel growth.
+- Eligibility and policy checks for monetization.
+- Ad/sponsorship inventory and transparent reporting.
+- Revenue ledger, tax/KYC requirements and payout workflow after legal/finance review.
+- Fraud detection and dispute handling.
+
+**Acceptance:** separate owner approval, provider comparison, financial reconciliation, tax/legal review, abuse testing; never enable from a code PASS alone.
+
+## Phase 8 — Live streaming and expansion
+**Status: NOT STARTED**
+
+- Live stream scheduling, stream keys, ingest protection, moderation and replay.
+- Captions, translations, creator collaboration and community posts.
+- Native mobile clients and broader localization.
+- Scaling, observability, disaster recovery and load testing.
+
+**Acceptance:** separate architecture and cost review; safety controls and operational exercises before launch.
+
+## Current single task
+
+**Phase 0.1 — Produce the clean YouTube-style product tree.** Remove OTT-specific routes, models, services, provider integrations, seed data and documentation from the rebuild branch while retaining only the generic identity/security foundation. Add the new canonical README, architecture, product vision, roadmap, and a clearly-labelled preview feed shell.
+
+No new database is provisioned, no old database is reused, and no external media provider is activated in Phase 0.1.

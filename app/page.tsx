@@ -1,5 +1,5 @@
-import { HomeExperience } from "@/components/home/home-experience";
+import { VideoFeed } from "@/components/home/video-feed";
 
 export default function HomePage() {
-  return <HomeExperience />;
+  return <VideoFeed />;
 }

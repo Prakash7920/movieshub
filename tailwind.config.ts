@@ -8,15 +8,15 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: "#09090b",
-        panel: "#111827",
-        primary: "#dc2626",
-        accent: "#d4af37",
-        muted: "#9ca3af",
-        card: "#171717"
+        background: "#0b0d10",
+        panel: "#12161b",
+        primary: "#c5f36b",
+        accent: "#a9df4f",
+        muted: "#8b949e",
+        card: "#171c22"
       },
       boxShadow: {
-        glow: "0 0 25px rgba(220, 38, 38, 0.25)"
+        glow: "0 0 25px rgba(197, 243, 107, 0.18)"
       },
       fontFamily: {
         sans: ["var(--font-sans)"]

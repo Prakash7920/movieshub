@@ -1,42 +1,39 @@
 {
-  "name": "nexafilm",
-  "version": "0.1.0",
+  "name": "nexafilm-video-platform",
+  "version": "1.0.0",
   "private": true,
+  "engines": { "node": ">=20.10.0" },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "vercel-build": "prisma generate && next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed-catalogue": "tsx prisma/seed-catalogue.ts",
-    "test": "tsx --test tests/security-primitives.test.ts tests/media-access-policy.test.ts tests/media-playback-service.test.ts tests/video-player-contract.test.ts tests/cloudflare-stream.test.ts tests/playback-grant.test.ts tests/resend-email.test.ts",
-    "test:integration": "tsx --test --test-concurrency=1 tests/*.integration.test.ts",
-    "test:e2e": "playwright test",
-    "test:e2e:playback": "playwright test --config=playwright.playback.config.ts"
+    "test": "tsx --test tests/security-primitives.test.ts tests/resend-email.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",
-    "@prisma/client": "^5.7.0",
+    "@prisma/client": "^5.22.0",
+    "bcryptjs": "^2.4.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "hls.js": "1.7.4",
     "lucide-react": "^0.468.0",
     "next": "15.5.28",
     "next-auth": "^4.24.11",
-    "prisma": "^5.7.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "react-hook-form": "^7.15.0",
-    "recharts": "^2.15.0",
+    "react-hook-form": "^7.54.2",
     "tailwind-merge": "^2.5.0",
-    "zod": "^3.24.0",
-    "bcryptjs": "^2.4.3",
-    "hls.js": "1.7.4"
+    "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
@@ -45,13 +42,9 @@
     "eslint-config-next": "15.5.28",
     "postcss": "^8.4.49",
     "prettier": "^3.4.0",
+    "prisma": "^5.22.0",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.19.1",
-    "typescript": "^5.7.2",
-    "@types/bcryptjs": "^2.4.6",
-    "@playwright/test": "^1.55.0"
-  },
-  "engines": {
-    "node": ">=20.10.0"
+    "typescript": "^5.7.2"
   }
 }

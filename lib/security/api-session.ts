@@ -14,7 +14,7 @@ export async function runWithApiSessionForIntegrationTest<T>(
   session: ApiSession,
   callback: () => Promise<T>,
 ): Promise<T> {
-  if (process.env.MOVIESHUB_E2E !== "true") {
+  if (process.env.NEXAFILM_TEST_MODE !== "true") {
     throw new Error("Injected API sessions are only available during isolated integration tests.");
   }
   return integrationSession.run(session, callback);
@@ -22,6 +22,6 @@ export async function runWithApiSessionForIntegrationTest<T>(
 
 export async function getApiSession(): Promise<ApiSession> {
   const injected = integrationSession.getStore();
-  if (process.env.MOVIESHUB_E2E === "true" && injected !== undefined) return injected;
+  if (process.env.NEXAFILM_TEST_MODE === "true" && injected !== undefined) return injected;
   return (await getServerSession(authOptions)) as ApiSession;
 }

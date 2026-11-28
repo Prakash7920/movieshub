@@ -13,7 +13,7 @@ export function LoginPageGuard() {
     const destination =
       requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
         ? requestedPath
-        : "/dashboard";
+        : "/";
 
     let active = true;
     const redirectIfSignedIn = async () => {
