@@ -199,7 +199,7 @@ test("revision snapshots, upload intents and asset versions are revision-scoped 
   ]);
   assert.deepEqual(Object.values(MediaAssetVersionStatus), [
     "QUARANTINED", "PROCESSING", "TECHNICAL_REVIEW", "READY_FOR_REVIEW",
-    "REJECTED", "TAKEDOWN_PENDING", "REMOVED", "FAILED",
+    "CONTENT_APPROVED", "REJECTED", "TAKEDOWN_PENDING", "REMOVED", "FAILED",
   ]);
 
   const initialRevision = await prismaTest.creatorSubmissionRevision.findUnique({
