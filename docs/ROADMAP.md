@@ -159,10 +159,28 @@ Build a reliable video community where viewers discover content and creators own
 **Phase 1.1 exit: PASS.**
 
 ## Phase 1.2 — Video detail and truthful watch states
-**Status: NOT STARTED.**
+**Status: IN PROGRESS — read-only route/data audit PASS; implementation not started.**
 
 Scope: refine the current `/videos/[videoId]` experience so it clearly communicates sample, unavailable and processing states without implying that real media playback is available. Public playback remains blocked until the secure media plane is separately implemented and approved.
 
-**Next single task:** perform a read-only gap audit of the current video-detail route and sample data, then define its acceptance criteria. Do not implement upload, public playback, media-provider integration or Production changes in that task.
+**Read-only gap audit: PASS — reviewed on branch commit `881fd6b272846c931ab5e3296ec1fad1354673e2`.**
+
+- `app/videos/[videoId]/page.tsx` resolves the route ID against `demoVideos`; unknown IDs call Next.js `notFound()`.
+- The current sample detail page displays a 16:9 static placeholder, says playback is not connected and no video is streaming, and shows title, creator, sample views, publication label, description and a sample-only notice.
+- `DemoVideo` already contains category, duration, creator handle and initials for all six sample entries. It contains no media URL or upload/playback reference.
+- Gaps for the next implementation: creator is plain text rather than a channel link; category and duration are omitted; the decorative Play icon may be mistaken for an active playback control; no route-focused tests exist in the current test suite.
+- This was a source/data audit only. It did not enable playback, connect media storage or change Production.
+
+**Next implementation task — acceptance criteria:**
+
+1. Preserve sample-only behavior and 404 handling for unknown IDs.
+2. Replace the misleading play affordance with a clear, non-interactive playback-unavailable/sample status.
+3. Show the video title, category, duration, creator/channel link, sample views, publication label and description.
+4. Use a clear heading hierarchy and accessible status/link names; keep keyboard focus visible.
+5. Add route/data tests for valid sample IDs and unknown IDs.
+6. Verify the completed page at 390px, 768px, 1024px and 1440px, with no horizontal overflow and zero Axe violations.
+7. Do not implement uploads, public playback, media-provider integration, payments or Production changes.
+
+**Current single task:** implement the accessible, sample-only video detail/watch state UI and its focused tests.
 
 A new video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database in a future, separately scoped checkpoint.
