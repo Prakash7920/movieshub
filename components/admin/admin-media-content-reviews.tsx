@@ -16,8 +16,10 @@ type Candidate = {
     id: string;
     revisionNumber: number;
     title: string;
+    synopsis: string;
     originalLanguage: string;
     runtimeMinutes: number;
+    releaseYear: number;
     contentType: string;
   };
   uploadIntent: { mediaRole: string; territoryCode: string | null; status: string };
@@ -51,7 +53,7 @@ type Review = {
     detectedMimeType: string;
     fileSizeBytes: string;
     uploadIntent: { mediaRole: string; territoryCode: string | null; status: string };
-    submissionRevision: { id: string; revisionNumber: number; title: string; originalLanguage: string; runtimeMinutes: number; contentType: string };
+    submissionRevision: { id: string; revisionNumber: number; title: string; synopsis: string; originalLanguage: string; runtimeMinutes: number; releaseYear: number; contentType: string };
   };
   submittedBy: { id: string; email: string };
   reviewedBy: { id: string; email: string } | null;
@@ -209,7 +211,8 @@ export default function AdminMediaContentReviews() {
                 <p>Exact source SHA-256: {selected.sourceSha256}</p>
                 <p className="mt-1">File: {selected.detectedMimeType} · {selected.fileSizeBytes} bytes · {selected.durationSeconds ?? "duration unavailable"} sec</p>
                 <p className="mt-1">Language / role / territory: {selected.submissionRevision.originalLanguage} / {selected.uploadIntent.mediaRole} / {selected.uploadIntent.territoryCode ?? "not set"}</p>
-                <p className="mt-1">Revision metadata: {selected.submissionRevision.contentType} · {selected.submissionRevision.runtimeMinutes} min</p>
+                <p className="mt-1">Revision metadata: {selected.submissionRevision.contentType} · {selected.submissionRevision.runtimeMinutes} min · {selected.submissionRevision.releaseYear}</p>
+                <p className="mt-2"><strong>Synopsis snapshot:</strong> {selected.submissionRevision.synopsis}</p>
               </div>
             )}
             <label className="block text-xs text-slate-300">Content policy version
@@ -256,7 +259,8 @@ export default function AdminMediaContentReviews() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="font-semibold text-white">{review.titleSnapshot} · asset v{review.assetVersion.versionNumber}</h4>
-                    <p className="mt-1 text-xs text-slate-400">Revision {review.assetVersion.submissionRevision.revisionNumber} · {review.originalLanguageSnapshot} · {review.runtimeMinutesSnapshot} min · {review.contentTypeSnapshot}</p>
+                    <p className="mt-1 text-xs text-slate-400">Revision {review.assetVersion.submissionRevision.revisionNumber} · {review.originalLanguageSnapshot} · {review.runtimeMinutesSnapshot} min · {review.releaseYearSnapshot} · {review.contentTypeSnapshot}</p>
+                    <p className="mt-2 text-xs text-slate-300"><strong>Synopsis snapshot:</strong> {review.assetVersion.submissionRevision.synopsis}</p>
                   </div>
                   <span className="rounded-full border border-white/15 px-3 py-1 text-xs text-slate-200">{review.status}</span>
                 </div>

@@ -196,7 +196,7 @@ const reviewSelect = {
       heightPixels: true,
       uploadIntent: { select: { mediaRole: true, territoryCode: true, status: true } },
       submissionRevision: {
-        select: { id: true, revisionNumber: true, title: true, originalLanguage: true, runtimeMinutes: true, contentType: true },
+        select: { id: true, revisionNumber: true, title: true, synopsis: true, originalLanguage: true, runtimeMinutes: true, releaseYear: true, contentType: true },
       },
     },
   },
@@ -236,7 +236,7 @@ export async function GET(request: Request) {
           heightPixels: true,
           storageProvider: true,
           submissionRevision: {
-            select: { id: true, revisionNumber: true, title: true, originalLanguage: true, runtimeMinutes: true, contentType: true },
+            select: { id: true, revisionNumber: true, title: true, synopsis: true, originalLanguage: true, runtimeMinutes: true, releaseYear: true, contentType: true },
           },
           uploadIntent: { select: { mediaRole: true, territoryCode: true, status: true } },
         },

@@ -295,9 +295,12 @@ test("C3-I6 enforces independent exact-version content moderation and classifica
 
   const queue = await asAdmin(reviewerId, () => getContentReviews(request("/api/admin/media-content-reviews", "GET")));
   assert.ok(queue); assert.equal(queue.status, 200);
-  const queueData = await queue.json() as { candidates: Array<{ id: string; sourceSha256: string }>; reviews: unknown[] };
+  const queueData = await queue.json() as { candidates: Array<{ id: string; sourceSha256: string; submissionRevision: { synopsis: string; releaseYear: number } }>; reviews: unknown[] };
   assert.ok(queueData.candidates.some(item => item.id === assetOne));
   assert.ok(queueData.candidates.some(item => item.id === assetTwo));
+  const visibleMetadata = queueData.candidates.find(item => item.id === assetOne)?.submissionRevision;
+  assert.ok(visibleMetadata?.synopsis.includes("Immutable revision fixture"));
+  assert.equal(visibleMetadata?.releaseYear, 2026);
 
   if (process.env.MEDIA_CONTENT_REVIEW_MIGRATION_TEST === "true") {
     const bypass = await prismaTest.mediaAssetVersion.update({
