@@ -5,7 +5,7 @@
 - **Branch:** \`phase-5/consolidated-security-ops\`
 - **PR:** #15 — OPEN / UNMERGED
 - **Scope:** Restricted scan-evidence intake, immutable exact-file fact binding, independent administrator decision, database transition gate and append-only audit.
-- **Status:** PASS — implementation, fresh PostgreSQL migration validation and full PR build/E2E validation succeeded on commit 7b91c5ad402874625286a56e4d649808795a1879. A separate isolated Neon test database still has an unresolved failed migration record from the first automated validation attempt; no recovery/reset was performed.
+- **Status:** PASS — C3-I5 implementation and primary CI validation succeeded, and the dedicated isolated Neon test database P3009 recovery was completed and independently verified. The exact recovery evidence is recorded below.
 
 ## 1. Workflow
 
@@ -31,17 +31,25 @@ The form's initial checkbox values are convenience defaults only. They are not t
 
 ## 4. Validation evidence
 
-- **Fresh Prisma Migration Validation:** run 46169943010 — PASS. All 20 migrations applied to a clean PostgreSQL 16 database. Media control-plane regression 2/2, creator rights-review 2/2 and C3-I5 technical-review 1/1 passed. Exact migration ledger contained all 20 migrations with zero unresolved rows; Prisma reported the database schema up to date.
-- **Full Vercel build validation:** run 46169943007 — PASS. Database integration tests 46/46, unit tests 81/81, TypeScript check, Next.js production build, browser E2E 23/23 and playback E2E 10/10 passed. Vercel commit status is success.
-- The dedicated C3-I5 integration test verifies admin-only access, restricted evidence-reference validation, pending evidence creation, independent reviewer enforcement, required approval attestations, exact asset-version approval, asset state transition and immutable evidence.
-- Validation commit: 7b91c5a. PR #15 remains OPEN / UNMERGED.
+- **Fresh Prisma Migration Validation:** [run 46171490508](https://github.com/Prakash7920/movieshub/actions/runs/46171490508) — PASS. All 20 repository migrations applied to a clean PostgreSQL 16 CI database. Media control-plane regression 2/2, creator rights-review 2/2 and C3-I5 technical-review 1/1 passed. The exact migration ledger had zero unresolved rows and Prisma reported the database schema up to date.
+- **Full Vercel build validation:** [run 46171490503](https://github.com/Prakash7920/movieshub/actions/runs/46171490503) — PASS. Database integration tests 46/46, unit tests 81/81, TypeScript check, Next.js production build, browser E2E 23/23 and playback E2E 10/10 passed.
+- **C3-I5 technical-review integration test:** admin-only access, restricted evidence-reference validation, PENDING evidence creation, independent reviewer enforcement, required approval attestations, exact asset-version approval, asset state transition and immutable evidence all passed.
+- PR #15 remains OPEN / UNMERGED. No production deployment or merge occurred.
 
-## 5. Separate isolated Neon test-database recovery note
+## 5. Dedicated isolated Neon test-database recovery
 
-- The push-triggered Razorpay Prisma Isolated Validation workflow also targets a dedicated Neon test database. On the first C3-I5 attempt it tried to apply this migration before the SQL syntax correction and reported P3018. A following read-only P3009 preflight confirmed the migration is recorded as failed; the subsequent isolated validation attempt stopped at P3009.
-- This is separate from both successful primary validations above. The fresh migration and PR integration workflows use disposable GitHub Actions PostgreSQL containers and passed.
-- No prisma migrate resolve, schema reset/drop, manual SQL repair or further migration was run against that Neon test database. Its failed-migration/possible partial-DDL state remains to be reconciled through a separately approved recovery procedure.
-- No Neon Preview or Production database was migrated or changed. This note is explicit so the isolated test-branch issue is not mistaken for Preview/Production readiness.
+- **Target:** Neon project nexafilm-e2e-isolated, project ID autumn-surf-26965712; branch test, branch ID br-delicate-breeze-b3s9x6pu; database movieshub_test. This is a separate isolated test project, not the movieshub Production or Preview project.
+- **Pre-recovery snapshot:** branch backup-before-p3009-recovery-2026-11-28, ID br-cool-pond-b3pxhwj7, was created from the exact test branch before recovery and reached READY state. It has no compute endpoint and was preserved as the recovery snapshot.
+- **Original failure evidence:** the failed C3-I5 migration row had checksum c1c810a2303cdb2a2eb042c94e251bd49535bec469ab659772965de5bb67fe26, applied_steps_count 0, and no finished_at value. Read-only catalog inspection found no partial C3-I5 table, enum, functions, triggers or indexes. All 19 historical migration checksums matched their pre-recovery values.
+- **Recovery action:** the guarded workflow used the Prisma CLI command migrate resolve --rolled-back for only the known failed C3-I5 migration, then ran Prisma migrate deploy using the corrected repository SQL. It did not use direct SQL to alter the migration ledger, drop tables, reset the database or repair schema objects manually.
+- **Final migration state:** the corrected migration was recorded with checksum 8ce98734dba6f48850914224ade813c1b25e08f3890cb667a6d876e5115d8e65 and finished successfully. The historical failed attempt remains recorded as rolled back. Final ledger: 21 rows total, 20 applied, 1 rolled-back historical attempt, 0 unresolved rows. Prisma migrate status reported the database schema up to date.
+- **Final schema inspection:** MediaTechnicalReview table and enum exist; all 3 guard functions, 3 triggers and 4 indexes exist. The new technical-review table contains 0 rows. All 19 pre-existing migration checksums remain unchanged.
+- **Recovery workflow:** [run 46171485758](https://github.com/Prakash7920/movieshub/actions/runs/46171485758) — PASS, including exact target checks, pre-recovery guard, Prisma rollback resolution, corrected migration deployment, Prisma status and post-recovery verification.
+- No Neon Production or Preview branch was altered. No real media asset or rights-evidence record was created, reviewed or approved. No provider, upload URL, media transfer, payment, publication or playback was enabled.
+
+## 6. Final checkpoint result
+
+**C3-I5: PASS.** The technical gate is implemented and validated. The isolated Neon test-database P3009 blocker is now recovered and reconciled. This does not mean a scanner is configured or that any real asset has passed technical inspection: real reports and independent human review remain mandatory.
 
 ## 6. Final checkpoint result
 
