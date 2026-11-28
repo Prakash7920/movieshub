@@ -215,7 +215,7 @@ export async function GET(request: Request) {
           validatedAt: { not: null },
           storageProvider: { not: null },
           storageAssetRef: { not: null },
-          technicalReview: { status: MediaContentReviewStatus.APPROVED === "APPROVED" ? "APPROVED" : "APPROVED" },
+          technicalReview: { is: { status: "APPROVED" } },
           contentReview: null,
           uploadIntent: { status: { in: ["COMPLETED", "CONSUMED"] }, territoryCode: { not: null } },
           submissionRevision: {
