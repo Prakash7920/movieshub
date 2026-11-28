@@ -2,7 +2,7 @@
 
 **Canonical roadmap:** This file is the single source of truth for product milestones, delivery status, evidence, blockers, and final acceptance. Update this file when a milestone changes; do not create parallel checklists for the same work.
 
-- **Last reviewed:** 2026-11-26 (Asia/Kolkata)
+- **Last reviewed:** 2026-11-29 (Asia/Kolkata)
 - **Repository:** `Prakash7920/movieshub`
 - **Active delivery branch:** `phase-5/consolidated-security-ops`
 - **Current pull request:** [#15 — Phase 5: consolidated security and operational hardening](https://github.com/Prakash7920/movieshub/pull/15)
@@ -401,3 +401,15 @@ NexaFilm is complete only when **all five milestones are PASS** and the followin
 - A pre-recovery backup branch `backup-before-c3-i6-p3009-recovery-2026-11-28` (`br-hidden-hat-b3vy42y6`) is READY and its parent is the exact isolated `test` branch. The C3-I6 recovery workflow is now `workflow_dispatch` only and requires the explicit boolean `confirm_test_db_only=true`; no resolve/deploy/recovery was run in this checkpoint. P3009 preflight and a separate isolated Razorpay validation both stopped on the same unresolved 16000 row before applying migrations.
 - **Checkpoint decision:** C3-I6 implementation and clean-database CI validation PASS. Isolated Neon operational recovery is still pending explicit owner authorization; do not label C3-I6 fully operationally closed until that exact test-only recovery and post-recovery ledger/guard verification pass. PR #15 remains OPEN / UNMERGED. No Preview/Production database, provider, credential, payment, upload, publication, playback or Production setting was changed.
 
+
+
+### Phase 5.61 — C3-I6 Isolated Neon Recovery Completion (2026-11-29)
+
+- **Operational status: PASS.** The owner-dispatched, exact-target recovery workflow completed successfully in [GitHub Actions run 46178993028](https://github.com/Prakash7920/movieshub/actions/runs/46178993028).
+- The workflow verified the isolated project `nexafilm-e2e-isolated`, branch `test` (`br-delicate-breeze-b3s9x6pu`), database `movieshub_test`, exact endpoint and READY backup branch `br-hidden-hat-b3vy42y6`. It retained the historical migration checksums and used Prisma CLI `migrate resolve --rolled-back` only for the previously verified zero-step `20261128160000_media_content_state_guard` attempt.
+- `prisma migrate deploy` applied corrected migrations `20261128160000_media_content_state_guard`, `20261128170000_media_content_decision_idempotency`, and `20261128180000_media_content_rights_array_casts`; `prisma migrate status` reported the schema up to date. The workflow verifier reported 24/24 repository migrations applied, two known zero-step attempts retained as rolled back, zero unresolved rows, all rights/technical/content state guards present, and no review data.
+- Independent read-only Neon verification after the successful run confirmed the migration ledger: **27 rows, 25 applied, 2 rolled back, 0 unresolved**. The corrected C3-I6 16000 migration is applied with checksum `899248f37fb4bca52c1746a18f15f6f748caad13079324d5f66e16cf4f710a13`; 17000 checksum `f1bd9bc6fb2d63b01e992b98b7cd8b49aef27ade0439b03dc3e65b320855d7e3`; 18000 checksum `30b306d2787f5635b1f2c0d3e8c9f637b55a503d0deb7f9c641a7fc6610616d5`. Previously applied migration checksums remain preserved.
+- Independent read-only catalog verification found the expected selected guard-function and trigger families present. `MediaTechnicalReview`, `MediaContentReview` and `CreatorRightsReview` remain empty; no actual asset or real work was reviewed.
+- A second manually dispatched attempt [run 46179024642](https://github.com/Prakash7920/movieshub/actions/runs/46179024642) stopped before applying or resolving anything because the idempotency migration was already present. It was a fail-closed duplicate attempt and did not alter the successful state.
+- No Neon Preview or Production database was accessed or changed. No provider, payment, upload, publication, playback or Production setting was enabled.
+- **C3-I6 implementation + isolated test database recovery: PASS.** Real work review, rights evidence and any publication/playback release remain separate approvals. PR #15 remains OPEN / UNMERGED.

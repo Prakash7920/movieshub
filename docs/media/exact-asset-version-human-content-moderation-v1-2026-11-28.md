@@ -75,40 +75,19 @@ The C3-I6 test uses synthetic fixtures on an isolated local PostgreSQL database;
 
 The successful application/test/migration validation is on commit `6fd0cce0`; the later `f0a03bf` commit only changes recovery workflow/script safeguards and does not alter application code, tests or migration SQL.
 
-## 6. Isolated Neon P3009 state — NOT RECOVERED
+## 6. Isolated Neon P3009 state — RECOVERED / VERIFIED
 
-Read-only inspection target:
+The exact isolated Neon recovery completed successfully through the owner-dispatched manual workflow. No direct SQL migration-ledger repair or schema reset was used.
 
-- Project: `nexafilm-e2e-isolated` (`autumn-surf-26965712`)
-- Branch: `test` (`br-delicate-breeze-b3s9x6pu`)
-- Database: `movieshub_test`
-- Endpoint host: `ep-royal-dream-b33w6cv6.c-4.ap-southeast-1.aws.neon.tech`
+- Target: project `nexafilm-e2e-isolated` (`autumn-surf-26965712`), branch `test` (`br-delicate-breeze-b3s9x6pu`), database `movieshub_test`.
+- Pre-recovery backup: `backup-before-c3-i6-p3009-recovery-2026-11-28` (`br-hidden-hat-b3vy42y6`), verified READY and parented to the exact isolated test branch.
+- Successful manual recovery: [GitHub Actions run 46178993028](https://github.com/Prakash7920/movieshub/actions/runs/46178993028).
+- The guarded verifier confirmed the exact endpoint/database, backup branch, historical checksums, the single known zero-step 16000 failure and no partial DDL. Prisma CLI `migrate resolve --rolled-back` marked only that exact failed attempt as rolled back.
+- `npx prisma migrate deploy` applied corrected migrations 16000, 17000 and 18000. `npx prisma migrate status` reported the database schema up to date.
+- Workflow final verifier: 24/24 current repository migrations applied; two known zero-step failed attempts retained as rolled back; zero unresolved rows; rights, technical and content state guards present; no review data.
+- Independent read-only Neon ledger verification: 27 total rows, 25 applied, 2 rolled back, 0 unresolved. Corrected 16000 checksum: `899248f37fb4bca52c1746a18f15f6f748caad13079324d5f66e16cf4f710a13`; 17000 checksum: `f1bd9bc6fb2d63b01e992b98b7cd8b49aef27ade0439b03dc3e65b320855d7e3`; 18000 checksum: `30b306d2787f5635b1f2c0d3e8c9f637b55a503d0deb7f9c641a7fc6610616d5`.
+- Independent read-only verification confirmed selected guard functions/triggers present and zero rows in `MediaTechnicalReview`, `MediaContentReview` and `CreatorRightsReview`.
+- A second manual dispatch [run 46179024642](https://github.com/Prakash7920/movieshub/actions/runs/46179024642) failed closed because the idempotency migration was already present. Its recovery step stopped before any further resolve/deploy operation; the successful database state remained intact.
+- No Production or Preview database was touched. No provider, credential, payment, upload, media asset, publication or playback was enabled.
 
-Current ledger:
 
-- 24 total rows.
-- 22 successful applied migrations.
-- One historical rolled-back C3-I5 zero-step attempt, retained for audit.
-- One unresolved C3-I6 failed attempt: `20261128160000_media_content_state_guard`, checksum `9fab7fe3b68d3bad84722c55d0c30cf4a8c46d055e23038210fc610927d775e0`, `applied_steps_count=0`, neither finished nor rolled back.
-- The already-applied `20261128145000_media_content_approval_state` and restored `20261128150000_media_content_review` rows remain successfully applied.
-- Read-only catalog check found zero `guard_media_asset_version_status_transition` functions and zero `MediaAssetVersion_status_transition_guard` triggers, so the failed state-guard migration left no partial DDL from those objects.
-
-A pre-recovery snapshot exists and is READY: `backup-before-c3-i6-p3009-recovery-2026-11-28` (`br-hidden-hat-b3vy42y6`), with parent `br-delicate-breeze-b3s9x6pu`, the exact isolated test branch.
-
-The guarded C3-I6 recovery workflow has been changed to `workflow_dispatch` only, requiring the explicit boolean input `confirm_test_db_only=true`, in addition to an exact branch/endpoint/database/backup check. This prevents an ordinary branch push from triggering a database recovery. The workflow has **not** been dispatched; no `prisma migrate resolve`, `migrate deploy`, schema reset, direct ledger modification or DDL repair was performed in this validation task.
-
-The preflight and separate Razorpay isolated validation attempted to read/apply migrations but stopped on the same unresolved P3009 record. They did not resolve or alter it.
-
-Recovery workflow guard change: [f0a03bf3](https://github.com/Prakash7920/movieshub/commit/f0a03bf3ad06126229d068b23761622913ca0dbf).
-
-## 7. Real-world limitations
-
-This checkpoint does not inspect or classify any actual submitted movie. The panel does not retrieve, render, stream or download source media. Actual review requires a separately authorized restricted inspection process and genuine inspection evidence. No legal classification opinion, age-verification control, public grievance/appeal workflow, provider-backed source viewing, catalogue publication or playback test is evidenced here.
-
-## 8. Final checkpoint status
-
-**C3-I6 implementation and clean-database automated validation: PASS.**
-
-**Isolated Neon operational recovery: BLOCKED / pending explicit owner approval.** Do not close the full operational checkpoint or proceed to C3-I7 until the known zero-step 16000 migration is safely resolved on the exact isolated test database, corrected pending migrations are deployed, and the final ledger/schema guards are independently verified.
-
-PR #15 remains OPEN / UNMERGED. No Neon Preview/Production database, Production setting, provider, credential, payment, upload, publication or playback path was changed.

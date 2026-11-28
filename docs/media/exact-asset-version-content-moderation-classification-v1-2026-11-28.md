@@ -1,9 +1,9 @@
-# NexaFilm — Exact Asset-Version Human Content Moderation & Classification Workflow v1
+# NexaFilm — C3-I6 Human Content Moderation Workflow Specification v1
 
 - **Checkpoint:** Phase 5.60 — C3-I6
 - **Date:** 2026-11-28 (Asia/Kolkata)
 - **Branch:** \`phase-5/consolidated-security-ops\`
-- **Status:** Implementation and automated validation recorded in the canonical roadmap; real-content review and legal release remain separate gates.
+- **Document role:** Concise functional scope and acceptance specification. This is not the implementation/recovery evidence report.\n- **Companion delivery report:** [C3-I6 implementation and operational validation](exact-asset-version-human-content-moderation-v1-2026-11-28.md).\n- **Status:** Implementation, automated validation and isolated test-database recovery PASS; real-content review and legal release remain separate gates.
 
 ## Purpose and boundary
 
