@@ -98,7 +98,6 @@ function requireSingleApplied(rows, name, expectedChecksum) {
   assert(row.checksum === expectedChecksum, name + " database checksum differs from the approved SQL.");
   assert(row.finished_at !== null && row.rolled_back_at === null, name + " is not cleanly applied.");
   assert(Number(row.applied_steps_count) === 1, name + " must have one applied migration step.");
-  assert(checksumFor(name) === expectedChecksum, name + " repository SQL checksum differs from the database.");
 }
 
 function verifyHistorical(rows) {
@@ -126,6 +125,7 @@ function verifyEarlierC3I6Migrations(rows) {
     const attempts = rowsFor(rows, name);
     assert(attempts.length === 1, name + " must have exactly one ledger row.");
     requireSingleApplied(rows, name, info.applied);
+    assert(checksumFor(name) === info.applied, name + " current C3-I6 source SQL differs from its applied checksum.");
   }
 }
 
@@ -179,7 +179,8 @@ async function main() {
         "The original zero-step C3-I6 attempt is not marked rolled back.");
       assert(applied && applied.checksum === checksumFor(TARGET_MIGRATION) && Number(applied.applied_steps_count) === 1,
         "Corrected C3-I6 state-guard migration is not applied.");
-      requireSingleApplied(rows, "20261128170000_media_content_decision_idempotency", checksumFor("20261128170000_media_content_decision_idempotency"));
+      const idempotencyChecksum = checksumFor("20261128170000_media_content_decision_idempotency");
+      requireSingleApplied(rows, "20261128170000_media_content_decision_idempotency", idempotencyChecksum);
       assert(Number(counts.total_rows) === 26 && Number(counts.finished_rows) === 24 &&
         Number(counts.rolled_back_rows) === 2 && Number(counts.unresolved_rows) === 0,
         "The final migration ledger must contain 24 applied migrations, two retained rolled-back attempts, and no unresolved rows.");
