@@ -105,6 +105,39 @@ enum CopyrightClaimStatus {
   DISMISSED
 }
 
+enum UploadIntentState {
+  RESERVED
+  ISSUED
+  RECEIVED
+  VERIFYING
+  QUEUED
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  REJECTED
+  FAILED
+}
+
+enum UploadPartStatus {
+  PLANNED
+  OBSERVED
+  VERIFIED
+  REJECTED
+}
+
+enum UploadQuotaReservationState {
+  RESERVED
+  COMMITTED
+  RELEASED
+}
+
+enum OutboxEventState {
+  PENDING
+  CLAIMED
+  PUBLISHED
+  DEAD
+}
+
 model User {
   id                String     @id @default(cuid())
   email             String     @unique
@@ -134,6 +167,10 @@ model User {
   assignedModerationCases   ModerationCase[] @relation("ModerationAssignee")
   decidedModerationCases    ModerationCase[] @relation("ModerationDecider")
   reviewedCopyrightClaims  CopyrightClaim[] @relation("CopyrightReviewer")
+  uploadIntents            UploadIntent[]
+  uploadQuotaReservations  UploadQuotaReservation[]
+  uploadQuotaWindows       UploadQuotaWindow[]
+  uploadAccountUsage       UploadAccountUsage?
 
   @@index([role])
   @@index([createdAt])
@@ -222,6 +259,7 @@ model Channel {
   videos        Video[]
   subscribers   ChannelSubscription[]
   playlists     Playlist[]
+  uploadIntents UploadIntent[]
 
   @@index([status, createdAt])
 }
@@ -253,6 +291,7 @@ model Video {
   reports       VideoReport[]
   moderationCases ModerationCase[]
   copyrightClaims CopyrightClaim[]
+  uploadIntents UploadIntent[]
 
   @@index([channelId, status, publishedAt])
   @@index([visibility, status, publishedAt])
@@ -452,4 +491,136 @@ model AdminAuditLog {
   @@index([actorUserId, createdAt])
   @@index([resourceType, resourceId, createdAt])
   @@index([action, createdAt])
+}
+
+model UploadIntent {
+  id                    String            @id @default(cuid())
+  ownerUserId           String
+  channelId             String
+  videoId               String
+  idempotencyKeyHash    String            @db.Char(64)
+  requestFingerprint    String            @db.Char(64)
+  storageObjectKey      String            @unique @db.VarChar(512)
+  declaredBytes         BigInt
+  declaredMimeType      String            @db.VarChar(127)
+  displayFilename       String            @db.VarChar(255)
+  policyVersion         String            @db.VarChar(64)
+  state                 UploadIntentState @default(RESERVED)
+  providerUploadId      String?           @unique @db.VarChar(512)
+  expectedPartCount     Int
+  verifiedBytes         BigInt?
+  sourceSha256          String?           @db.Char(64)
+  objectVersion         String?           @db.VarChar(512)
+  expiresAt             DateTime
+  capabilityExpiresAt   DateTime?
+  attemptCount          Int               @default(0)
+  failureCode           String?           @db.VarChar(64)
+  receivedAt            DateTime?
+  verifiedAt            DateTime?
+  queuedAt              DateTime?
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  owner       User                    @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  channel     Channel                 @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  video       Video                   @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  parts       UploadPartPlan[]
+  reservation UploadQuotaReservation?
+
+  @@unique([ownerUserId, idempotencyKeyHash])
+  @@index([state, expiresAt])
+  @@index([ownerUserId, createdAt])
+  @@index([channelId, state])
+  @@index([videoId, createdAt])
+}
+
+model UploadPartPlan {
+  id               String           @id @default(cuid())
+  uploadIntentId   String
+  partNumber       Int
+  expectedBytes    BigInt
+  expectedChecksum String?          @db.Char(64)
+  observedBytes    BigInt?
+  observedChecksum String?          @db.Char(64)
+  providerEtag     String?          @db.VarChar(512)
+  status           UploadPartStatus @default(PLANNED)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  uploadIntent UploadIntent @relation(fields: [uploadIntentId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadIntentId, partNumber])
+  @@index([uploadIntentId, status])
+}
+
+model UploadQuotaWindow {
+  id            String   @id @default(cuid())
+  ownerUserId   String
+  windowStart   DateTime
+  windowEnd     DateTime
+  maxBytes      BigInt
+  reservedBytes BigInt   @default(0)
+  committedBytes BigInt  @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  owner        User                      @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  reservations UploadQuotaReservation[]
+
+  @@unique([ownerUserId, windowStart])
+  @@index([ownerUserId, windowEnd])
+}
+
+model UploadQuotaReservation {
+  id            String                       @id @default(cuid())
+  uploadIntentId String                      @unique
+  ownerUserId   String
+  quotaWindowId String
+  reservedBytes BigInt
+  verifiedBytes BigInt?
+  state         UploadQuotaReservationState  @default(RESERVED)
+  committedAt   DateTime?
+  releasedAt    DateTime?
+  createdAt     DateTime                     @default(now())
+
+  uploadIntent UploadIntent      @relation(fields: [uploadIntentId], references: [id], onDelete: Restrict)
+  owner        User              @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  quotaWindow  UploadQuotaWindow @relation(fields: [quotaWindowId], references: [id], onDelete: Restrict)
+
+  @@index([ownerUserId, state])
+  @@index([quotaWindowId, state])
+}
+
+model UploadAccountUsage {
+  id                 String   @id @default(cuid())
+  ownerUserId        String   @unique
+  activeIntentCount  Int      @default(0)
+  activeTransferCount Int     @default(0)
+  updatedAt          DateTime @updatedAt
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+}
+
+model OutboxEvent {
+  id            String          @id @default(cuid())
+  aggregateType String          @db.VarChar(64)
+  aggregateId   String          @db.VarChar(128)
+  eventType     String          @db.VarChar(100)
+  eventVersion  Int             @default(1)
+  dedupeKey     String          @unique @db.Char(64)
+  payload       Json
+  state         OutboxEventState @default(PENDING)
+  attemptCount  Int             @default(0)
+  availableAt   DateTime        @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?         @db.VarChar(128)
+  publishedAt   DateTime?
+  lastErrorCode String?         @db.VarChar(128)
+  createdAt     DateTime        @default(now())
+
+  @@unique([aggregateType, aggregateId, eventType, eventVersion])
+  @@index([state, availableAt])
+  @@index([state, lockedAt])
 }
