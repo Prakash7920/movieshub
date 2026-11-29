@@ -261,6 +261,7 @@ model Channel {
   playlists     Playlist[]
   uploadIntents UploadIntent[]
 
+  @@unique([id, ownerUserId])
   @@index([status, createdAt])
 }
 
@@ -296,6 +297,7 @@ model Video {
   @@index([channelId, status, publishedAt])
   @@index([visibility, status, publishedAt])
   @@index([format, publishedAt])
+  @@unique([id, channelId])
   @@index([category, publishedAt])
 }
 
@@ -524,12 +526,13 @@ model UploadIntent {
   updatedAt             DateTime          @updatedAt
 
   owner       User                    @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
-  channel     Channel                 @relation(fields: [channelId], references: [id], onDelete: Restrict)
-  video       Video                   @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  channel     Channel                 @relation(fields: [channelId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
+  video       Video                   @relation(fields: [videoId, channelId], references: [id, channelId], onDelete: Restrict)
   parts       UploadPartPlan[]
   reservation UploadQuotaReservation?
 
   @@unique([ownerUserId, idempotencyKeyHash])
+  @@unique([id, ownerUserId])
   @@index([state, expiresAt])
   @@index([ownerUserId, createdAt])
   @@index([channelId, state])
@@ -570,6 +573,7 @@ model UploadQuotaWindow {
   reservations UploadQuotaReservation[]
 
   @@unique([ownerUserId, windowStart])
+  @@unique([id, ownerUserId])
   @@index([ownerUserId, windowEnd])
 }
 
@@ -585,9 +589,9 @@ model UploadQuotaReservation {
   releasedAt    DateTime?
   createdAt     DateTime                     @default(now())
 
-  uploadIntent UploadIntent      @relation(fields: [uploadIntentId], references: [id], onDelete: Restrict)
+  uploadIntent UploadIntent      @relation(fields: [uploadIntentId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
   owner        User              @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
-  quotaWindow  UploadQuotaWindow @relation(fields: [quotaWindowId], references: [id], onDelete: Restrict)
+  quotaWindow  UploadQuotaWindow @relation(fields: [quotaWindowId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
 
   @@index([ownerUserId, state])
   @@index([quotaWindowId, state])
