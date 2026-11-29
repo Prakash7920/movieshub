@@ -1,9 +1,9 @@
 # NexaFilm — Phase 3.4 Database Readiness
 
-**Review date:** 2026-11-29 (Asia/Kolkata)  
+**Review date:** 2026-11-30 (Asia/Kolkata)  
 **Checkpoint:** Phase 3.4 infrastructure readiness  
-**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration prepared and isolated rehearsal PASS — application to main awaits separate approval**  
-**Scope:** Fresh isolated Neon project and approved baseline migration; Phase 3.4.2 persistence schema and exact migration prepared, validated and rehearsed on a disposable branch only. The Phase 3.4.2 migration has NOT been applied to main. No API implementation, Preview/Production environment change, provider setup or legacy database modification.
+**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema and migration applied to the approved main/nexafilm database and verified — PASS**  
+**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema and exact migration were prepared, rehearsed on a disposable branch, explicitly approved, applied atomically to main with Prisma migration history, and read-back verified. No API implementation, Preview/Production environment change, provider setup or legacy database modification.
 
 ## 1. Active canonical NexaFilm database
 
@@ -81,35 +81,39 @@ The migration was applied with the Prisma migration-history record in the same a
 
 **Still unchanged:** Vercel Preview and Production variables, local environment files, production database, provider accounts, storage buckets, webhooks, upload routes, workers and publication/playback capabilities.
 
-## 6. Phase 3.4.2 — UploadIntent persistence schema and isolated migration rehearsal: PASS; main apply pending approval
+## 6. Phase 3.4.2 — UploadIntent persistence schema and main migration: PASS
 
 **Exact migration:** `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql`  
+**GitHub migration blob SHA:** `b647b3724768fb15082846d20197d92898396b67`  
 **SHA-256:** `690628eef32d1cf2b92c8437aa307d5de03cb88fd10932019410d96b4db53b9d`  
-**Branch/repository:** `rebuild/youtube-style-video-platform`  
-**Target for a future approved apply only:** Neon project `curly-bread-04068700` / default branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`.
+**Applied target:** Neon project `curly-bread-04068700` / default branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`.
 
-The Prisma schema now defines six persistence models: `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, plus four lifecycle enums. The migration includes 20 database CHECK constraints for positive/non-negative sizes and counters, valid quota windows and quota bounds, reservation terminal-state timestamps, observed part-size requirements, and outbox lease/publish consistency.
+The Prisma schema defines six persistence models: `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, plus four lifecycle enums. The migration includes 20 database CHECK constraints for positive/non-negative sizes and counters, valid quota windows and quota bounds, reservation terminal-state timestamps, observed part-size requirements, and outbox lease/publish consistency.
 
 Composite foreign keys enforce that the intent's channel belongs to its owner, the video belongs to that channel, and a reservation's intent and quota window both belong to the same owner. User/channel/video and quota evidence deletion is restricted; part-plan children cascade with their intent.
 
-**Isolated rehearsal evidence:**
-- Neon's prepare workflow applied the exact committed migration to a disposable child branch; the migration returned 43 successful statements.
-- Catalog inventory: 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables.
-- The six new persistence tables were present with the intended fields, unique indexes and constraints.
-- A direct read-only catalog query confirmed the composite ownership foreign keys and all new CHECK constraints.
-- Prisma CLI schema drift comparison returned `-- This is an empty migration.` (zero drift).
-- The temporary branch was discarded and deleted after verification.
+**Preparation and validation evidence:**
+- Prisma schema validation and Prisma Client generation PASS.
+- `npm test`: 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
+- The exact migration was rehearsed on a disposable Neon child branch before approval; 42 migration SQL statements executed successfully.
+- Rehearsal catalog: 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables.
+- Read-only catalog inspection confirmed the composite ownership foreign keys and all 20 CHECK constraints. Prisma CLI `migrate diff --from-url … --to-schema-datamodel … --script` returned an empty migration (zero schema drift).
+- The disposable rehearsal branch was discarded and deleted before the main apply.
 
-**Main database safety read-back after cleanup:** unchanged from Phase 3.4.1 — 20 tables including `_prisma_migrations`, 14 enums, 28 foreign keys, 70 indexes and **zero** Phase 3.4.2 tables. The Phase 3.4.2 migration has not been applied to main.
+**Approved main apply and read-back:**
+- User separately approved this exact migration and exact project/branch/database target.
+- The 42 SQL statements from the committed migration and its matching `_prisma_migrations` row were applied in one Neon SQL transaction (43 transaction statements total). The transaction completed successfully.
+- Migration history read-back: name `20261129120000_upload_intent_persistence`; checksum matches the SHA-256 above; `finished_at` is populated; `rolled_back_at` is null; `applied_steps_count=1`.
+- Main catalog read-back: **26 total tables** (25 application tables + `_prisma_migrations`), **18 enums**, **37 foreign keys**, **99 indexes**, **20 CHECK constraints**, and **zero legacy OTT tables**.
+- All six new persistence tables exist with the expected columns, indexes and constraints. All six have **zero rows**; no upload intent or outbox work was created.
+- Prisma migration tracking is present and verified. **The Prisma CLI `migrate deploy` command itself was not run**; the exact migration SQL and standard Prisma history row were applied atomically through Neon's SQL transaction workflow.
 
-**Application verification:** Prisma schema validation PASS; Prisma Client generation PASS; `npm test` 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
+**Still not performed:** Preview or Production `DATABASE_URL`/`DIRECT_URL` changes; API routes; storage account/provider/bucket/secret; upload capability; worker; media transfer or playback; Production changes; PR merge. No old OTT/E2E/restore database was changed. Browser byte transfer remains disabled pending the separate storage-edge hard-byte-cap proof or approved trusted-gateway design.
 
-**Not performed:** Prisma CLI `migrate deploy`; main database migration; Preview/Production `DATABASE_URL`/`DIRECT_URL` changes; API routes; storage account/provider/bucket/secret; upload capability; worker; media transfer or playback; Production changes; PR merge.
+**Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm target and independently read-back verified.**
 
-**Phase 3.4.2 preparation exit: PASS.** Main migration apply remains a separate approval gate. Browser byte transfer stays disabled pending the Phase 3.3 provider-edge byte-cap proof or approved trusted-gateway design.
-
-**Next gate:** obtain explicit approval to apply this exact migration to the specified main/nexafilm target. After that application and read-back pass, the next implementation checkpoint may be scoped separately; no API work is included here.
-
+**Next single checkpoint:** Phase 3.4.3 — metadata-only UploadIntent creation. Scope it to the authenticated server-side create transaction and API endpoint: verified/non-banned account check, active owned-channel and same-channel private draft binding, owner-scoped idempotency/fingerprint, atomic quota-window reservation and account usage counters, immutable part-plan persistence, and an audit record. No signed URL, storage provider call, browser byte transfer, upload worker, outbox dispatcher, playback, Preview DB environment wiring or Production change in this checkpoint.
+  
 ## 6. Approval and cost notes
 
 - User approved creation of one fresh, isolated NexaFilm creator-platform project on 2026-11-29.
@@ -134,10 +138,12 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - [x] No UploadIntent API, upload route, storage provider, worker, Vercel env edit or Production change performed.
 - [x] No old E2E/restore project or database changed.
 - [x] Phase 3.4.2 persistence models and exact migration authored, validated and rehearsed on a disposable branch; schema drift = zero.
-- [x] Temporary Phase 3.4.2 rehearsal branch discarded/deleted; main catalog read-back confirmed unchanged.
-- [ ] Apply Phase 3.4.2 migration to main/nexafilm: awaiting separate explicit user approval.
+- [x] Temporary Phase 3.4.2 rehearsal branch discarded/deleted before main apply.
+- [x] Exact Phase 3.4.2 migration separately approved and applied to project `curly-bread-04068700` / `br-frosty-band-bi0p30lr` (`main`) / `nexafilm` in one transaction with its Prisma migration-history row.
+- [x] Main read-back verified: 26 total tables, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints, zero legacy OTT tables; six new tables are empty.
+- [ ] Phase 3.4.3 metadata-only UploadIntent creation service/API: next checkpoint, not started.
 - [ ] Preview database environment wiring: separate future checkpoint and approval.
 
 **Phase 3.4.1 exit: PASS — baseline migration applied and verified on the new dedicated creator-platform database.**
 
-**Phase 3.4.2 preparation exit: PASS — schema and exact migration rehearsed on an isolated branch; main migration deliberately not applied pending separate approval.**
+**Phase 3.4.2 exit: PASS — exact migration applied and verified on the approved main/nexafilm database.**
