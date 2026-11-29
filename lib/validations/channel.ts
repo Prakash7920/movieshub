@@ -7,6 +7,8 @@ export const RESERVED_CHANNEL_HANDLES = new Set([
   "notifications", "privacy", "profile", "register", "search", "security",
   "settings", "shorts", "sign-in", "sign-up", "studio", "support", "terms",
   "upload", "video", "videos", "watch-later",
+  "nexa-sample-studio", "the-maker-desk", "room-tone", "curious-everyday",
+  "miles-and-moments", "pixel-camp",
 ]);
 
 export const channelHandleSchema = z.string()
