@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4 preflight BLOCKED — no compatible, approved dedicated creator-video database identified**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4 database provision PASS — fresh database exists; baseline migration approval pending**
 
 ## Product goal
 
@@ -106,7 +106,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4 database provision PASS / migration pending.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -139,9 +139,20 @@ Build a reliable video community where viewers discover content and creators own
 - No Prisma schema, migration, database provisioning, API route, storage provider, secret, upload, worker or Production change was made.
 - Dedicated NexaFilm database and separately approved migration/use remain prerequisites for implementation.
 
-**Phase 3.4 preflight — BLOCKED (2026-11-29).** Read-only Neon catalog inspection found that `nexafilm-e2e-isolated/movieshub_test` and `nexafilm-restore-pg17/restore_validation` contain legacy OTT schema; the other `restore_validation` database is empty. These are not targets for the new creator-video platform and must not be migrated or reused. See `docs/PHASE_3_4_DATABASE_READINESS.md`. No database write, provisioning, migration, credential retrieval or environment change was made.
+**Phase 3.4 database provision — PASS (2026-11-29); schema migration pending separate approval.** A fresh isolated Neon project has been created and catalog-verified:
 
-**Next single task:** obtain explicit approval to provision a **new isolated NexaFilm creator-video database/project**. Only after that approval should the database be created and the exact project, region, branch and database be recorded; migration/use will require its own explicit approval. Do not use E2E, restore, backup or legacy MoviesHub/OTT databases.
+- Project: `nexafilm-creator-platform` — ID `curly-bread-04068700`
+- Region: `aws-ap-southeast-1` (Singapore); PostgreSQL 17
+- Default branch: `main` — ID `br-frosty-band-bi0p30lr`
+- Database: `nexafilm`; owner role: `nexafilm_owner`
+- Read-write compute endpoint: `ep-mute-fog-biynjhjt`; autoscaling 0.25–1 CU
+- Fresh database table catalog: empty (zero user tables); no legacy OTT schema copied.
+
+Old E2E/restore projects are retired from the active NexaFilm creator-platform configuration but preserved untouched as historical/rollback evidence. The old projects, branches, tables, rows and credentials have not been deleted. The new default branch could not be protected because the current plan has reached its protected-branch limit; no plan upgrade was attempted. See `docs/PHASE_3_4_DATABASE_READINESS.md` for evidence and constraints.
+
+No Prisma migration, database connection-string retrieval, Vercel environment change, API implementation, upload or Production change has occurred. The empty database is not connected to Preview yet.
+
+**Next single task:** approve the exact fresh Prisma baseline migration against **Neon project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm` only**. No other project, branch, database or Production target is included.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
