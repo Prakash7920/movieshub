@@ -240,15 +240,18 @@ export async function createUploadIntentForUser(
                 expectedBytes: part.expectedBytes,
               })),
             },
-            reservation: {
-              create: {
-                ownerUserId,
-                quotaWindowId: quotaWindow.id,
-                reservedBytes: requestedBytes,
-              },
-            },
           },
           select: intentSelect,
+        });
+
+        await tx.uploadQuotaReservation.create({
+          data: {
+            uploadIntentId: intent.id,
+            ownerUserId,
+            quotaWindowId: quotaWindow.id,
+            reservedBytes: requestedBytes,
+          },
+          select: { id: true },
         });
 
         await writeAdminAuditEvent(tx, {
