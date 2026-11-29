@@ -14,7 +14,7 @@
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
-    "test": "tsx --test tests/security-primitives.test.ts tests/resend-email.test.ts tests/discovery-ui.test.ts"
+    "test": "tsx --test tests/security-primitives.test.ts tests/resend-email.test.ts tests/discovery-ui.test.ts tests/channel-create.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",
