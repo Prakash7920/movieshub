@@ -48,7 +48,7 @@ Build a reliable video community where viewers discover content and creators own
 **Acceptance:** responsive screenshots at 390px, 768px, 1024px and 1440px; keyboard/screen-reader checks; no dead links; UI test coverage; strong visual consistency.
 
 ## Phase 2 — Identity and channel ownership
-**Status: PARTIAL — reusable account foundation retained; channel product not implemented**
+**Status: IN PROGRESS — account foundation retained; Phase 2.2 channel creation foundation PASS; public DB-backed channel pages and owner settings pending**
 
 - Verified account lifecycle, password recovery/change, session revocation and rate limits.
 - One channel per owner at first; unique handle, profile image, banner, description and public channel page.
@@ -56,6 +56,23 @@ Build a reliable video community where viewers discover content and creators own
 - Authorization tests for owner, another user, admin and banned account.
 
 **Acceptance:** channel ownership and handle uniqueness enforced in service and database; account settings remain isolated; audit events cover privileged actions.
+
+### Phase 2.2 — Authenticated channel creation foundation
+**Status: PASS — verified account-only channel creation endpoint and transactional audit foundation implemented.**
+
+- Added `POST /api/channels`; ownership is always derived from the authenticated server session, never from request data.
+- The service re-reads the account inside the Prisma transaction and rejects missing, banned or unverified accounts. Verified USER, ADMIN and SUPERADMIN accounts may create one channel; elevated roles do not bypass account-safety checks.
+- Handle policy trims and lowercases values, accepts 3–48 ASCII lowercase letters/digits with single hyphen separators, and rejects reserved application routes/names.
+- Strict payload validation rejects `ownerUserId` and unknown properties. Names and descriptions are length-bounded and trimmed.
+- The existing `Channel.ownerUserId` and `Channel.handle` unique database indexes enforce one channel per owner and global handle uniqueness. Prisma unique-race errors are converted to safe 409 owner/handle conflicts.
+- `CHANNEL_CREATED` audit records are written through the existing audit helper inside the same transaction as channel creation.
+- Added 12 channel creation tests; full suite: **32 passed, 0 failed**. TypeScript, Prisma schema validation and Next.js production build: **PASS**.
+- Tests use an isolated fake Prisma transaction because the dedicated video-platform database is not yet provisioned and no local PostgreSQL runtime is available. Actual database concurrency/migration integration is therefore not claimed; correctness relies on the existing unique indexes and transaction rollback semantics.
+- No migration, Production, existing database, upload, payment or playback changes were made.
+
+**Phase 2.2 exit: PASS.**
+
+**Next single task:** Phase 2.3 — database-backed public channel profile read and owner-only profile update foundation, with owner/other-user/admin/banned authorization tests.
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 **Status: NOT STARTED**
