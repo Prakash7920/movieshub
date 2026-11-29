@@ -136,7 +136,7 @@ export async function createUploadIntentForUser(
     return { ok: false, reason: "internal_error" };
   }
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     const now = new Date();
     try {
       return await database.$transaction(async (tx) => {
@@ -282,7 +282,7 @@ export async function createUploadIntentForUser(
       }
 
       if (error instanceof UploadAdmissionRaceError || code === "P2034" || code === "P2002") {
-        if (attempt < 2) continue;
+        if (attempt < 7) continue;
         return { ok: false, reason: "capacity_race" };
       }
       return { ok: false, reason: "internal_error" };
