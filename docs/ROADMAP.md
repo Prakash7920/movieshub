@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 1.1 complete — responsive/accessibility QA PASS; Phase 1.2 not started**
+- Status: **Phase 1.1 PASS; Phase 1.2 PASS — sample-only detail/watch-state task verified**
 
 ## Product goal
 
@@ -36,7 +36,7 @@ Build a reliable video community where viewers discover content and creators own
 **Exit criteria:** source-tree audit passes; new schema validates and its fresh baseline applies in disposable CI; tests, TypeScript and build pass; existing databases and deployment resources remain untouched.
 
 ## Phase 1 — Product design system and core viewer experience
-**Status: IN PROGRESS — Phase 1.1 PASS; Phase 1.2 not started**
+**Status: IN PROGRESS — Phase 1.1 PASS; Phase 1.2 PASS**
 
 - Premium but original video-platform visual identity.
 - Mobile-first application shell: top search, responsive sidebar/bottom navigation, creator action, profile menu.
@@ -159,28 +159,25 @@ Build a reliable video community where viewers discover content and creators own
 **Phase 1.1 exit: PASS.**
 
 ## Phase 1.2 — Video detail and truthful watch states
-**Status: IN PROGRESS — read-only route/data audit PASS; implementation not started.**
+**Status: PASS — accessible, sample-only video detail/watch-state task complete.**
 
-Scope: refine the current `/videos/[videoId]` experience so it clearly communicates sample, unavailable and processing states without implying that real media playback is available. Public playback remains blocked until the secure media plane is separately implemented and approved.
+Scope: `/videos/[videoId]` communicates sample/unavailable playback without implying live media. Public playback remains blocked until the secure media plane is separately implemented and approved.
 
-**Read-only gap audit: PASS — reviewed on branch commit `881fd6b272846c931ab5e3296ec1fad1354673e2`.**
+The detail UI, status message, creator-channel link, category/duration metadata and English/Tamil copy were present in commits `2be6092` and `f051fc5`. The route resolves only known sample IDs; unknown IDs call Next.js `notFound()`.
 
-- `app/videos/[videoId]/page.tsx` resolves the route ID against `demoVideos`; unknown IDs call Next.js `notFound()`.
-- The current sample detail page displays a 16:9 static placeholder, says playback is not connected and no video is streaming, and shows title, creator, sample views, publication label, description and a sample-only notice.
-- `DemoVideo` already contains category, duration, creator handle and initials for all six sample entries. It contains no media URL or upload/playback reference.
-- Gaps for the next implementation: creator is plain text rather than a channel link; category and duration are omitted; the decorative Play icon may be mistaken for an active playback control; no route-focused tests exist in the current test suite.
-- This was a source/data audit only. It did not enable playback, connect media storage or change Production.
+**Defect fixed in this checkpoint:** the 215px mobile minimum height combined with the 16:9 aspect ratio forced a 382px player frame at 390px. The mobile rule now removes that minimum height while preserving the aspect ratio.
 
-**Next implementation task — acceptance criteria:**
+**Acceptance evidence — local app runtime of branch HEAD `f051fc5` plus the mobile CSS correction:**
+- Valid `/videos/sample-02`: HTTP 200; title, category, duration, creator/channel link, sample views, publication label, description and sample-only notice all present.
+- Truthful state says “Playback is not available yet” and “No video is being streamed”; no video/audio/iframe element or playback button is rendered.
+- `/videos/not-a-video`: HTTP 404. Existing unit/data tests reject unknown and path-traversal IDs.
+- `tests/discovery-ui.test.ts` covers known ID lookup, unknown IDs and required metadata across every sample.
+- Detail route at 390px, 768px, 1024px and 1440px: HTTP 200, no horizontal overflow, required fields present, no media controls and zero Axe violations at each width.
+- `npm test`: 20 passed, 0 failed. `npm run typecheck`: PASS. `npm run build`: PASS.
+- Standalone `npm run lint` is unavailable because the branch has no ESLint 9 flat config (`eslint.config.js`, `.mjs` or `.cjs`). This is a tooling limitation, not a clean lint pass.
+- Automated Axe/browser accessibility checks were run; manual TalkBack/NVDA/VoiceOver spoken-output testing was not performed.
+- No uploads, public playback, provider integration, payments, Production or database changes. PR #20 remains open and unmerged.
 
-1. Preserve sample-only behavior and 404 handling for unknown IDs.
-2. Replace the misleading play affordance with a clear, non-interactive playback-unavailable/sample status.
-3. Show the video title, category, duration, creator/channel link, sample views, publication label and description.
-4. Use a clear heading hierarchy and accessible status/link names; keep keyboard focus visible.
-5. Add route/data tests for valid sample IDs and unknown IDs.
-6. Verify the completed page at 390px, 768px, 1024px and 1440px, with no horizontal overflow and zero Axe violations.
-7. Do not implement uploads, public playback, media-provider integration, payments or Production changes.
+**Phase 1.2 exit: PASS.**
 
-**Current single task:** implement the accessible, sample-only video detail/watch state UI and its focused tests.
-
-A new video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database in a future, separately scoped checkpoint.
+A dedicated video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database only in a future, separately scoped checkpoint.
