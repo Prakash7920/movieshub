@@ -1,0 +1,326 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { prisma } from "../lib/prisma";
+import {
+  createUploadIntentForUser,
+  type CreateUploadIntentResult,
+} from "../lib/uploads/create-upload-intent";
+import { makeCreateUploadIntentHandler } from "../lib/uploads/create-upload-intent-handler";
+import { UPLOAD_POLICY_V1 } from "../lib/uploads/upload-policy";
+import type { CreateUploadIntentInput } from "../lib/validations/upload-intent";
+
+const runDatabaseTests = process.env.NEXAFILM_UPLOAD_DB_TESTS === "true";
+const dbBigInt = (value: number) => BigInt(value);
+
+type Fixture = {
+  ownerId: string;
+  videoId: string;
+  channelId: string;
+  cleanup: () => Promise<void>;
+};
+
+async function createFixture(options: { verified?: boolean; banned?: boolean; channelStatus?: "ACTIVE" | "SUSPENDED" | "CLOSED" } = {}): Promise<Fixture> {
+  const token = randomUUID().replace(/-/g, "");
+  const ownerId = `upload-test-user-${token}`;
+  const channelId = `upload-test-channel-${token}`;
+  const videoId = `upload-test-video-${token}`;
+  await prisma.user.create({
+    data: {
+      id: ownerId,
+      email: `upload-test-${token}@example.invalid`,
+      isEmailVerified: options.verified ?? true,
+      isBanned: options.banned ?? false,
+    },
+  });
+  await prisma.channel.create({
+    data: {
+      id: channelId,
+      ownerUserId: ownerId,
+      handle: `up-${token.slice(0, 18)}`,
+      name: "Upload test channel",
+      status: options.channelStatus ?? "ACTIVE",
+    },
+  });
+  await prisma.video.create({
+    data: {
+      id: videoId,
+      channelId,
+      title: "Upload test draft",
+      description: "Private draft used by the isolated upload-intent test suite.",
+      status: "DRAFT",
+      visibility: "PRIVATE",
+    },
+  });
+
+  return {
+    ownerId,
+    channelId,
+    videoId,
+    cleanup: async () => {
+      await prisma.uploadQuotaReservation.deleteMany({ where: { ownerUserId: ownerId } });
+      await prisma.uploadIntent.deleteMany({ where: { ownerUserId: ownerId } });
+      await prisma.uploadQuotaWindow.deleteMany({ where: { ownerUserId: ownerId } });
+      await prisma.uploadAccountUsage.deleteMany({ where: { ownerUserId: ownerId } });
+      await prisma.adminAuditLog.deleteMany({ where: { actorUserId: ownerId } });
+      await prisma.video.deleteMany({ where: { channelId } });
+      await prisma.channel.deleteMany({ where: { id: channelId } });
+      await prisma.user.deleteMany({ where: { id: ownerId } });
+    },
+  };
+}
+
+function input(videoId: string, declaredBytes = 1024, displayFilename = "creator-video.mp4"): CreateUploadIntentInput {
+  return {
+    videoId,
+    declaredBytes,
+    declaredMimeType: "video/mp4",
+    displayFilename,
+  };
+}
+
+function idempotencyKey(suffix: string): string {
+  return `upload-intent-test-key-${suffix}`;
+}
+
+function utcWindow(now = new Date()): { windowStart: Date; windowEnd: Date } {
+  const windowStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  return { windowStart, windowEnd: new Date(windowStart.getTime() + 24 * 60 * 60 * 1000) };
+}
+
+test("UploadIntent service: PostgreSQL authorization, idempotency, quota and concurrency invariants", { skip: !runDatabaseTests }, async (t) => {
+  await t.test("creates one intent, exact immutable parts, reservation, usage counter and audit row", async () => {
+    const f = await createFixture();
+    try {
+      const declaredBytes = UPLOAD_POLICY_V1.partSizeBytes + 17;
+      const result = await createUploadIntentForUser(f.ownerId, input(f.videoId, declaredBytes), idempotencyKey(randomUUID()), prisma);
+      assert.equal(result.ok, true);
+      if (!result.ok) return;
+      assert.equal(result.created, true);
+      assert.equal(result.intent.expectedPartCount, 2);
+      const parts = await prisma.uploadPartPlan.findMany({
+        where: { uploadIntentId: result.intent.id },
+        orderBy: { partNumber: "asc" },
+        select: { partNumber: true, expectedBytes: true },
+      });
+      assert.deepEqual(parts, [
+        { partNumber: 1, expectedBytes: dbBigInt(UPLOAD_POLICY_V1.partSizeBytes) },
+        { partNumber: 2, expectedBytes: 17n },
+      ]);
+      assert.equal(parts.reduce((sum, part) => sum + Number(part.expectedBytes), 0), declaredBytes);
+
+      const reservation = await prisma.uploadQuotaReservation.findUnique({ where: { uploadIntentId_ownerUserId: { uploadIntentId: result.intent.id, ownerUserId: f.ownerId } } });
+      assert.equal(reservation?.state, "RESERVED");
+      assert.equal(reservation?.reservedBytes, BigInt(declaredBytes));
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+      assert.equal(usage?.activeTransferCount, 0);
+      assert.equal(await prisma.adminAuditLog.count({ where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_CREATED", resourceId: result.intent.id } }), 1);
+      const stored = await prisma.uploadIntent.findUnique({ where: { id: result.intent.id }, select: { storageObjectKey: true } });
+      assert.match(stored?.storageObjectKey ?? "", /^quarantine\\/[0-9a-f-]{36}$/);
+      assert.equal(result.intent.expiresAt.getTime() - result.intent.createdAt.getTime(), UPLOAD_POLICY_V1.intentLifetimeMs);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("same key and fingerprint replay; changed fingerprint conflicts without another reservation", async () => {
+    const f = await createFixture();
+    try {
+      const key = idempotencyKey(randomUUID());
+      const original = input(f.videoId, 2048);
+      const first = await createUploadIntentForUser(f.ownerId, original, key, prisma);
+      const replay = await createUploadIntentForUser(f.ownerId, original, key, prisma);
+      const changed = await createUploadIntentForUser(f.ownerId, input(f.videoId, 2049), key, prisma);
+      assert.equal(first.ok && first.created, true);
+      assert.equal(replay.ok && replay.created, false);
+      if (first.ok && replay.ok) assert.equal(replay.intent.id, first.intent.id);
+      assert.deepEqual(changed, { ok: false, reason: "idempotency_conflict" });
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId } }), 1);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), 1);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("same-key concurrent creates converge on one intent and reservation", async () => {
+    const f = await createFixture();
+    try {
+      const key = idempotencyKey(randomUUID());
+      const results = await Promise.all(Array.from({ length: 4 }, () =>
+        createUploadIntentForUser(f.ownerId, input(f.videoId, 4096), key, prisma),
+      ));
+      assert.equal(results.every((result) => result.ok), true, JSON.stringify(results.map((result) => result.ok ? result.intent.id : result.reason)));
+      const ids = new Set(results.flatMap((result) => result.ok ? [result.intent.id] : []));
+      assert.equal(ids.size, 1);
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId } }), 1);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), 1);
+      assert.equal(await prisma.adminAuditLog.count({ where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_CREATED" } }), 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("cross-owner video/channel binding, unverified, banned and inactive channel are denied without writes", async () => {
+    const owner = await createFixture();
+    const other = await createFixture();
+    const unverified = await createFixture({ verified: false });
+    const banned = await createFixture({ banned: true });
+    const suspended = await createFixture({ channelStatus: "SUSPENDED" });
+    try {
+      assert.deepEqual(await createUploadIntentForUser(other.ownerId, input(owner.videoId), idempotencyKey(randomUUID()), prisma), { ok: false, reason: "video_not_found" });
+      assert.deepEqual(await createUploadIntentForUser(unverified.ownerId, input(unverified.videoId), idempotencyKey(randomUUID()), prisma), { ok: false, reason: "email_not_verified" });
+      assert.deepEqual(await createUploadIntentForUser(banned.ownerId, input(banned.videoId), idempotencyKey(randomUUID()), prisma), { ok: false, reason: "account_banned" });
+      assert.deepEqual(await createUploadIntentForUser(suspended.ownerId, input(suspended.videoId), idempotencyKey(randomUUID()), prisma), { ok: false, reason: "channel_inactive" });
+      for (const f of [owner, other, unverified, banned, suspended]) {
+        assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId } }), 0);
+        assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), 0);
+      }
+    } finally {
+      await Promise.all([owner.cleanup(), other.cleanup(), unverified.cleanup(), banned.cleanup(), suspended.cleanup()]);
+    }
+  });
+
+  await t.test("quota admission accepts an exact-boundary request and rejects one byte over without partial writes", async () => {
+    const exact = await createFixture();
+    const over = await createFixture();
+    try {
+      const { windowStart, windowEnd } = utcWindow();
+      const dailyMax = BigInt(UPLOAD_POLICY_V1.dailyByteQuota);
+      await prisma.uploadQuotaWindow.create({
+        data: {
+          ownerUserId: exact.ownerId,
+          windowStart,
+          windowEnd,
+          maxBytes: dailyMax,
+          reservedBytes: dailyMax - 2n,
+          committedBytes: 0n,
+        },
+      });
+      const accepted = await createUploadIntentForUser(exact.ownerId, input(exact.videoId, 2), idempotencyKey(randomUUID()), prisma);
+      assert.equal(accepted.ok, true);
+      const exactWindow = await prisma.uploadQuotaWindow.findUnique({ where: { ownerUserId_windowStart: { ownerUserId: exact.ownerId, windowStart } } });
+      assert.equal(exactWindow?.reservedBytes, dailyMax);
+
+      await prisma.uploadQuotaWindow.create({
+        data: {
+          ownerUserId: over.ownerId,
+          windowStart,
+          windowEnd,
+          maxBytes: dailyMax,
+          reservedBytes: dailyMax - 1n,
+          committedBytes: 0n,
+        },
+      });
+      const rejected = await createUploadIntentForUser(over.ownerId, input(over.videoId, 2), idempotencyKey(randomUUID()), prisma);
+      assert.deepEqual(rejected, { ok: false, reason: "quota_exceeded" });
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: over.ownerId } }), 0);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: over.ownerId } }), 0);
+      const unchanged = await prisma.uploadQuotaWindow.findUnique({ where: { ownerUserId_windowStart: { ownerUserId: over.ownerId, windowStart } } });
+      assert.equal(unchanged?.reservedBytes, dailyMax - 1n);
+      assert.equal(await prisma.uploadAccountUsage.count({ where: { ownerUserId: over.ownerId } }), 0);
+    } finally {
+      await Promise.all([exact.cleanup(), over.cleanup()]);
+    }
+  });
+
+  await t.test("concurrent requests cannot exceed the three-intent account limit", async () => {
+    const f = await createFixture();
+    try {
+      const results = await Promise.all(Array.from({ length: 5 }, (_, index) =>
+        createUploadIntentForUser(f.ownerId, input(f.videoId, 1024 + index), idempotencyKey(randomUUID()), prisma),
+      ));
+      assert.equal(results.filter((result) => result.ok).length, UPLOAD_POLICY_V1.maxActiveIntents);
+      assert.equal(results.every((result) => result.ok || result.reason === "active_intents_limit" || result.reason === "capacity_race"), true);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, UPLOAD_POLICY_V1.maxActiveIntents);
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId } }), UPLOAD_POLICY_V1.maxActiveIntents);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), UPLOAD_POLICY_V1.maxActiveIntents);
+    } finally {
+      await f.cleanup();
+    }
+  });
+});
+
+test("UploadIntent API returns a safe projection and rejects spoofed fields", async () => {
+  const key = idempotencyKey("api-safe-response");
+  let called = 0;
+  const fakeIntent = {
+    id: "intent-test-1",
+    videoId: "c123456789012345678901234",
+    declaredBytes: 4096n,
+    declaredMimeType: "video/mp4",
+    displayFilename: "safe.mp4",
+    policyVersion: UPLOAD_POLICY_V1.version,
+    state: "RESERVED",
+    expectedPartCount: 1,
+    expiresAt: new Date("2026-12-01T00:00:00.000Z"),
+    createdAt: new Date("2026-11-30T00:00:00.000Z"),
+    requestFingerprint: "f".repeat(64),
+  };
+  const handler = makeCreateUploadIntentHandler({
+    getSession: async () => ({ user: { id: "owner-1" } }),
+    rateLimit: async () => ({ allowed: true, limit: 10, remaining: 9, retryAfterSeconds: 60 }),
+    createUploadIntent: async () => {
+      called += 1;
+      return { ok: true, created: true, intent: fakeIntent } as unknown as CreateUploadIntentResult;
+    },
+  });
+  const request = (body: unknown) => new Request("https://nexafilm.example/api/studio/uploads", {
+    method: "POST",
+    headers: {
+      origin: "https://nexafilm.example",
+      "content-type": "application/json",
+      "idempotency-key": key,
+      "x-real-ip": "192.0.2.4",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const response = await handler(request({
+    videoId: fakeIntent.videoId,
+    declaredBytes: 4096,
+    declaredMimeType: "video/mp4",
+    displayFilename: "safe.mp4",
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  const body = await response.json() as { uploadIntent: Record<string, unknown> };
+  assert.equal(body.uploadIntent.id, fakeIntent.id);
+  assert.equal(body.uploadIntent.declaredBytes, "4096");
+  for (const forbidden of ["storageObjectKey", "providerUploadId", "requestFingerprint", "idempotencyKeyHash", "uploadUrl", "capability"]) {
+    assert.equal(forbidden in body.uploadIntent, false, forbidden);
+  }
+
+  const spoofed = await handler(request({
+    videoId: fakeIntent.videoId,
+    declaredBytes: 4096,
+    declaredMimeType: "video/mp4",
+    displayFilename: "safe.mp4",
+    channelId: "other-channel",
+  }));
+  assert.equal(spoofed.status, 400);
+  assert.equal(called, 1);
+});
+
+test("UploadIntent API rejects anonymous and cross-origin requests before service execution", async () => {
+  let called = false;
+  const handler = makeCreateUploadIntentHandler({
+    getSession: async () => null,
+    rateLimit: async () => ({ allowed: true, limit: 10, remaining: 9, retryAfterSeconds: 60 }),
+    createUploadIntent: async () => {
+      called = true;
+      throw new Error("service must not run");
+    },
+  });
+  const makeRequest = (origin: string) => new Request("https://nexafilm.example/api/studio/uploads", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", "idempotency-key": idempotencyKey("anonymous-test") },
+    body: JSON.stringify({}),
+  });
+  assert.equal((await handler(makeRequest("https://nexafilm.example"))).status, 401);
+  assert.equal((await handler(makeRequest("https://attacker.example"))).status, 403);
+  assert.equal(called, false);
+});
