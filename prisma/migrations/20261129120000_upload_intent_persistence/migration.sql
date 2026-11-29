@@ -137,6 +137,10 @@ CREATE TABLE "OutboxEvent" (
     )
 );
 
+CREATE UNIQUE INDEX "Channel_id_ownerUserId_key" ON "Channel"("id", "ownerUserId");
+CREATE UNIQUE INDEX "Video_id_channelId_key" ON "Video"("id", "channelId");
+CREATE UNIQUE INDEX "UploadIntent_id_ownerUserId_key" ON "UploadIntent"("id", "ownerUserId");
+CREATE UNIQUE INDEX "UploadQuotaWindow_id_ownerUserId_key" ON "UploadQuotaWindow"("id", "ownerUserId");
 CREATE UNIQUE INDEX "UploadIntent_storageObjectKey_key" ON "UploadIntent"("storageObjectKey");
 CREATE UNIQUE INDEX "UploadIntent_providerUploadId_key" ON "UploadIntent"("providerUploadId");
 CREATE INDEX "UploadIntent_state_expiresAt_idx" ON "UploadIntent"("state", "expiresAt");
@@ -148,7 +152,7 @@ CREATE INDEX "UploadPartPlan_uploadIntentId_status_idx" ON "UploadPartPlan"("upl
 CREATE UNIQUE INDEX "UploadPartPlan_uploadIntentId_partNumber_key" ON "UploadPartPlan"("uploadIntentId", "partNumber");
 CREATE INDEX "UploadQuotaWindow_ownerUserId_windowEnd_idx" ON "UploadQuotaWindow"("ownerUserId", "windowEnd");
 CREATE UNIQUE INDEX "UploadQuotaWindow_ownerUserId_windowStart_key" ON "UploadQuotaWindow"("ownerUserId", "windowStart");
-CREATE UNIQUE INDEX "UploadQuotaReservation_uploadIntentId_key" ON "UploadQuotaReservation"("uploadIntentId");
+CREATE UNIQUE INDEX "UploadQuotaReservation_uploadIntentId_ownerUserId_key" ON "UploadQuotaReservation"("uploadIntentId", "ownerUserId");
 CREATE INDEX "UploadQuotaReservation_ownerUserId_state_idx" ON "UploadQuotaReservation"("ownerUserId", "state");
 CREATE INDEX "UploadQuotaReservation_quotaWindowId_state_idx" ON "UploadQuotaReservation"("quotaWindowId", "state");
 CREATE UNIQUE INDEX "UploadAccountUsage_ownerUserId_key" ON "UploadAccountUsage"("ownerUserId");
@@ -158,11 +162,11 @@ CREATE INDEX "OutboxEvent_state_lockedAt_idx" ON "OutboxEvent"("state", "lockedA
 CREATE UNIQUE INDEX "OutboxEvent_aggregateType_aggregateId_eventType_eventVersio_key" ON "OutboxEvent"("aggregateType", "aggregateId", "eventType", "eventVersion");
 
 ALTER TABLE "UploadIntent" ADD CONSTRAINT "UploadIntent_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "UploadIntent" ADD CONSTRAINT "UploadIntent_channelId_fkey" FOREIGN KEY ("channelId") REFERENCES "Channel"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "UploadIntent" ADD CONSTRAINT "UploadIntent_videoId_fkey" FOREIGN KEY ("videoId") REFERENCES "Video"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "UploadIntent" ADD CONSTRAINT "UploadIntent_channelId_ownerUserId_fkey" FOREIGN KEY ("channelId", "ownerUserId") REFERENCES "Channel"("id", "ownerUserId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "UploadIntent" ADD CONSTRAINT "UploadIntent_videoId_channelId_fkey" FOREIGN KEY ("videoId", "channelId") REFERENCES "Video"("id", "channelId") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "UploadPartPlan" ADD CONSTRAINT "UploadPartPlan_uploadIntentId_fkey" FOREIGN KEY ("uploadIntentId") REFERENCES "UploadIntent"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "UploadQuotaWindow" ADD CONSTRAINT "UploadQuotaWindow_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "UploadQuotaReservation" ADD CONSTRAINT "UploadQuotaReservation_uploadIntentId_fkey" FOREIGN KEY ("uploadIntentId") REFERENCES "UploadIntent"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "UploadQuotaReservation" ADD CONSTRAINT "UploadQuotaReservation_uploadIntentId_ownerUserId_fkey" FOREIGN KEY ("uploadIntentId", "ownerUserId") REFERENCES "UploadIntent"("id", "ownerUserId") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "UploadQuotaReservation" ADD CONSTRAINT "UploadQuotaReservation_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "UploadQuotaReservation" ADD CONSTRAINT "UploadQuotaReservation_quotaWindowId_fkey" FOREIGN KEY ("quotaWindowId") REFERENCES "UploadQuotaWindow"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "UploadQuotaReservation" ADD CONSTRAINT "UploadQuotaReservation_quotaWindowId_ownerUserId_fkey" FOREIGN KEY ("quotaWindowId", "ownerUserId") REFERENCES "UploadQuotaWindow"("id", "ownerUserId") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "UploadAccountUsage" ADD CONSTRAINT "UploadAccountUsage_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
