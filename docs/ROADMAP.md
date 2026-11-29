@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-30 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 next**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 next**
 
 ## Product goal
 
@@ -176,18 +176,21 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm database and read-back verified.**
 
-**Next single task — Phase 3.4.3: Metadata-only UploadIntent creation.**
+**Phase 3.4.3 — Metadata-only UploadIntent creation: PASS (2026-11-30).**
 
-Scope one authenticated server-side create transaction and its API endpoint:
-- Re-read and require a verified, non-banned account from the authenticated session.
-- Resolve the actor's active channel from `ownerUserId`; bind only a PRIVATE/DRAFT Video belonging to that same channel.
-- Implement owner-scoped idempotency-key hash and canonical request fingerprint; same key/same fingerprint returns the existing intent, while same key/different fingerprint returns a safe conflict without mutation.
-- In one transaction, create the intent, exact immutable part-plan rows, quota-window reservation, account-usage counters and audit record. Use atomic conditional counter updates and the persisted uniqueness/foreign-key constraints.
-- Add service/transaction tests for cross-owner and channel/video mismatch, unverified/banned accounts, idempotency replay/conflict, quota at/over limit and concurrent reservation races.
+- Added authenticated `POST /api/studio/uploads`. Same-origin, bounded JSON, strict metadata schema, owner/network rate limits and a required idempotency header are enforced before the service runs.
+- The service re-reads the session actor in PostgreSQL, requires verified/non-banned status, resolves only the actor's ACTIVE channel and binds the supplied video through a compound video-ID/channel-ID lookup requiring PRIVATE + DRAFT.
+- Owner-scoped idempotency key is stored only as an HMAC digest. A canonical metadata/policy fingerprint returns the original intent for a same-payload retry and maps a changed payload to 409 without an additional reservation.
+- A serializable transaction creates the server-generated intent/quarantine key, contiguous exact-size immutable part plan, original UTC quota-window reservation, atomic account active-intent increment and audit record. Bounded retries cover serialization and conditional-update races. No partial transaction is committed.
+- The endpoint returns a safe `no-store` intent projection only; it does not return storage keys, provider references, hash material or an upload capability.
+- Provisional admission values in this code: 4 GiB per intent, 64 MiB target part size, 3 unfinished intents, 24-hour intent expiry, and 12 GiB/day quota (provisional 3 × 4 GiB). The daily quota requires product/cost review before open beta.
+- New PostgreSQL CI tests cover exact part/reservation/account/audit writes, idempotency replay and conflict, concurrent same-key creation, cross-owner/video mismatch, unverified/banned/inactive channel denials, quota boundary/rollback, three-intent concurrency ceiling and safe API output.
+- Verification on branch commit `25783f216d650f3e25637404376bac372a1a7c38`: GitHub Actions [#46298496640](https://github.com/Prakash7920/movieshub/actions/runs/46298496640) **SUCCESS** — disposable PostgreSQL migration/status, full tests, TypeScript and Next.js build all PASS. Vercel Preview [READY](https://movieshub-ata74zlcx-nexa-cead.vercel.app); Vercel status SUCCESS.
+- No Prisma schema/migration, dedicated Neon main data, Preview/Production database environment variables, provider, storage bucket/secret, signed URL, upload worker, outbox dispatcher, byte transfer, playback, Production resource or PR merge was changed. PR #20 remains open/unmerged; legacy OTT/E2E/restore databases stay untouched.
 
-**Acceptance:** no partial writes on failure; one reservation and one intent for same-key replay; database constraints block cross-tenant bindings; account/quota counters never exceed configured limits under concurrency; the API returns only a safe intent projection.
+**Phase 3.4.3 exit: PASS — the metadata-only create transaction and API are implemented and verified.**
 
-**Explicit exclusions:** no signed URL/capability, storage provider call, browser byte transfer, upload worker, outbox dispatcher, media processing, playback, Preview DB environment wiring, Production or PR merge in Phase 3.4.3. The separate provider-edge byte-cap/trusted-gateway gate continues to block browser transfer.
+**Next single checkpoint — Phase 3.4.4: Owner-scoped UploadIntent status and cancellation/expiry settlement.** Implement safe status projection plus compare-and-set cancellation/expiry, exactly-once reservation release and active-intent counter decrement, all metadata-only. No upload capability or byte transfer.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
