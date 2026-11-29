@@ -2,8 +2,8 @@
 
 **Review date:** 2026-11-30 (Asia/Kolkata)  
 **Checkpoint:** Phase 3.4 infrastructure readiness  
-**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema and migration applied to the approved main/nexafilm database and verified — PASS**  
-**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema and exact migration were prepared, rehearsed on a disposable branch, explicitly approved, applied atomically to main with Prisma migration history, and read-back verified. No API implementation, Preview/Production environment change, provider setup or legacy database modification.
+**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS**  
+**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema/migration were applied and read-back verified; Phase 3.4.3 implemented the owner-bound metadata-only UploadIntent API and transactional persistence, with PostgreSQL CI, TypeScript, production-build and Preview verification. No storage provider, upload capability, byte transfer, Preview/Production DB environment change or legacy database modification.
 
 ## 1. Active canonical NexaFilm database
 
@@ -112,7 +112,7 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm target and independently read-back verified.**
 
-**Next single checkpoint:** Phase 3.4.3 — metadata-only UploadIntent creation. Scope it to the authenticated server-side create transaction and API endpoint: verified/non-banned account check, active owned-channel and same-channel private draft binding, owner-scoped idempotency/fingerprint, atomic quota-window reservation and account usage counters, immutable part-plan persistence, and an audit record. No signed URL, storage provider call, browser byte transfer, upload worker, outbox dispatcher, playback, Preview DB environment wiring or Production change in this checkpoint.
+**Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm database and read-back verified. Phase 3.4.3 implementation and verification are recorded in Section 8 below.
   
 ## 6. Approval and cost notes
 
@@ -141,9 +141,40 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - [x] Temporary Phase 3.4.2 rehearsal branch discarded/deleted before main apply.
 - [x] Exact Phase 3.4.2 migration separately approved and applied to project `curly-bread-04068700` / `br-frosty-band-bi0p30lr` (`main`) / `nexafilm` in one transaction with its Prisma migration-history row.
 - [x] Main read-back verified: 26 total tables, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints, zero legacy OTT tables; six new tables are empty.
-- [ ] Phase 3.4.3 metadata-only UploadIntent creation service/API: next checkpoint, not started.
+- [x] Phase 3.4.3 metadata-only UploadIntent creation service/API implemented and verified; evidence recorded in Section 8.
 - [ ] Preview database environment wiring: separate future checkpoint and approval.
 
 **Phase 3.4.1 exit: PASS — baseline migration applied and verified on the new dedicated creator-platform database.**
 
 **Phase 3.4.2 exit: PASS — exact migration applied and verified on the approved main/nexafilm database.**
+
+## 8. Phase 3.4.3 — Metadata-only UploadIntent creation: PASS
+
+**Branch commit:** `25783f216d650f3e25637404376bac372a1a7c38`  
+**GitHub Actions:** [Run #46298496640 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46298496640)  
+**Vercel Preview:** [READY](https://movieshub-ata74zlcx-nexa-cead.vercel.app) — deployment `dpl_5NNYN4tuQg8CfwXxaFVUaytFPW8S`; Vercel commit check SUCCESS.
+
+**Implemented scope:**
+- Added `POST /api/studio/uploads` in the Node.js runtime. Requests require an authenticated session, same-origin request, JSON body under 16 KiB, valid `Idempotency-Key`, strict metadata schema and per-user/per-network rate limits.
+- The service re-reads the user row and requires verified/non-banned status. It resolves the ACTIVE channel from the session actor's `ownerUserId`, then loads the video by compound `id + channelId` and requires `DRAFT` + `PRIVATE`.
+- The idempotency key is HMAC-hashed with a server secret; raw keys are never persisted. A canonical metadata/policy fingerprint distinguishes safe replay from changed-payload conflict.
+- A serializable database transaction creates the UploadIntent with a server-generated quarantine object key, contiguous exact-size immutable part-plan rows, the quota-window reservation, active-intent usage increment and audit event. Conditional updates and bounded serialization/race retries protect the counters.
+- The response is a safe no-store projection. It omits storage object key, provider upload ID, HMAC/hash material and all upload capabilities.
+- No OutboxEvent is emitted at creation: no asynchronous work is dispatched by metadata reservation alone.
+
+**Provisional quota policy disclosed for this checkpoint:** 4 GiB maximum per intent, 64 MiB target part size, three unfinished intents, 24-hour intent expiry. Daily byte quota is provisionally 12 GiB (three times the 4 GiB per-intent ceiling); this is an implementation default for testable admission control, not a separately finalized product/billing policy. Revisit before open beta.
+
+**Verification evidence:**
+- Fresh disposable PostgreSQL 16 CI service: Prisma schema validation PASS; Prisma Client generation PASS; fresh `prisma migrate deploy` PASS; `prisma migrate status` confirms up to date.
+- Full `npm test` PASS, including the new UploadIntent database tests: creation with exact part plan/reservation/usage/audit; same-key replay; changed-fingerprint conflict; concurrent same-key convergence; cross-owner/video mismatch; unverified/banned/inactive channel denial; exact quota boundary and over-limit rollback; concurrent distinct-key admission capped at three; safe API response and anonymous/cross-origin rejection.
+- TypeScript `tsc --noEmit` PASS.
+- Vercel production build/typecheck PASS; route table includes `/api/studio/uploads`; deployment READY for the exact branch commit above.
+- The new PostgreSQL tests run against a throwaway GitHub Actions database and fixtures are cleaned after each test. No data was added to the dedicated Neon `main/nexafilm` database by these tests.
+- Change scope compared with the previous roadmap commit: only `.github/workflows/video-platform-ci.yml`, `app/api/studio/uploads/route.ts`, `lib/uploads/*`, `lib/validations/upload-intent.ts`, `package.json`, and `tests/upload-intent-create.test.ts` changed. No Prisma schema or migration changed.
+
+**Explicit exclusions preserved:** no signed URL/capability, storage provider/bucket/secret, browser byte transfer, upload worker, outbox dispatcher, media processing, public playback, Preview/Production database environment wiring, Production change, or PR merge. PR #20 remains open/unmerged; legacy E2E/restore and previous OTT databases remain untouched. Browser transfer remains NO-GO until provider-edge hard byte-cap proof or an approved trusted streaming gateway is completed.
+
+**Phase 3.4.3 exit: PASS — metadata-only create transaction and endpoint verified.**
+
+**Next single checkpoint:** Phase 3.4.4 — owner-scoped UploadIntent status and cancellation/expiry settlement, including exactly-once quota release and active-intent counter decrement. Keep it metadata-only; do not issue upload capabilities or accept file bytes.
+
