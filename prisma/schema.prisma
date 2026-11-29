@@ -579,7 +579,7 @@ model UploadQuotaWindow {
 
 model UploadQuotaReservation {
   id            String                       @id @default(cuid())
-  uploadIntentId String                      @unique
+  uploadIntentId String
   ownerUserId   String
   quotaWindowId String
   reservedBytes BigInt
@@ -593,6 +593,7 @@ model UploadQuotaReservation {
   owner        User              @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   quotaWindow  UploadQuotaWindow @relation(fields: [quotaWindowId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
 
+  @@unique([uploadIntentId, ownerUserId])
   @@index([ownerUserId, state])
   @@index([quotaWindowId, state])
 }
