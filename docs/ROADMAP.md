@@ -48,7 +48,7 @@ Build a reliable video community where viewers discover content and creators own
 **Acceptance:** responsive screenshots at 390px, 768px, 1024px and 1440px; keyboard/screen-reader checks; no dead links; UI test coverage; strong visual consistency.
 
 ## Phase 2 — Identity and channel ownership
-**Status: IN PROGRESS — Phase 2.2 channel creation PASS; Phase 2.3 public channel profile and owner-only update foundation PASS; owner-facing settings UI pending**
+**Status: COMPLETE — Phase 2.2 channel creation PASS; Phase 2.3 public channel profile and owner-only update foundation PASS; Phase 2.4 owner-facing settings UI PASS**
 
 - Verified account lifecycle, password recovery/change, session revocation and rate limits.
 - One channel per owner at first; unique handle, profile image, banner, description and public channel page.
@@ -87,7 +87,22 @@ Build a reliable video community where viewers discover content and creators own
 
 **Phase 2.3 exit: PASS.**
 
-**Next single task:** Phase 2.4 — owner-facing Channel Profile Settings UI wired to the owner-only PATCH API, including save, loading, validation and error states.
+### Phase 2.4 — Owner-facing channel profile settings UI
+**Status: PASS — owner-facing settings UI implemented and local build/security gates passed.**
+
+- Replaced the `/studio` placeholder with a session-protected creator workspace. The server resolves a channel only by the authenticated session user's `ownerUserId`; no browser-supplied identity or public profile endpoint is used to discover ownership.
+- Existing channel owners can edit the channel name (2–100 characters) and description (up to 2,000 characters, including clearing it). Handle is displayed read-only and links to the public channel page.
+- The form uses the existing owner-only `PATCH /api/channels/[handle]` endpoint and displays saving, validation, API error, success and no-unsaved-changes states. It does not report success unless the API returns the updated channel.
+- Added English and Tamil UI copy. If the signed-in user has no persisted channel, Studio explains that profile editing is unavailable until a channel exists; it does not fall back to demo/sample channels.
+- Upload, avatar/banner, media storage, publication and playback controls are intentionally absent.
+- Final verification: `npm run typecheck` **PASS**; `npm test` **45 passed, 0 failed**; `npx prisma validate` **PASS**; `npm run build` **PASS** (24/24 static pages generated, `/studio` listed as a dynamic route); `git diff --check` **PASS**.
+- Auth gate smoke check against the local production server: signed-out `GET /studio` returns **307** to `/auth/login?callbackUrl=%2Fstudio`.
+- The authenticated owner read/write interaction could not be exercised end-to-end because the dedicated NexaFilm database is not provisioned. Existing owner-only PATCH/service tests are mocked Prisma tests; no real SQL update is claimed.
+- No schema migration, database provisioning, Production changes, media storage, uploads, publication or playback were performed.
+
+**Phase 2.4 exit: PASS (local implementation and automated verification; live DB persistence remains an explicit environment limitation).**
+
+**Next single task:** Phase 3.1 — Creator Studio upload intent design and threat-model foundation, with uploads disabled until storage and processing controls are separately approved.
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 **Status: NOT STARTED**
