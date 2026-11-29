@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4 database provision PASS — fresh database exists; baseline migration approval pending**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS — fresh creator-platform baseline migration applied and verified; Phase 3.4.2 pending**
 
 ## Product goal
 
@@ -106,7 +106,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4 database provision PASS / migration pending.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 fresh baseline migration PASS; Phase 3.4.2 persistence models pending.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -139,20 +139,29 @@ Build a reliable video community where viewers discover content and creators own
 - No Prisma schema, migration, database provisioning, API route, storage provider, secret, upload, worker or Production change was made.
 - Dedicated NexaFilm database and separately approved migration/use remain prerequisites for implementation.
 
-**Phase 3.4 database provision — PASS (2026-11-29); schema migration pending separate approval.** A fresh isolated Neon project has been created and catalog-verified:
+**Phase 3.4.0 — Dedicated creator-platform database provision: PASS.**
 
 - Project: `nexafilm-creator-platform` — ID `curly-bread-04068700`
 - Region: `aws-ap-southeast-1` (Singapore); PostgreSQL 17
 - Default branch: `main` — ID `br-frosty-band-bi0p30lr`
 - Database: `nexafilm`; owner role: `nexafilm_owner`
 - Read-write compute endpoint: `ep-mute-fog-biynjhjt`; autoscaling 0.25–1 CU
-- Fresh database table catalog: empty (zero user tables); no legacy OTT schema copied.
 
-Old E2E/restore projects are retired from the active NexaFilm creator-platform configuration but preserved untouched as historical/rollback evidence. The old projects, branches, tables, rows and credentials have not been deleted. The new default branch could not be protected because the current plan has reached its protected-branch limit; no plan upgrade was attempted. See `docs/PHASE_3_4_DATABASE_READINESS.md` for evidence and constraints.
+Old E2E/restore projects are retired from the active NexaFilm creator-platform configuration but preserved untouched as historical/rollback evidence. The new default branch could not be protected because the current plan has reached its protected-branch limit; no plan upgrade was attempted.
 
-No Prisma migration, database connection-string retrieval, Vercel environment change, API implementation, upload or Production change has occurred. The empty database is not connected to Preview yet.
+**Phase 3.4.1 — Fresh creator-platform baseline migration: PASS (2026-11-29).**
 
-**Next single task:** approve the exact fresh Prisma baseline migration against **Neon project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm` only**. No other project, branch, database or Production target is included.
+- Applied only `prisma/migrations/20261129010000_video_platform_init/migration.sql` to the new project/main/nexafilm target.
+- The migration SQL and standard `_prisma_migrations` history row were applied together in one database transaction.
+- Migration history: name `20261129010000_video_platform_init`; SHA-256 `462dbe76745af4c44ab9bb4f1ae87046779c0cef06c238690dac504b9f7eb826`; finished; not rolled back; applied steps = 1.
+- Verified 19 application tables exactly match the 19 current Prisma models, plus `_prisma_migrations`; 14 enums; 28 foreign keys; 69 application indexes plus the migration-history index; zero legacy OTT tables.
+- Prisma CLI `migrate diff` on an isolated rehearsal branch reported an empty migration (no schema drift). **The Prisma CLI `migrate deploy` command itself was not run**: SQL and the standard Prisma history row were applied atomically through Neon, then independently verified.
+- One isolated `phase-3-4-1-prisma-rehearsal` branch remains as verification evidence; it is not default and is not connected to the app. The separate raw SQL rehearsal branch was discarded.
+- No Vercel Preview or Production `DATABASE_URL` / `DIRECT_URL`, local environment file, API route, provider, upload capability, worker, playback or publication path was changed.
+
+See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration evidence and limitations.
+
+**Next single task:** Phase 3.4.2 — add the UploadIntent, immutable part-plan, quota reservation/window/account-usage and transactional outbox persistence models as one schema checkpoint. Prepare and review its exact migration against **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` / database `nexafilm`**; obtain separate approval before applying it. No API route or browser upload is part of this checkpoint.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
