@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS — upload data model and authorization contract finalized; byte-cap proof and database approval remain implementation gates**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4 preflight BLOCKED — no compatible, approved dedicated creator-video database identified**
 
 ## Product goal
 
@@ -139,7 +139,9 @@ Build a reliable video community where viewers discover content and creators own
 - No Prisma schema, migration, database provisioning, API route, storage provider, secret, upload, worker or Production change was made.
 - Dedicated NexaFilm database and separately approved migration/use remain prerequisites for implementation.
 
-**Next single task:** Phase 3.4 — implement metadata-only UploadIntent creation, idempotency, owner authorization, atomic quota reservation and transactional outbox only after a dedicated NexaFilm database is provisioned and its use/migration is separately approved.
+**Phase 3.4 preflight — BLOCKED (2026-11-29).** Read-only Neon catalog inspection found that `nexafilm-e2e-isolated/movieshub_test` and `nexafilm-restore-pg17/restore_validation` contain legacy OTT schema; the other `restore_validation` database is empty. These are not targets for the new creator-video platform and must not be migrated or reused. See `docs/PHASE_3_4_DATABASE_READINESS.md`. No database write, provisioning, migration, credential retrieval or environment change was made.
+
+**Next single task:** obtain explicit approval to provision a **new isolated NexaFilm creator-video database/project**. Only after that approval should the database be created and the exact project, region, branch and database be recorded; migration/use will require its own explicit approval. Do not use E2E, restore, backup or legacy MoviesHub/OTT databases.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
