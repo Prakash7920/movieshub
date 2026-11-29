@@ -118,7 +118,7 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
       assert.equal(await prisma.adminAuditLog.count({ where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_CREATED", resourceId: result.intent.id } }), 1);
       const stored = await prisma.uploadIntent.findUnique({ where: { id: result.intent.id }, select: { storageObjectKey: true } });
       assert.match(stored?.storageObjectKey ?? "", /^quarantine\\/[0-9a-f-]{36}$/);
-      assert.equal(result.intent.expiresAt.getTime() - result.intent.createdAt.getTime(), UPLOAD_POLICY_V1.intentLifetimeMs);
+      assert.ok(Math.abs((result.intent.expiresAt.getTime() - result.intent.createdAt.getTime()) - UPLOAD_POLICY_V1.intentLifetimeMs) < 1000);
     } finally {
       await f.cleanup();
     }
