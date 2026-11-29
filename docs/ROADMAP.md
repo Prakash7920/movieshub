@@ -106,28 +106,31 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 upload intent architecture and threat model PASS; provider/policy selection pending.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; UploadIntent data model pending.**
 
 - Creator Studio dashboard and staged upload experience.
-- Server-created upload intents with size/type/duration limits, expiry, owner binding, idempotency, quotas and audit trail.
+- Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
 - Resumable transfer only to private quarantine storage; no browser-visible storage credentials.
 - Independent object/version/checksum verification; durable outbox and idempotent job dispatch.
 - Isolated quarantine, format validation, malware checks, media probing and transcoding.
 - Asset versioning, retries, cancellation, deletion, reconciliation and retention rules.
 - Processing progress and clear creator-facing state; upload readiness never means publication.
 
-**Phase 3.1 — Upload intent architecture and threat model**
+**Phase 3.1 — Upload intent architecture and threat model: PASS (design only).** See `docs/UPLOAD_INTENT_SECURITY_DESIGN.md` for trust boundaries, lifecycle/state models, logical data contract, idempotency, provider requirements, threat matrix and implementation gates. No upload capability or provider was enabled.
 
-- Added `docs/UPLOAD_INTENT_SECURITY_DESIGN.md` with the current application/schema baseline, target data flow and trust boundaries, upload lifecycle, intent and asset state models, logical data contract, idempotency/replay rules, proposed future API contracts, provider requirements, policy parameters, threat matrix, audit/observability/recovery controls and implementation gates.
-- Defined mandatory security boundaries: server-session identity and channel ownership; short-lived exact-object write capability; private quarantine; provider-enforced byte limit; immutable object version/checksum verification; transactional outbox; isolated parser/worker; separate moderation/publication decision.
-- Explicitly kept numeric size/duration/quota policy undecided until provider and product/cost evaluation. No guessed caps are hard-coded into this architecture.
-- No upload API, storage SDK/provider, worker, queue, `UploadIntent` schema/migration, credentials, bucket, DB provisioning, paid service or Production change was introduced.
+**Phase 3.2 — Storage and processing provider evaluation: PASS (provisional decision only).**
 
-**Phase 3.1 exit: PASS — design only.** No transfer or public upload capability is enabled.
+- Added `docs/UPLOAD_PROVIDER_EVALUATION.md` comparing Mux, Cloudflare Stream, Bunny Stream and AWS S3/MediaConvert against upload security, resumability, source retention, processing, delivery, pricing and operational complexity.
+- Preferred candidate: private S3 source/quarantine (proposed ap-south-1) plus Mux Basic on-demand processing/delivery. S3 retains the exact creator source; Mux receives only a time-limited signed source URL after independent quarantine verification.
+- The selection is conditional: S3 multipart whole-object byte enforcement and Mux S3-URL ingest at the proposed maximum size must be proven before implementation. Residency, contracting and measured cross-provider costs also require confirmation.
+- Proposed beta values for review: 4 GiB source file, 120-minute duration, source up to 4K/60fps, 1080p initial playback ceiling, one active upload and three unfinished intents per account, 24-hour intent lifetime, 15-minute signed part URLs and a 30-day deletion recovery window. These are design proposals, not active restrictions.
+- No provider account, paid plan, bucket, API key, secret, source integration, upload route, database/schema migration, provisioning or Production change was made.
 
-**Acceptance for the implementation phase:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; state transitions, races, cleanup and worker isolation tested. Public upload remains gated on Trust & Safety/legal review.
+**Phase 3.2 exit: PASS — research and provisional architecture selection only.** No provider has been activated and uploads remain disabled.
 
-**Next single task:** Phase 3.2 — evaluate eligible private storage/processing providers against the mandatory security/cost checklist and choose initial upload policy values. Research and decision only; no paid account, bucket, secret or integration without separate approval.
+**Acceptance for implementation:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; multipart byte caps, state transitions, races, cleanup and worker isolation tested. Public upload remains gated on Trust & Safety/legal review.
+
+**Next single task:** Phase 3.3 — finalize the UploadIntent/outbox/quota logical data model and owner-bound authorization contract, including multipart byte-cap threat cases. Design and tests only; no database migration or provisioning until a dedicated NexaFilm database is available and separately approved.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
