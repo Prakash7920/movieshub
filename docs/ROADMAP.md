@@ -105,16 +105,29 @@ Build a reliable video community where viewers discover content and creators own
 **Next single task:** Phase 3.1 — Creator Studio upload intent design and threat-model foundation, with uploads disabled until storage and processing controls are separately approved.
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
-**Status: NOT STARTED**
 
-- Creator Studio dashboard and upload form.
-- Server-created upload intents with size/type/duration limits, expiry and idempotency.
-- Resumable upload to private storage; no browser-visible storage credentials.
-- Quarantine, checksum, media probing, malware scan and transcoding pipeline.
-- Asset versioning, retries, cancellation, deletion and retention rules.
-- Processing progress and clear creator-facing state.
+**Status: IN PROGRESS — Phase 3.1 upload intent architecture and threat model PASS; provider/policy selection pending.**
 
-**Acceptance:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; upload state transitions tested.
+- Creator Studio dashboard and staged upload experience.
+- Server-created upload intents with size/type/duration limits, expiry, owner binding, idempotency, quotas and audit trail.
+- Resumable transfer only to private quarantine storage; no browser-visible storage credentials.
+- Independent object/version/checksum verification; durable outbox and idempotent job dispatch.
+- Isolated quarantine, format validation, malware checks, media probing and transcoding.
+- Asset versioning, retries, cancellation, deletion, reconciliation and retention rules.
+- Processing progress and clear creator-facing state; upload readiness never means publication.
+
+**Phase 3.1 — Upload intent architecture and threat model**
+
+- Added `docs/UPLOAD_INTENT_SECURITY_DESIGN.md` with the current application/schema baseline, target data flow and trust boundaries, upload lifecycle, intent and asset state models, logical data contract, idempotency/replay rules, proposed future API contracts, provider requirements, policy parameters, threat matrix, audit/observability/recovery controls and implementation gates.
+- Defined mandatory security boundaries: server-session identity and channel ownership; short-lived exact-object write capability; private quarantine; provider-enforced byte limit; immutable object version/checksum verification; transactional outbox; isolated parser/worker; separate moderation/publication decision.
+- Explicitly kept numeric size/duration/quota policy undecided until provider and product/cost evaluation. No guessed caps are hard-coded into this architecture.
+- No upload API, storage SDK/provider, worker, queue, `UploadIntent` schema/migration, credentials, bucket, DB provisioning, paid service or Production change was introduced.
+
+**Phase 3.1 exit: PASS — design only.** No transfer or public upload capability is enabled.
+
+**Acceptance for the implementation phase:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; state transitions, races, cleanup and worker isolation tested. Public upload remains gated on Trust & Safety/legal review.
+
+**Next single task:** Phase 3.2 — evaluate eligible private storage/processing providers against the mandatory security/cost checklist and choose initial upload policy values. Research and decision only; no paid account, bucket, secret or integration without separate approval.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
