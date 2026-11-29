@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 1.1 PASS; Phase 1.2 PASS — sample-only detail/watch-state task verified**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS — upload data model and authorization contract finalized; byte-cap proof and database approval remain implementation gates**
 
 ## Product goal
 
@@ -106,7 +106,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; UploadIntent data model pending.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -130,7 +130,16 @@ Build a reliable video community where viewers discover content and creators own
 
 **Acceptance for implementation:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; multipart byte caps, state transitions, races, cleanup and worker isolation tested. Public upload remains gated on Trust & Safety/legal review.
 
-**Next single task:** Phase 3.3 — finalize the UploadIntent/outbox/quota logical data model and owner-bound authorization contract, including multipart byte-cap threat cases. Design and tests only; no database migration or provisioning until a dedicated NexaFilm database is available and separately approved.
+**Phase 3.3 — UploadIntent data model, quota ledger, outbox and owner authorization: DESIGN PASS.** See `docs/UPLOAD_INTENT_DATA_MODEL.md` for the logical UploadIntent/part-plan/reservation/quota-window/account-usage/outbox contracts, transaction boundaries, owner-bound authorization matrix and design-level abuse test plan.
+
+- UploadIntent ownership is immutable and resolved from the authenticated session; each action rechecks verified/non-banned account, active owned channel and video-to-channel binding. Admin roles do not bypass creator ownership.
+- Idempotency uses owner-scoped key hashes + request fingerprints. Quota reservation/commit/release is exactly once, concurrent counters use atomic DB updates, and outbox events are written transactionally with state changes and processed idempotently.
+- Fixed multipart part plans, exact per-part/final size verification and provider object version/checksum binding are specified. This does not prove pre-acceptance byte caps.
+- **S3 browser multipart remains NO-GO** until a real browser/provider proof shows oversized part bodies are rejected before excess bytes are accepted. If not, use a trusted streaming gateway or another provider-native hard byte-range policy. No browser upload capability is issued while this gate is unresolved.
+- No Prisma schema, migration, database provisioning, API route, storage provider, secret, upload, worker or Production change was made.
+- Dedicated NexaFilm database and separately approved migration/use remain prerequisites for implementation.
+
+**Next single task:** Phase 3.4 — implement metadata-only UploadIntent creation, idempotency, owner authorization, atomic quota reservation and transactional outbox only after a dedicated NexaFilm database is provisioned and its use/migration is separately approved.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
