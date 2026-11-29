@@ -5,8 +5,8 @@
 - Product: creator-driven video sharing platform
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
-- Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema/migration prepared and isolated rehearsal PASS — main apply pending separate approval**
+- Reviewed: 2026-11-30 (Asia/Kolkata)
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 next**
 
 ## Product goal
 
@@ -104,7 +104,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 baseline migration PASS; Phase 3.4.2 persistence schema + migration prepared and isolated rehearsal PASS; application to main awaits separate approval.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 baseline migration PASS; Phase 3.4.2 persistence schema + migration applied and verified on approved main/nexafilm PASS; Phase 3.4.3 metadata-only intent creation next.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -159,23 +159,35 @@ Old E2E/restore projects are retired from the active NexaFilm creator-platform c
 
 See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration evidence and limitations.
 
-**Phase 3.4.2 — UploadIntent persistence schema and migration: PREPARED; isolated rehearsal PASS; main apply pending separate approval (2026-11-29).**
+**Phase 3.4.2 — UploadIntent persistence schema and main migration: PASS (2026-11-30).**
 
 - Added Prisma models for `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, with four corresponding lifecycle enums.
-- Database-level checks enforce positive declared/part/reserved bytes, non-negative counters, quota-window bounds, reservation terminal timestamps, observed-part size presence, and outbox lock/publish consistency.
+- Database-level constraints enforce positive/non-negative sizes and counters, valid quota windows and quota bounds, reservation terminal-state timestamps, observed-part size presence and outbox lease/publish consistency.
 - Composite foreign keys enforce channel-owner, video-channel, reservation-intent-owner and reservation-window-owner consistency. Parent ownership and quota evidence use restrictive deletion; part-plan rows cascade only with their upload intent.
 - Exact migration: `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql`; SHA-256 `690628eef32d1cf2b92c8437aa307d5de03cb88fd10932019410d96b4db53b9d`.
-- Prisma validation and client generation PASS; `npm test` 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
-- The exact migration was rehearsed on a disposable Neon branch only. It created six new persistence tables and four enums. Full rehearsal schema inventory: 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables.
-- Read-only catalog inspection confirmed the composite owner/channel/video/reservation foreign keys and all 20 CHECK constraints. Prisma CLI `migrate diff --from-url … --to-schema-datamodel … --script` returned **“This is an empty migration”** (zero schema drift).
-- The temporary rehearsal branch was discarded and deleted after verification. A fresh read-back of main confirmed it remains unchanged at the Phase 3.4.1 baseline: 20 tables including `_prisma_migrations`, 14 enums, 28 foreign keys, 70 indexes, zero Phase 3.4.2 tables.
-- No Prisma CLI `migrate deploy` was run. The temporary rehearsal used Neon's prepare/discard workflow; the main branch was not migrated.
-- No Preview or Production database environment variables, secrets, API routes, storage provider, upload capabilities, workers, playback/publication paths, Production resources or PR merge state changed.
-- Browser byte transfer remains disabled until the separate storage-edge hard-byte-cap proof or trusted gateway gate passes.
+- Prisma schema validation and client generation PASS; `npm test` 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
+- The exact migration was first rehearsed on a disposable Neon branch. Prisma CLI schema drift comparison returned an empty migration. The rehearsal catalog showed 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables. The rehearsal branch was discarded before main apply.
+- After separate user approval of the exact migration and target, its 42 SQL statements and matching `_prisma_migrations` history row were applied atomically in one Neon transaction (43 statements total) to project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`.
+- Main read-back confirms 26 total tables (25 application tables + `_prisma_migrations`), 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables. All six new persistence tables exist and are empty.
+- Migration history confirms the exact migration name/checksum, a finished timestamp, no rollback timestamp and `applied_steps_count=1`.
+- **The Prisma CLI `migrate deploy` command itself was not run**; the exact migration SQL and standard Prisma history row were applied atomically through Neon's transaction workflow.
+- No Preview or Production `DATABASE_URL` / `DIRECT_URL`, API route, provider, bucket, secret, upload capability, worker, playback, publication or Production resource was changed. PR #20 remains open and unmerged. Old E2E/restore databases remain untouched.
+- Browser byte transfer remains disabled until the separate storage-edge hard-byte-cap proof or approved trusted-gateway gate passes.
 
-**Phase 3.4.2 implementation/preparation exit: PASS. Main migration application: NOT YET APPROVED / NOT APPLIED.**
+**Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm database and read-back verified.**
 
-**Current approval gate — Phase 3.4.2:** apply the exact prepared migration `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql` to **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`** only after the user separately approves that exact target and migration. Until then, main remains at the Phase 3.4.1 baseline. No API route, browser upload, storage provider or worker is part of this gate.
+**Next single task — Phase 3.4.3: Metadata-only UploadIntent creation.**
+
+Scope one authenticated server-side create transaction and its API endpoint:
+- Re-read and require a verified, non-banned account from the authenticated session.
+- Resolve the actor's active channel from `ownerUserId`; bind only a PRIVATE/DRAFT Video belonging to that same channel.
+- Implement owner-scoped idempotency-key hash and canonical request fingerprint; same key/same fingerprint returns the existing intent, while same key/different fingerprint returns a safe conflict without mutation.
+- In one transaction, create the intent, exact immutable part-plan rows, quota-window reservation, account-usage counters and audit record. Use atomic conditional counter updates and the persisted uniqueness/foreign-key constraints.
+- Add service/transaction tests for cross-owner and channel/video mismatch, unverified/banned accounts, idempotency replay/conflict, quota at/over limit and concurrent reservation races.
+
+**Acceptance:** no partial writes on failure; one reservation and one intent for same-key replay; database constraints block cross-tenant bindings; account/quota counters never exceed configured limits under concurrency; the API returns only a safe intent projection.
+
+**Explicit exclusions:** no signed URL/capability, storage provider call, browser byte transfer, upload worker, outbox dispatcher, media processing, playback, Preview DB environment wiring, Production or PR merge in Phase 3.4.3. The separate provider-edge byte-cap/trusted-gateway gate continues to block browser transfer.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
