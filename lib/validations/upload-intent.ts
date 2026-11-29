@@ -4,9 +4,9 @@ import { UPLOAD_POLICY_V1 } from "@/lib/uploads/upload-policy";
 const displayFilenameSchema = z.string()
   .min(1)
   .max(255)
-  .transform((value) => value.normalize("NFKC").replace(/\\s+/g, " ").trim())
+  .transform((value) => value.normalize("NFKC").replace(/\s+/g, " ").trim())
   .refine((value) => value.length > 0 && [...value].length <= 255, "Filename must be between 1 and 255 characters.")
-  .refine((value) => !/[\\/\\\\\\u0000-\\u001f\\u007f]/u.test(value) && value !== "." && value !== "..", "Filename must not contain path separators or control characters.");
+  .refine((value) => !/[\/\\\u0000-\u001f\u007f]/u.test(value) && value !== "." && value !== "..", "Filename must not contain path separators or control characters.");
 
 export const createUploadIntentSchema = z.object({
   videoId: z.string().cuid(),
