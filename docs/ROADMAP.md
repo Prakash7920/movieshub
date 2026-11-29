@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-29 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS — fresh creator-platform baseline migration applied and verified; Phase 3.4.2 pending**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema/migration prepared and isolated rehearsal PASS — main apply pending separate approval**
 
 ## Product goal
 
@@ -102,11 +102,9 @@ Build a reliable video community where viewers discover content and creators own
 
 **Phase 2.4 exit: PASS (local implementation and automated verification; live DB persistence remains an explicit environment limitation).**
 
-**Next single task:** Phase 3.1 — Creator Studio upload intent design and threat-model foundation, with uploads disabled until storage and processing controls are separately approved.
-
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 fresh baseline migration PASS; Phase 3.4.2 persistence models pending.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 baseline migration PASS; Phase 3.4.2 persistence schema + migration prepared and isolated rehearsal PASS; application to main awaits separate approval.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -161,7 +159,23 @@ Old E2E/restore projects are retired from the active NexaFilm creator-platform c
 
 See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration evidence and limitations.
 
-**Next single task:** Phase 3.4.2 — add the UploadIntent, immutable part-plan, quota reservation/window/account-usage and transactional outbox persistence models as one schema checkpoint. Prepare and review its exact migration against **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` / database `nexafilm`**; obtain separate approval before applying it. No API route or browser upload is part of this checkpoint.
+**Current approval gate — Phase 3.4.2:** apply the exact prepared migration `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql` to **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`** only after the user separately approves that exact target and migration. Until then, main remains at the Phase 3.4.1 baseline. No API route, browser upload, storage provider or worker is part of this gate.
+
+**Phase 3.4.2 — UploadIntent persistence schema and migration: PREPARED; isolated rehearsal PASS; main apply pending separate approval (2026-11-29).**
+
+- Added Prisma models for `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, with four corresponding lifecycle enums.
+- Database-level checks enforce positive declared/part/reserved bytes, non-negative counters, quota-window bounds, reservation terminal timestamps, observed-part size presence, and outbox lock/publish consistency.
+- Composite foreign keys enforce channel-owner, video-channel, reservation-intent-owner and reservation-window-owner consistency. Parent ownership and quota evidence use restrictive deletion; part-plan rows cascade only with their upload intent.
+- Exact migration: `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql`; SHA-256 `690628eef32d1cf2b92c8437aa307d5de03cb88fd10932019410d96b4db53b9d`.
+- Prisma validation and client generation PASS; `npm test` 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
+- The exact migration was rehearsed on a disposable Neon branch only. It created six new persistence tables and four enums. Full rehearsal schema inventory: 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables.
+- Read-only catalog inspection confirmed the composite owner/channel/video/reservation foreign keys and all 20 CHECK constraints. Prisma CLI `migrate diff --from-url … --to-schema-datamodel … --script` returned **“This is an empty migration”** (zero schema drift).
+- The temporary rehearsal branch was discarded and deleted after verification. A fresh read-back of main confirmed it remains unchanged at the Phase 3.4.1 baseline: 20 tables including `_prisma_migrations`, 14 enums, 28 foreign keys, 70 indexes, zero Phase 3.4.2 tables.
+- No Prisma CLI `migrate deploy` was run. The temporary rehearsal used Neon's prepare/discard workflow; the main branch was not migrated.
+- No Preview or Production database environment variables, secrets, API routes, storage provider, upload capabilities, workers, playback/publication paths, Production resources or PR merge state changed.
+- Browser byte transfer remains disabled until the separate storage-edge hard-byte-cap proof or trusted gateway gate passes.
+
+**Phase 3.4.2 implementation/preparation exit: PASS. Main migration application: NOT YET APPROVED / NOT APPLIED.**
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
