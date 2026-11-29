@@ -48,7 +48,7 @@ Build a reliable video community where viewers discover content and creators own
 **Acceptance:** responsive screenshots at 390px, 768px, 1024px and 1440px; keyboard/screen-reader checks; no dead links; UI test coverage; strong visual consistency.
 
 ## Phase 2 — Identity and channel ownership
-**Status: IN PROGRESS — account foundation retained; Phase 2.2 channel creation foundation PASS; public DB-backed channel pages and owner settings pending**
+**Status: IN PROGRESS — Phase 2.2 channel creation PASS; Phase 2.3 public channel profile and owner-only update foundation PASS; owner-facing settings UI pending**
 
 - Verified account lifecycle, password recovery/change, session revocation and rate limits.
 - One channel per owner at first; unique handle, profile image, banner, description and public channel page.
@@ -72,7 +72,22 @@ Build a reliable video community where viewers discover content and creators own
 
 **Phase 2.2 exit: PASS.**
 
-**Next single task:** Phase 2.3 — database-backed public channel profile read and owner-only profile update foundation, with owner/other-user/admin/banned authorization tests.
+### Phase 2.3 — Database-backed public channel profile and owner-only update
+**Status: PASS — public profile read projection and owner-only profile update API foundation implemented.**
+
+- The public `/channels/[handle]` route now reads active persisted channels first; explicitly labelled sample/demo channel routes remain as fallbacks when no persisted channel exists.
+- Public channel data includes channel name, handle, description, subscriber count and at most 24 published videos. Video rows are filtered to `PUBLIC` + `READY` + non-null `publishedAt`; private storage keys, provider references and owner IDs are not selected or exposed.
+- Added `GET /api/channels/[handle]` with a limited public projection and short shared-cache policy.
+- Added `PATCH /api/channels/[handle]` for owner-only profile edits (name and description only). The server session supplies the actor; the service rechecks account existence, email verification and banned status, verifies channel ownership, and applies an owner-constrained update.
+- ADMIN/SUPERADMIN roles do not grant permission to edit another creator's channel; an administrator may edit only their own channel.
+- `CHANNEL_PROFILE_UPDATED` audit events are recorded in the same transaction as the profile update. Client attempts to set owner, handle, status or storage keys are rejected by strict validation.
+- Added 13 channel-profile tests. Full suite: **45 passed, 0 failed**. TypeScript, Prisma schema validation, production build and `git diff --check`: **PASS**.
+- Tests use isolated mocked Prisma delegates/transactions. No dedicated video-platform PostgreSQL database is provisioned, so real SQL execution, integration tests and concurrent DB mutation tests are not claimed.
+- No schema migration, database provisioning, Production, upload, media-provider, payment or public-playback changes were made.
+
+**Phase 2.3 exit: PASS.**
+
+**Next single task:** Phase 2.4 — owner-facing Channel Profile Settings UI wired to the owner-only PATCH API, including save, loading, validation and error states.
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 **Status: NOT STARTED**
