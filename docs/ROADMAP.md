@@ -159,8 +159,6 @@ Old E2E/restore projects are retired from the active NexaFilm creator-platform c
 
 See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration evidence and limitations.
 
-**Current approval gate — Phase 3.4.2:** apply the exact prepared migration `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql` to **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`** only after the user separately approves that exact target and migration. Until then, main remains at the Phase 3.4.1 baseline. No API route, browser upload, storage provider or worker is part of this gate.
-
 **Phase 3.4.2 — UploadIntent persistence schema and migration: PREPARED; isolated rehearsal PASS; main apply pending separate approval (2026-11-29).**
 
 - Added Prisma models for `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, with four corresponding lifecycle enums.
@@ -176,6 +174,8 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 - Browser byte transfer remains disabled until the separate storage-edge hard-byte-cap proof or trusted gateway gate passes.
 
 **Phase 3.4.2 implementation/preparation exit: PASS. Main migration application: NOT YET APPROVED / NOT APPLIED.**
+
+**Current approval gate — Phase 3.4.2:** apply the exact prepared migration `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql` to **project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`** only after the user separately approves that exact target and migration. Until then, main remains at the Phase 3.4.1 baseline. No API route, browser upload, storage provider or worker is part of this gate.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
