@@ -322,8 +322,8 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
 });
 
 test("Creator Studio upload handoff reads metadata only and never sends file bytes", () => {
-  const panelSource = readFileSync(new URL("../components/studio/studio-upload-intent-panel.tsx", import.meta.url), "utf8");
-  const studioPageSource = readFileSync(new URL("../app/studio/page.tsx", import.meta.url), "utf8");
+  const panelSource = readFileSync("components/studio/studio-upload-intent-panel.tsx", "utf8");
+  const studioPageSource = readFileSync("app/studio/page.tsx", "utf8");
 
   assert.match(panelSource, /displayFilename:\s*file\.name/);
   assert.match(panelSource, /declaredBytes:\s*file\.size/);
