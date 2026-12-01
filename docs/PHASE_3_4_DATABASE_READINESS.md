@@ -1,9 +1,9 @@
 # NexaFilm — Phase 3.4 Database Readiness
 
-**Review date:** 2026-11-30 (Asia/Kolkata)  
+**Review date:** 2026-12-01 (Asia/Kolkata)  
 **Checkpoint:** Phase 3.4 infrastructure readiness  
-**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS**  
-**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema/migration were applied and read-back verified; Phase 3.4.3 implemented the owner-bound metadata-only UploadIntent API and transactional persistence, with PostgreSQL CI, TypeScript, production-build and Preview verification. No storage provider, upload capability, byte transfer, Preview/Production DB environment change or legacy database modification.
+**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 owner-scoped status/cancellation/expiry settlement PASS**  
+**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema/migration were applied and read-back verified; Phase 3.4.3 and 3.4.4 implement owner-bound metadata-only UploadIntent creation, status, cancellation and expiry settlement with PostgreSQL CI, TypeScript, production-build and Preview verification. No storage provider, upload capability, byte transfer, Preview/Production DB environment change or legacy database modification.
 
 ## 1. Active canonical NexaFilm database
 
@@ -142,6 +142,7 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - [x] Exact Phase 3.4.2 migration separately approved and applied to project `curly-bread-04068700` / `br-frosty-band-bi0p30lr` (`main`) / `nexafilm` in one transaction with its Prisma migration-history row.
 - [x] Main read-back verified: 26 total tables, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints, zero legacy OTT tables; six new tables are empty.
 - [x] Phase 3.4.3 metadata-only UploadIntent creation service/API implemented and verified; evidence recorded in Section 8.
+- [x] Phase 3.4.4 owner-scoped status/cancellation/expiry service and API implemented; atomic quota/usage release, audit, outbox and race tests passed; evidence recorded in Section 9.
 - [ ] Preview database environment wiring: separate future checkpoint and approval.
 
 **Phase 3.4.1 exit: PASS — baseline migration applied and verified on the new dedicated creator-platform database.**
@@ -176,5 +177,35 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.3 exit: PASS — metadata-only create transaction and endpoint verified.**
 
-**Next single checkpoint:** Phase 3.4.4 — owner-scoped UploadIntent status and cancellation/expiry settlement, including exactly-once quota release and active-intent counter decrement. Keep it metadata-only; do not issue upload capabilities or accept file bytes.
+**Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement verified in Section 9 below.
+
+## 9. Phase 3.4.4 — Owner-scoped status, cancellation and expiry settlement: PASS
+
+**Branch commit:** `3fe22a2a3a27902f574e6c498e06d48a49575361`  
+**GitHub Actions:** [Run #46544124353 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46544124353)  
+**Vercel Preview:** [READY](https://movieshub-n8mar0kt2-nexa-cead.vercel.app) — deployment `dpl_7LqL7iYXwqoQGCAhBUwncimeBi68`; Vercel commit status SUCCESS.
+
+**Implemented scope:**
+- Added owner-scoped `GET /api/studio/uploads/[id]` and `DELETE /api/studio/uploads/[id]` handlers.
+- Every request re-reads the session actor, requires an existing verified/non-banned user and the actor's ACTIVE channel, then selects the intent using the server actor ID, route intent ID and channel binding. Cross-owner or unknown IDs return the same safe 404.
+- GET returns only a private/no-store status projection. It omits channel ID, storage object key, provider upload ID, checksums, object version and capability expiry.
+- DELETE enforces same-origin protection and per-user/per-network rate limits. It cancels only unexpired RESERVED/ISSUED intents. An already expired RESERVED/ISSUED/RECEIVED intent is settled as EXPIRED instead; terminal/repeated calls do not repeat the release.
+- GET opportunistically transitions expired RESERVED/ISSUED/RECEIVED intents to EXPIRED. This is request-triggered expiry settlement only; no scheduled expiry sweeper was introduced.
+- State change uses a conditional compare-and-set inside a serializable transaction. The same transaction changes the reservation from RESERVED to RELEASED exactly once, subtracts its byte reservation from the reservation's original quota-window row (including after the UTC day has rolled over), decrements activeIntentCount only when positive, creates one deduplicated `UPLOAD_INTENT_CLEANUP_REQUESTED` outbox event and writes an audit event.
+- A compare-and-set/serialization loser retries against the newly persisted state. Counter mismatch or missing/non-RESERVED ledger evidence aborts the transaction; no partial state, reservation, counter, audit or outbox writes are committed.
+- No cleanup/outbox dispatcher or storage provider call is included. The outbox event is durable future cleanup intent only.
+
+**Verification evidence:**
+- Disposable PostgreSQL 16 CI: Prisma validate, Prisma Client generation, fresh migration deploy and migration-status check PASS.
+- Full `npm test`: **63 passed, 0 failed**. Lifecycle DB coverage verifies cancellation release and replay idempotency; expiry for RESERVED, ISSUED and RECEIVED; release from the original quota window after that window is shifted to the prior UTC day; cross-owner 404; unexpired RECEIVED cancellation denial; concurrent status-expiry/DELETE one-time settlement; and banned/unverified actor denial. API tests verify safe projection, private/no-store headers, repeated DELETE response, authentication and same-origin enforcement.
+- TypeScript `tsc --noEmit` PASS.
+- Next.js production build PASS. Preview route table confirms both `/api/studio/uploads` and `/api/studio/uploads/[id]`.
+- The integration tests use only the throwaway GitHub Actions PostgreSQL database. They did not write to the dedicated Neon `main/nexafilm` database.
+- No Prisma schema or migration changed; no new migration approval was needed.
+
+**Explicit exclusions preserved:** no signed URL/capability, storage provider/bucket/secret, browser byte transfer, upload worker, outbox dispatcher, media processing, playback/publication, Preview/Production DB environment wiring, Production change, PR merge or legacy OTT/E2E/restore database change. PR #20 remains open/unmerged. Browser transfer remains NO-GO until provider-edge hard-byte-cap proof or an approved trusted streaming gateway is completed.
+
+**Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
+
+**Next single checkpoint:** Phase 3.4.5 — Preview-only creator-platform database connection readiness. First inspect Vercel Preview environment state and Neon connection requirements; do not set or modify `DATABASE_URL` / `DIRECT_URL` until the user separately approves the exact Preview-only variable changes. Production remains untouched.
 
