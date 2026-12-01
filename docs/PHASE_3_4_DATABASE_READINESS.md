@@ -447,3 +447,29 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - Vercel Preview `DIRECT_URL` wiring: **BLOCKED by Vercel authorization (HTTP 403)**.
 - No schema migration, user data change, upload, object storage, playback, publication, payment or provider capability was enabled.
 
+
+
+## Latest update — Preview runtime health and migration URL status (2026-12-01)
+
+- User confirmed that the branch-scoped Vercel `DIRECT_URL` entry was saved with target Environment `Preview` and Git branch `rebuild/youtube-style-video-platform`. The Vercel UI screenshot showed the correct variable/target; the value itself remains write-only and was not exposed.
+- User redeployed and supplied the Preview `/api/health` response `{"status":"ok","database":"ok"}`. This verifies the app's live runtime database connection via `DATABASE_URL`; it does not prove Prisma CLI is using the migration login in `DIRECT_URL`.
+- Current application runtime role remains `nexafilm_app_preview`, restricted to application-table CRUD. Neon independently verifies that `nexafilm_migrator` can explicitly `SET ROLE nexafilm_migration_owner`, and that the owner role has schema-create and migration-history rights.
+- Vercel environment metadata/deployment API reads continued to return HTTP 403, so no independent secret-value readback or Vercel-side CLI execution was available. Prisma CLI `migrate status` through the configured Preview `DIRECT_URL` has not been run. Keep migration execution blocked until that read-only check succeeds.
+- No Prisma migration, data write, role/privilege change, Production environment change, or canonical-main mutation was performed during this latest verification. Existing migration history remains the same two finished migrations with no rollback.
+
+## Latest implementation verification — metadata-only Draft Video API (2026-12-01)
+
+**Repository:** `Prakash7920/movieshub`  
+**Branch:** `rebuild/youtube-style-video-platform`  
+**Commit:** `1381236ddfc71e325af8380ed2ee4c05fcb68343`  
+**GitHub Actions:** [Run #46687151517 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46687151517)  
+**Vercel status:** SUCCESS ([deployment](https://vercel.com/nexa-cead/movieshub/AtsSE4TZEcVggeChCg12LjH8RCvS))
+
+- Added `POST /api/studio/videos` for metadata-only creator draft creation. Session identity selects the owner; the service rechecks verified/non-banned account status and resolves the creator's ACTIVE channel inside a database transaction.
+- The transaction creates only `PRIVATE` + `DRAFT` Video rows with `publishedAt = null`, and writes `VIDEO_DRAFT_CREATED` audit evidence atomically.
+- Strict Zod validation supports title, description, format, language, category and tags; client attempts to supply owner/channel IDs, state, visibility or publication time are rejected.
+- The handler requires same-origin JSON, enforces a 16 KiB request bound and user/network rate limits, and returns a private/no-store safe projection without owner/channel IDs or storage/provider references.
+- Verification on the exact commit: Prisma validation/generation PASS; fresh migration and `prisma migrate status` PASS against disposable CI PostgreSQL only; **70 tests passed, 0 failed** including PostgreSQL authorization/state/audit checks; TypeScript PASS; Next.js production build PASS; Vercel commit status SUCCESS.
+- CI-only synthetic fixtures were cleaned up. No draft row was created in Neon Preview or main. No schema change/migration, upload byte transfer, signed capability, storage provider, worker, playback, publication, payment, or Production change was enabled.
+
+**Disposition:** Metadata-only Draft Video API implementation and automated verification: **PASS**. The Preview migration-owner `DIRECT_URL` CLI status limitation above remains separate and unresolved.
