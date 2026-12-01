@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { prisma } from "../lib/prisma";
@@ -318,6 +319,23 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
       await f.cleanup();
     }
   });
+});
+
+test("Creator Studio upload handoff reads metadata only and never sends file bytes", () => {
+  const panelSource = readFileSync(new URL("../components/studio/studio-upload-intent-panel.tsx", import.meta.url), "utf8");
+  const studioPageSource = readFileSync(new URL("../app/studio/page.tsx", import.meta.url), "utf8");
+
+  assert.match(panelSource, /displayFilename:\s*file\.name/);
+  assert.match(panelSource, /declaredBytes:\s*file\.size/);
+  assert.match(panelSource, /declaredMimeType:\s*file\.type/);
+  assert.match(panelSource, /event\.currentTarget\.value\s*=\s*""/);
+  assert.match(panelSource, /body:\s*JSON\.stringify\(/);
+  assert.doesNotMatch(panelSource, /arrayBuffer\s*\(|FileReader|new FormData|file\.stream\s*\(/i);
+  assert.doesNotMatch(panelSource, /body:\s*file\b|setSelectedFile\(file\)/);
+  assert.match(studioPageSource, /uploadIntents:\s*\{/);
+  for (const forbidden of ["storageObjectKey", "providerUploadId", "sourceSha256", "objectVersion"]) {
+    assert.equal(studioPageSource.includes(forbidden), false, forbidden);
+  }
 });
 
 test("UploadIntent API returns a safe projection and rejects spoofed fields", async () => {
