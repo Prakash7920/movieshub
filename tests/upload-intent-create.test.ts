@@ -383,6 +383,15 @@ test("UploadIntent lifecycle: PostgreSQL owner status, cancellation, expiry and 
           where: { id: created.intent.id },
           data: { state, expiresAt: new Date(Date.now() - 60_000) },
         });
+        const quotaWindow = await prisma.uploadQuotaWindow.findUnique({
+          where: { ownerUserId_windowStart: { ownerUserId: f.ownerId, windowStart: utcWindow().windowStart } },
+        });
+        assert.ok(quotaWindow);
+        const previousWindowStart = new Date(utcWindow().windowStart.getTime() - 24 * 60 * 60 * 1000);
+        await prisma.uploadQuotaWindow.update({
+          where: { id: quotaWindow.id },
+          data: { windowStart: previousWindowStart, windowEnd: utcWindow().windowStart },
+        });
         const result = await getUploadIntentStatusForUser(f.ownerId, created.intent.id, prisma);
         assert.equal(result.ok && result.changed, true);
         if (!result.ok) continue;
@@ -391,10 +400,9 @@ test("UploadIntent lifecycle: PostgreSQL owner status, cancellation, expiry and 
           where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: f.ownerId } },
         });
         assert.equal(reservation?.state, "RELEASED");
-        const window = await prisma.uploadQuotaWindow.findUnique({
-          where: { ownerUserId_windowStart: { ownerUserId: f.ownerId, windowStart: utcWindow().windowStart } },
-        });
+        const window = await prisma.uploadQuotaWindow.findUnique({ where: { id: reservation!.quotaWindowId } });
         assert.equal(window?.reservedBytes, 0n);
+        assert.equal(window?.windowStart.getTime(), previousWindowStart.getTime());
         const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
         assert.equal(usage?.activeIntentCount, 0);
         assert.equal(await prisma.adminAuditLog.count({
