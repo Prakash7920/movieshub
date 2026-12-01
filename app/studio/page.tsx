@@ -8,6 +8,7 @@ import { LocalizedText } from "@/components/i18n/localized-text";
 import { ChannelProfileSettingsForm } from "@/components/studio/channel-profile-settings-form";
 import { CreateChannelForm } from "@/components/studio/create-channel-form";
 import { StudioDraftVideos, type StudioDraftVideo } from "@/components/studio/studio-draft-videos";
+import type { StudioUploadIntentSummary } from "@/components/studio/studio-upload-intent-panel";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,6 +43,24 @@ export default async function StudioPage() {
           category: true,
           tags: true,
           createdAt: true,
+          uploadIntents: {
+            where: {
+              state: { in: ["RESERVED", "ISSUED", "RECEIVED", "VERIFYING", "QUEUED"] },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              id: true,
+              state: true,
+              declaredBytes: true,
+              declaredMimeType: true,
+              displayFilename: true,
+              expiresAt: true,
+              createdAt: true,
+              updatedAt: true,
+              cancelledAt: true,
+            },
+          },
         },
       })
     : [];
@@ -57,6 +76,19 @@ export default async function StudioPage() {
     category: video.category,
     tags: video.tags,
     createdAt: video.createdAt.toISOString(),
+    uploadIntent: video.uploadIntents[0]
+      ? ({
+          id: video.uploadIntents[0].id,
+          state: video.uploadIntents[0].state,
+          declaredBytes: video.uploadIntents[0].declaredBytes.toString(),
+          declaredMimeType: video.uploadIntents[0].declaredMimeType,
+          displayFilename: video.uploadIntents[0].displayFilename,
+          expiresAt: video.uploadIntents[0].expiresAt.toISOString(),
+          createdAt: video.uploadIntents[0].createdAt.toISOString(),
+          updatedAt: video.uploadIntents[0].updatedAt.toISOString(),
+          cancelledAt: video.uploadIntents[0].cancelledAt?.toISOString() ?? null,
+        } satisfies StudioUploadIntentSummary)
+      : null,
   }));
 
   return (
