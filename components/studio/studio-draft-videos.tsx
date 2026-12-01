@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLanguage } from "@/components/providers/language-provider";
+import { StudioUploadIntentPanel, type StudioUploadIntentSummary } from "@/components/studio/studio-upload-intent-panel";
 
 export type StudioDraftVideo = {
   id: string;
@@ -14,6 +15,7 @@ export type StudioDraftVideo = {
   category: string | null;
   tags: string[];
   createdAt: string;
+  uploadIntent: StudioUploadIntentSummary | null;
 };
 
 type Props = {
@@ -40,6 +42,10 @@ export function StudioDraftVideos({ initialDrafts }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    setDrafts(initialDrafts);
+  }, [initialDrafts]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,6 +96,7 @@ export function StudioDraftVideos({ initialDrafts }: Props) {
         category: data.video.category,
         tags: data.video.tags,
         createdAt: data.video.createdAt,
+        uploadIntent: null,
       };
       setDrafts((current) => [created, ...current.filter((draft) => draft.id !== created.id)].slice(0, 12));
       setTitle("");
@@ -275,6 +282,10 @@ export function StudioDraftVideos({ initialDrafts }: Props) {
                 <p className="mt-3 text-xs text-gray-500">
                   {t.studioDraftCreatedAt}: {new Date(draft.createdAt).toLocaleDateString(language)}
                 </p>
+                <StudioUploadIntentPanel
+                  videoId={draft.id}
+                  initialIntent={draft.uploadIntent}
+                />
               </li>
             ))}
           </ul>
