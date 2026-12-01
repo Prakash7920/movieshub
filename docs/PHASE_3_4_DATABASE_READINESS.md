@@ -2,8 +2,8 @@
 
 **Review date:** 2026-12-01 (Asia/Kolkata)  
 **Checkpoint:** Phase 3.4 infrastructure readiness  
-**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 owner-scoped status/cancellation/expiry settlement PASS**  
-**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema/migration were applied and read-back verified; Phase 3.4.3 and 3.4.4 implement owner-bound metadata-only UploadIntent creation, status, cancellation and expiry settlement with PostgreSQL CI, TypeScript, production-build and Preview verification. No storage provider, upload capability, byte transfer, Preview/Production DB environment change or legacy database modification.
+**Result:** **Phase 3.4.1 PASS; Phase 3.4.2 persistence schema/migration PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 owner-scoped status/cancellation/expiry settlement PASS; Phase 3.4.5 Preview readiness inspection PASS; Phase 3.4.6 Preview-only database connection PASS**  
+**Scope:** Fresh isolated Neon project and approved baseline; Phase 3.4.2 persistence schema/migration were applied and read-back verified; Phase 3.4.3 and 3.4.4 implement owner-bound metadata-only UploadIntent creation, status, cancellation and expiry settlement with PostgreSQL CI, TypeScript, production-build and Preview verification. No storage provider, upload capability, byte transfer, Production environment change or legacy database modification; Phase 3.4.6 adds only branch-specific Preview database wiring.
 
 ## 1. Active canonical NexaFilm database
 
@@ -62,12 +62,12 @@ These are historical E2E/restore/legacy candidates only. They are not active tar
 - The Neon migration SQL was applied in one transaction and its standard Prisma migration-history record was inserted in the same transaction. The Prisma CLI `migrate deploy` command itself was **not** run; the schema was instead checked with Prisma CLI drift comparison on a temporary branch and the migration-history entry was verified directly.
 - A temporary rehearsal branch connection was used only for the read-only Prisma drift comparison inside the sandbox; it was not added to application configuration or saved as a project environment variable.
 - No target-main connection string/password was added to application configuration.
-- No Vercel `DATABASE_URL` / `DIRECT_URL` variable was edited, deleted or added. In particular, Production variables remain untouched.
+- During baseline migration, no Vercel `DATABASE_URL` / `DIRECT_URL` variable was edited, deleted or added. Phase 3.4.6 later added two branch-specific Preview-only variables; Production variables remain untouched.
 - No local `.env` value or repository secret was edited.
 - No storage provider, bucket, webhook, worker, upload route or media-processing service was configured.
 - No Production database, app deployment target, DNS, PR merge state or old OTT/E2E/restore database was changed.
 
-The initial baseline has now been applied and verified on `main / nexafilm`. The Vercel Preview app is still deliberately not connected to this database; no Vercel environment variable has been changed.
+The initial baseline has now been applied and verified on `main / nexafilm`. At the end of initial baseline/migration work, the Vercel Preview app was not connected to this database. Phase 3.4.6 below records the later, separately approved branch-specific Preview connection.
 
 ## 5. Phase 3.4.1 — Initial creator-platform baseline migration: PASS
 
@@ -143,7 +143,7 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - [x] Main read-back verified: 26 total tables, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints, zero legacy OTT tables; six new tables are empty.
 - [x] Phase 3.4.3 metadata-only UploadIntent creation service/API implemented and verified; evidence recorded in Section 8.
 - [x] Phase 3.4.4 owner-scoped status/cancellation/expiry service and API implemented; atomic quota/usage release, audit, outbox and race tests passed; evidence recorded in Section 9.
-- [ ] Preview database environment wiring: separate future checkpoint and approval.
+- [x] Phase 3.4.6 branch-specific Preview-only `DATABASE_URL` and restricted `DIRECT_URL` configured and verified; Production unchanged.
 
 **Phase 3.4.1 exit: PASS — baseline migration applied and verified on the new dedicated creator-platform database.**
 
@@ -207,5 +207,74 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
 
-**Next single checkpoint:** Phase 3.4.5 — Preview-only creator-platform database connection readiness. First inspect Vercel Preview environment state and Neon connection requirements; do not set or modify `DATABASE_URL` / `DIRECT_URL` until the user separately approves the exact Preview-only variable changes. Production remains untouched.
+**Next single checkpoint:** Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification. Use disposable synthetic rows on phase-3-4-6-preview-connection, prove the app role can complete the intended application data operations, then clean up and verify canonical main is unchanged. No media transfer, storage provider, publication, Production or legacy OTT changes.
+
+
+## 10. Phase 3.4.5 — Preview-only creator-platform database connection readiness: PASS (inspection only)
+
+**Review date:** 2026-12-01 (Asia/Kolkata)
+
+- Confirmed the intended code target is rebuild/youtube-style-video-platform, not the retired OTT implementation.
+- Confirmed canonical database target nexafilm-creator-platform / main / nexafilm contains the creator-platform schema and both approved migrations.
+- Confirmed the existing rehearsal branch was not the right deployment target for the new Preview connection, and the Vercel project had no branch-specific Preview database variables for the creator-platform branch.
+- Confirmed existing general Preview DB variables were not suitable to silently reuse for this new creator-platform connection.
+- No configuration or database changes were made during the Phase 3.4.5 inspection itself.
+- Production remained untouched.
+
+**Phase 3.4.5 exit: PASS — connection requirements and missing Preview wiring were identified without modifying resources.**
+
+## 11. Phase 3.4.6 — Preview-only creator-platform database connection: PASS
+
+**Approved scope:** one new isolated child branch, one least-privilege runtime role, two branch-scoped Vercel Preview variables, one Preview redeployment and a live database health check. No Production changes.
+
+### Isolated Neon Preview branch
+
+| Setting | Verified value |
+|---|---|
+| Project | nexafilm-creator-platform |
+| Project ID | curly-bread-04068700 |
+| Parent branch | main (br-frosty-band-bi0p30lr) |
+| Preview branch | phase-3-4-6-preview-connection |
+| Preview branch ID | br-curly-flower-binbod1t |
+| Database | nexafilm |
+| PostgreSQL | 17 |
+| Branch state | ready |
+| Compute endpoint | ep-muddy-pond-bik160np |
+| Pooler | Disabled; direct endpoint used |
+
+- Branch created from the canonical main snapshot. It is a non-default child branch.
+- Read-only catalog checks confirmed 26 public tables, including _prisma_migrations, and no legacy Movie table.
+- Migration-history read-back showed 20261129010000_video_platform_init and 20261129120000_upload_intent_persistence both finished, with no rollback marker.
+- The account rejected a custom compute suspend interval. The branch was therefore created using the account's default compute policy; no account or plan setting was changed.
+- The branch is not protected. The plan's protected-branch limit remains an operational limitation; the branch-scoped credential and isolated endpoint are the controls used for this checkpoint.
+
+### Least-privilege Preview role
+
+- Created nexafilm_app_preview on branch br-curly-flower-binbod1t, scoped to database nexafilm and schema public, with read_write access.
+- Role connection test returned current_user = nexafilm_app_preview on nexafilm.
+- Privilege audit across all 26 public tables: 26/26 SELECT, 26/26 INSERT, 26/26 UPDATE and 26/26 DELETE.
+- Privilege audit confirmed 0/26 TRUNCATE privileges and public schema CREATE privilege is false. The role is not an owner/admin role and cannot perform schema DDL.
+- No test rows or application records were written during this role audit.
+
+### Vercel Preview-only configuration
+
+- Vercel project: movieshub (prj_fzYKrmWIPPwkzQIr1APBvSU9gnlV).
+- Added secret DATABASE_URL for target preview, branch rebuild/youtube-style-video-platform, using nexafilm_app_preview and the new Preview branch's direct endpoint.
+- Added secret DIRECT_URL for the same exact Preview target and branch using the same least-privilege role. This deliberately overrides any generic Preview DIRECT_URL inherited from older configuration without exposing owner credentials.
+- DIRECT_URL is intentionally non-privileged: it is not a schema-migration owner connection. Vercel's configured build command is prisma generate && next build and does not run migrations. Schema migrations remain under the separately approved, controlled owner workflow.
+- Both variables are branch-specific Preview secrets; neither targets Production. No generic Preview variable was edited, no Production variable was read/decrypted or changed, and no legacy project variable was modified.
+- Environment variable IDs: 0KCHbdNz8qVurwaT (DATABASE_URL) and 2NwTPI560TCd6fKt (DIRECT_URL). Secret values are intentionally not recorded.
+
+### Preview deployment and live database verification
+
+- Deployment: dpl_HvCp7ePiPqT85CCHnV5BeUf8DV8g
+- Preview URL: https://movieshub-msa8bbne3-nexa-cead.vercel.app
+- Git branch: rebuild/youtube-style-video-platform
+- Commit: 17091271f1dba5683cc17f50df1e368df0426385
+- Vercel state: READY
+- Build evidence: Prisma Client v5.22.0 generated; Next.js 15.5.28 compiled successfully; type/lint validation step completed; static generation completed 25/25; build output deployed successfully.
+- Live test: GET /api/health returned HTTP 200 with {"status":"ok","database":"ok"}. This endpoint executes Prisma SELECT 1, proving the deployed Preview runtime can reach the new Neon Preview branch using the branch-specific credentials.
+- No upload bytes, storage capability, playback, publication, user fixture, media provider, worker or payment configuration was enabled.
+
+**Phase 3.4.6 exit: PASS — branch-scoped Preview DB credentials, least-privilege access and live deployed Prisma connectivity verified. Production remains untouched.**
 
