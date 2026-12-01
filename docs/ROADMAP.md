@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-01 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video creation API PASS; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio draft form implementation and CI PASS; latest Preview deployment/UI smoke verification pending; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -222,7 +222,11 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Acceptance evidence — branch commit `1381236ddfc71e325af8380ed2ee4c05fcb68343`:** GitHub Actions [run #46687151517](https://github.com/Prakash7920/movieshub/actions/runs/46687151517) **SUCCESS** — disposable PostgreSQL fresh migration/status, all **70 tests** (70 passed, 0 failed), TypeScript and Next.js production build PASS. Vercel status for the same commit: **SUCCESS** ([deployment](https://vercel.com/nexa-cead/movieshub/AtsSE4TZEcVggeChCg12LjH8RCvS)). Tests use isolated CI PostgreSQL and clean their fixtures; no draft was created in the dedicated Neon Preview or main database.
 
-**Next task (not started):** add the creator-facing metadata-only Draft Video creation form to `/studio`, integrate it with `POST /api/studio/videos`, and show the new draft's private/unpublished state. Do not add byte transfer, upload capabilities, media storage, processing workers, playback or publication in that task.
+**Creator Studio — metadata-only Draft Video form: implementation and CI PASS; Preview UI verification pending.** Added `StudioDraftVideos` to `/studio` with title, description, Standard/Short format, language, category and tags. It submits to the existing `POST /api/studio/videos` route, adds the returned draft to the list immediately, and shows recent server-loaded drafts scoped to the authenticated creator's channel where `status=DRAFT`, `visibility=PRIVATE` and `publishedAt=null`. English and Tamil strings are supplied. The UI explicitly says this saves metadata only: no video file upload, storage, processing, playback or publication is enabled.
+
+**Acceptance evidence — branch commit `de1ff51430bf96f4e0ffebb1f7f770a1a7c70d17`:** GitHub Actions [run #46689174924](https://github.com/Prakash7920/movieshub/actions/runs/46689174924) **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration/status, tests, TypeScript and Next.js production build all PASS. This run did not modify the Neon Preview/main database. Vercel deployment lookup is currently blocked by the connected Vercel API returning HTTP 403; no deployment URL/status for this exact commit is available from the integration, and no updated Preview UI interaction has been claimed.
+
+**Current active verification:** open the new branch Preview deployment, visit `/studio` as a signed-in verified creator with an ACTIVE channel, create a metadata-only draft, confirm it appears with **Draft** and **Private** labels, and reload to confirm the server-loaded list persists. Stop if the Preview deployment is not yet available. Do not add byte transfer, upload capabilities, media storage, processing workers, playback or publication. Production and canonical main remain untouched.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
