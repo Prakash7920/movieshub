@@ -72,7 +72,16 @@ function formatBytes(bytes: number | string): string {
   return `${size.toFixed(1)} ${units[unitIndex]}`;
 }
 
-function stateLabel(state: StudioUploadIntentState, t: Record<string, string>): string {
+function stateLabel(
+  state: StudioUploadIntentState,
+  t: {
+    studioIntentStateReserved: string;
+    studioIntentStateIssued: string;
+    studioIntentStateReceived: string;
+    studioIntentStateVerifying: string;
+    studioIntentStateQueued: string;
+  },
+): string {
   const labels: Partial<Record<StudioUploadIntentState, string>> = {
     RESERVED: t.studioIntentStateReserved,
     ISSUED: t.studioIntentStateIssued,
@@ -324,7 +333,7 @@ export function StudioUploadIntentPanel({ videoId, initialIntent }: Props) {
             aria-expanded={expanded}
             className="min-h-10 rounded-full border border-lime-300/30 px-4 py-2 text-xs font-medium text-lime-100 hover:bg-lime-300/10"
           >
-            {expanded ? t.studioPrepareUpload : t.studioPrepareUpload}
+            {expanded ? t.studioHideUploadPanel : t.studioPrepareUpload}
           </button>
           {expanded ? (
             <form onSubmit={prepareReservation} className="mt-4 space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
@@ -346,7 +355,7 @@ export function StudioUploadIntentPanel({ videoId, initialIntent }: Props) {
                   <p className="mt-1">{t.studioDeclaredFileSize}: {formatBytes(selectedFile.declaredBytes)}</p>
                   <p className="mt-1">{t.studioDeclaredFileType}: {selectedFile.declaredMimeType || "—"}</p>
                   <button type="button" onClick={clearSelectedFile} className="mt-2 text-lime-200 underline underline-offset-4">
-                    {t.clear}
+                    {t.studioClearFile}
                   </button>
                 </div>
               ) : null}
@@ -369,7 +378,7 @@ export function StudioUploadIntentPanel({ videoId, initialIntent }: Props) {
                   onClick={() => { setExpanded(false); setError(""); }}
                   className="min-h-10 rounded-full border border-white/15 px-4 py-2 text-xs text-gray-300 disabled:opacity-50"
                 >
-                  {t.cancel}
+                  {t.studioHideUploadPanel}
                 </button>
               </div>
             </form>
