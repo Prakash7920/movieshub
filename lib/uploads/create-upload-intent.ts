@@ -31,6 +31,7 @@ export type CreateUploadIntentResult =
       | "channel_not_found"
       | "channel_inactive"
       | "video_not_found"
+      | "video_intent_exists"
       | "idempotency_conflict"
       | "quota_exceeded"
       | "active_intents_limit"
@@ -39,7 +40,7 @@ export type CreateUploadIntentResult =
     };
 
 class UploadIntentDomainError extends Error {
-  constructor(readonly reason: "quota_exceeded" | "active_intents_limit" | "idempotency_conflict") {
+  constructor(readonly reason: "quota_exceeded" | "active_intents_limit" | "idempotency_conflict" | "video_intent_exists") {
     super(reason);
     this.name = "UploadIntentDomainError";
   }
@@ -172,6 +173,19 @@ export async function createUploadIntentForUser(
           if (existing.requestFingerprint !== fingerprint) throw new UploadIntentDomainError("idempotency_conflict");
           return { ok: true as const, created: false, intent: existing };
         }
+
+        // Same-key retries replay above. A different key must not reserve the same
+        // draft twice. This predicate is protected by the surrounding SERIALIZABLE
+        // transaction; PostgreSQL SSI conflicts are retried and re-evaluated here.
+        const activeVideoIntent = await tx.uploadIntent.findFirst({
+          where: {
+            ownerUserId,
+            videoId: video.id,
+            state: { in: ["RESERVED", "ISSUED", "RECEIVED", "VERIFYING", "QUEUED"] },
+          },
+          select: { id: true },
+        });
+        if (activeVideoIntent) throw new UploadIntentDomainError("video_intent_exists");
 
         const { windowStart, windowEnd } = getUtcQuotaWindow(now);
         const quotaWindow = await tx.uploadQuotaWindow.upsert({
