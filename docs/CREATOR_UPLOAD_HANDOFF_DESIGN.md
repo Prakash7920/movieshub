@@ -2,7 +2,7 @@
 
 **Checkpoint:** Phase 3 — creator-facing UploadIntent handoff design  
 **Review date:** 2026-12-02 (Asia/Kolkata)  
-**Status:** DESIGN PASS — implementation not started  
+**Status:** DESIGN PASS; metadata-only handoff implementation + CI PASS; Preview interaction verification pending  
 **Scope:** Connect an existing PRIVATE/DRAFT video to the existing metadata-only UploadIntent API. No file bytes, upload credentials, provider integration, schema change or publication capability.
 
 ## 1. Decision
@@ -186,6 +186,24 @@ The handoff design does not remove or weaken any later gate:
 6. **Publication:** uploaded or processed media remains PRIVATE and unpublished. Trust & Safety, copyright and a distinct publication decision are still required.
 
 No provider account, paid plan, secret, storage resource, migration, database change, worker, upload capability or Production setting is approved by this design.
+
+## 9. Implementation evidence — metadata-only handoff (2026-12-02)
+
+**Implementation commit:** `41d01e57e1dd35dcb4848fa06f2cce2cd6beb82d` on `rebuild/youtube-style-video-platform`.
+
+- Added a same-draft active-intent guard inside the existing `SERIALIZABLE` create transaction. Same-key/same-fingerprint replay is handled first; a different key for a draft already in `RESERVED`, `ISSUED`, `RECEIVED`, `VERIFYING` or `QUEUED` returns the safe `video_intent_exists` conflict (HTTP 409). Serialization conflicts retry through the existing bounded retry loop before the predicate is checked again.
+- Added PostgreSQL CI tests for sequential different-key attempts and five concurrent different-key requests against one draft; only one intent/reservation/audit record may be created. The account-level three-intent concurrency test now uses distinct drafts so it continues to test the account quota independently.
+- Added bilingual `StudioUploadIntentPanel` to each private draft card. It reads only `File.name`, `File.size` and browser-reported `File.type`, clears the file input immediately, and retains only primitive metadata in React state. It sends bounded JSON to the existing create endpoint with a per-attempt `Idempotency-Key`; no File, FormData, stream, FileReader or file bytes are sent.
+- Shows a clearly labelled **metadata-only reservation** with filename, declared size/type, state and expiry. Same-key retries retain the key while the outcome is unknown. Conflicts refresh the server-rendered Studio state.
+- Adds owner-scoped active-intent summaries to the authenticated Studio server query. The projection contains only ID, state, declared metadata and timestamps; it omits storage object keys, provider IDs, checksums, object versions and capabilities.
+- Uses the existing owner-scoped GET route after reload / on status refresh; expired eligible states are settled by the server. Uses the existing same-origin DELETE route to cancel RESERVED/ISSUED reservations and release quota through the existing exactly-once lifecycle service.
+- Added an automated source-boundary test proving the panel does not use `arrayBuffer`, `FileReader`, `FormData` or file streams and the server projection does not select internal storage/provider fields.
+- GitHub Actions push run [#46724113894](https://github.com/Prakash7920/movieshub/actions/runs/46724113894) and PR run [#46724126570](https://github.com/Prakash7920/movieshub/actions/runs/46724126570): **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration deploy/status, unit tests (including PostgreSQL concurrency), TypeScript and Next.js production build all PASS.
+- Vercel Preview deployment [READY](https://vercel.com/nexa-cead/movieshub/6YjSD4nTPJ7GeJEN3D9w3sDBQaDm); branch Preview URL: [movieshub rebuild Preview](https://movieshub-git-rebuild-youtube-style-video-platform-nexa-cead.vercel.app/studio).
+
+**No database schema or migration changes were made.** The existing Preview database, production database, canonical main branch, storage provider, buckets, credentials, capability issuance, byte transfer, workers, playback and publication were not changed or enabled by this implementation. CI database writes were confined to disposable PostgreSQL fixtures and cleaned by tests.
+
+**Live Preview interaction remains pending:** test one draft by selecting an MP4/MOV file and preparing the metadata-only reservation; verify it reads as RESERVED/file-not-uploaded after reload, then cancel it and confirm cancellation. The file contents are not transferred at any point in this checkpoint.
 
 ## 9. Implementation acceptance criteria for the next checkpoint
 
