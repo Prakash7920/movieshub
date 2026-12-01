@@ -209,7 +209,12 @@ export function StudioUploadIntentPanel({ videoId, initialIntent }: Props) {
       });
       const payload = (await response.json().catch(() => ({}))) as IntentResponse;
       if (!response.ok || !payload.uploadIntent) {
-        if (response.status === 409) router.refresh();
+        if (response.status === 409) {
+          setSelectedFile(null);
+          idempotencyKeyRef.current = null;
+          setExpanded(false);
+          router.refresh();
+        }
         throw new Error(payload.error ?? t.studioReservationError);
       }
 
