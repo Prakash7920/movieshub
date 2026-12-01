@@ -13,7 +13,7 @@ const runDatabaseTests = process.env.NEXAFILM_UPLOAD_DB_TESTS === "true";
 
 type Fixture = {
   ownerId: string;
-  channelId: string | null;
+  channelId: string;
   cleanup: () => Promise<void>;
 };
 
@@ -25,7 +25,7 @@ async function createFixture(options: {
 } = {}): Promise<Fixture> {
   const token = randomUUID().replace(/-/g, "");
   const ownerId = `draft-video-user-${token}`;
-  const channelId = options.withoutChannel ? null : `draft-video-channel-${token}`;
+  const channelId = `draft-video-channel-${token}`;
   await prisma.user.create({
     data: {
       id: ownerId,
@@ -34,7 +34,7 @@ async function createFixture(options: {
       isBanned: options.banned ?? false,
     },
   });
-  if (channelId) {
+  if (!options.withoutChannel) {
     await prisma.channel.create({
       data: {
         id: channelId,
