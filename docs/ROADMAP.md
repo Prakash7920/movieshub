@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-01 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; Preview-only creator-platform Prisma connection, CRUD/branch isolation, read-only migration-owner boundary and Preview-to-main schema-drift verification complete; no migration applied; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; Preview database migration-principal separation and runtime-role boundary verified; Preview Vercel DIRECT_URL wiring BLOCKED by authorization; Production untouched**
 
 ## Product goal
 
@@ -214,7 +214,7 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Phase 3.4.8 — Preview migration-owner boundary and branch schema-drift verification: PASS (read-only database-side rehearsal).** Preview and parent main have the same two finished migration records and matching source-file SHA-256 checksums. Neon schema comparison reports 26 matching public tables, zero views and no structural DDL drift; the only branch diff is the intended Preview runtime-role ACL/default grants. The app role cannot create in public or read/write migration history; the owner role owns the 26 tables and can manage migration metadata. No migration or role change was made. Prisma CLI status/diff could not run because the Vercel Sandbox API returned HTTP 403 and no local CLI/network fallback was available; this limitation is recorded rather than claimed as a CLI pass. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
 
-**Current blocker — Preview migration-principal separation.** The existing database-owner role inherits `neon_superuser` through a membership granted by `cloud_admin`; the available database role does not have ADMIN OPTION to revoke that membership. Do not merely toggle the role attributes, because the inherited administrative path would remain. The safe replacement is a SQL-created Preview migration login and a NOLOGIN ownership group, with object ownership/default grants transferred and only the Preview migration connection wired. This work is not started; the application runtime role and Production remain unchanged. See the hardening blocker record in `docs/PHASE_3_4_DATABASE_READINESS.md`.
+**Current blocker — Preview Prisma migration deployment wiring.** Database-side separation is complete on the isolated Preview branch: `nexafilm_migration_owner` is a NOLOGIN owner group for the Preview database, 26 tables and 18 enum types; `nexafilm_migrator` is a non-admin login with no direct table/schema-write privileges and can enter the owner group with `SET ROLE` for migration work. A temporary create/drop DDL probe passed. The existing app runtime role remains CRUD-only on 25 application tables and has no migration-history or schema-CREATE access. Vercel rejected the Preview-only `DIRECT_URL` update with HTTP 403, so the new migration login is not yet wired into Prisma's `directUrl`; do not run Prisma migrations until that Preview environment variable is updated and verified. No schema migration or Production change was made. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
