@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-01 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.7 PASS; Preview-only creator-platform Prisma connection and CRUD/branch-isolation verified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; Preview-only creator-platform Prisma connection, CRUD/branch isolation, read-only migration-owner boundary and Preview-to-main schema-drift verification complete; no migration applied; Production untouched**
 
 ## Product goal
 
@@ -104,7 +104,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1–3.4.7 PASS; no storage provider or byte-transfer capability enabled.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1–3.4.8 PASS; no storage provider or byte-transfer capability enabled.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -212,7 +212,9 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification: PASS.** Prisma Client generated from the exact creator-platform branch commit. Synthetic User/Profile/Channel/Video records passed create/read/update/delete and cascade cleanup in an isolated operator sandbox. All matching fixture counts are zero on both Preview and canonical main; main migration checksums remain unchanged. The disposable sandbox was stopped. No schema migration, storage, byte transfer, playback or publication was enabled. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
 
-**Next single checkpoint — Phase 3.4.8: Preview migration-owner workflow and schema-drift verification (rehearsal only).** Compare the committed Prisma schema/migration chain with the isolated Preview branch using owner credentials only in an ephemeral operator environment. Verify the runtime role cannot perform DDL or access migration history. Do not apply a migration or change Production.
+**Phase 3.4.8 — Preview migration-owner boundary and branch schema-drift verification: PASS (read-only database-side rehearsal).** Preview and parent main have the same two finished migration records and matching source-file SHA-256 checksums. Neon schema comparison reports 26 matching public tables, zero views and no structural DDL drift; the only branch diff is the intended Preview runtime-role ACL/default grants. The app role cannot create in public or read/write migration history; the owner role owns the 26 tables and can manage migration metadata. No migration or role change was made. Prisma CLI status/diff could not run because the Vercel Sandbox API returned HTTP 403 and no local CLI/network fallback was available; this limitation is recorded rather than claimed as a CLI pass. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
+
+**Next single checkpoint — Phase 3.4.9: Preview migration-principal least-privilege hardening.** Review and, only within the isolated Preview branch, remove unnecessary migration-owner role attributes while preserving the ownership and schema capabilities required for controlled migrations. Keep the application role unchanged. No schema migration, no Production change, and no upload/playback capability.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
