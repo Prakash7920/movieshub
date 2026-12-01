@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { LocalizedText } from "@/components/i18n/localized-text";
 import { ChannelProfileSettingsForm } from "@/components/studio/channel-profile-settings-form";
+import { StudioDraftVideos, type StudioDraftVideo } from "@/components/studio/studio-draft-videos";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,8 +19,44 @@ export default async function StudioPage() {
   // Resolve only the channel owned by the authenticated session identity.
   const channel = await prisma.channel.findUnique({
     where: { ownerUserId: sessionUser.id },
-    select: { handle: true, name: true, description: true },
+    select: { id: true, handle: true, name: true, description: true },
   });
+
+  const draftRows = channel
+    ? await prisma.video.findMany({
+        where: {
+          channelId: channel.id,
+          status: "DRAFT",
+          visibility: "PRIVATE",
+          publishedAt: null,
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 12,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          format: true,
+          originalLanguage: true,
+          category: true,
+          tags: true,
+          createdAt: true,
+        },
+      })
+    : [];
+
+  const initialDrafts: StudioDraftVideo[] = draftRows.map((video) => ({
+    id: video.id,
+    title: video.title,
+    description: video.description,
+    visibility: "PRIVATE",
+    status: "DRAFT",
+    format: video.format,
+    originalLanguage: video.originalLanguage,
+    category: video.category,
+    tags: video.tags,
+    createdAt: video.createdAt.toISOString(),
+  }));
 
   return (
     <main className="page-shell pb-16 pt-8">
@@ -61,6 +98,7 @@ export default async function StudioPage() {
               initialDescription={channel.description ?? ""}
             />
           </section>
+          <StudioDraftVideos initialDrafts={initialDrafts} />
           <section className="rounded-2xl border border-white/10 bg-black/20 p-5">
             <h2 className="text-sm font-semibold text-white">
               <LocalizedText k="studioNextStepsTitle" />
