@@ -96,6 +96,7 @@ export function makeCreateUploadIntentHandler(dependencies: HandlerDependencies)
           channel_not_found: { status: 404, error: "An eligible creator channel was not found." },
           channel_inactive: { status: 403, error: "This channel cannot create upload intents." },
           video_not_found: { status: 404, error: "An eligible private draft video was not found." },
+          video_intent_exists: { status: 409, error: "This draft already has an active upload reservation. Refresh Studio to view it." },
           idempotency_conflict: { status: 409, error: "This Idempotency-Key was already used with different metadata." },
           quota_exceeded: { status: 429, error: "The upload byte quota has been reached." },
           active_intents_limit: { status: 429, error: "The maximum number of unfinished upload intents has been reached." },
