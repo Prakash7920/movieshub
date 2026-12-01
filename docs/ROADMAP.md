@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-11-30 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 next**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 owner-scoped status/cancellation/expiry settlement PASS; Phase 3.4.5 next**
 
 ## Product goal
 
@@ -190,7 +190,22 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Phase 3.4.3 exit: PASS — the metadata-only create transaction and API are implemented and verified.**
 
-**Next single checkpoint — Phase 3.4.4: Owner-scoped UploadIntent status and cancellation/expiry settlement.** Implement safe status projection plus compare-and-set cancellation/expiry, exactly-once reservation release and active-intent counter decrement, all metadata-only. No upload capability or byte transfer.
+**Phase 3.4.4 — Owner-scoped UploadIntent status, cancellation and expiry settlement: PASS (2026-12-01).**
+
+- Added authenticated `GET /api/studio/uploads/[id]` and same-origin-protected `DELETE /api/studio/uploads/[id]`.
+- Server re-reads the session actor, requires verified/non-banned status and an ACTIVE actor-owned channel, and queries the intent by route ID + session owner + resolved channel. Cross-owner and missing IDs return safe 404.
+- GET returns a private/no-store status projection only. Channel IDs, storage keys, provider IDs, checksums, object versions and capability expiry are never disclosed.
+- DELETE cancels only eligible unexpired RESERVED/ISSUED intents. If RESERVED/ISSUED/RECEIVED is already expired, DELETE and GET settle it as EXPIRED. Repeated/terminal requests do not repeat quota effects.
+- Compare-and-set and serializable transaction atomically transition state, release the RESERVED ledger row once, subtract bytes from the exact stored quota-window row, decrement active-intent count only if positive, write audit evidence and enqueue one deduplicated cleanup outbox event.
+- Transaction conflicts retry against the latest persisted state. Any ledger/counter mismatch aborts the transaction instead of committing partial settlement. GET-triggered expiry is opportunistic; a scheduled expiry sweeper is not included.
+- No outbox dispatcher/provider cleanup worker was created; the outbox record is a durable future cleanup request only.
+- Verification on branch commit `3fe22a2a3a27902f574e6c498e06d48a49575361`: GitHub Actions [#46544124353](https://github.com/Prakash7920/movieshub/actions/runs/46544124353) **SUCCESS**. Disposable PostgreSQL migration/status, all **63 tests** (63 passed, 0 failed), TypeScript and Next.js production build PASS. Tests include owner isolation, cancel replay, expiry across RESERVED/ISSUED/RECEIVED, a prior-UTC-day quota-window release, and concurrent status-expiry/DELETE settlement.
+- Vercel Preview [READY](https://movieshub-n8mar0kt2-nexa-cead.vercel.app); deployment `dpl_7LqL7iYXwqoQGCAhBUwncimeBi68`; Vercel check SUCCESS. Build route table lists both `/api/studio/uploads` and `/api/studio/uploads/[id]`.
+- No Prisma schema/migration, dedicated Neon main data, Preview/Production DB environment variables, storage provider, bucket, secret, capability, byte transfer, worker, dispatcher, playback, Production resource or PR merge was changed. PR #20 remains open/unmerged; legacy OTT/E2E/restore databases remain untouched.
+
+**Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
+
+**Next single checkpoint — Phase 3.4.5: Preview-only creator-platform database connection readiness.** Inspect the current Vercel Preview environment and Neon connection requirements; do not set or modify Preview `DATABASE_URL` / `DIRECT_URL` until the user separately approves the exact Preview-only variable changes. Production stays untouched.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
