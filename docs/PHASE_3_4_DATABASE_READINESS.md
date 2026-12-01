@@ -403,3 +403,47 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - The safe route is a separately provisioned SQL-created migration login plus a NOLOGIN ownership group, following Neon’s documented group-role ownership-transfer method. That requires transferring the relevant table/type ownership and default privileges, then wiring only the Preview migration connection. It was not attempted in this task.
 - No Production setting, environment variable, role, migration, schema, or data was changed. No application role privileges were changed.
 
+## Preview migration-principal separation — database PASS; Preview deployment wiring BLOCKED
+
+**Review date:** 2026-12-01 (Asia/Kolkata)
+
+**Scope**
+- Neon project: curly-bread-04068700
+- Isolated Preview branch only: phase-3-4-6-preview-connection / br-curly-flower-binbod1t
+- Database: nexafilm
+- Canonical main remains read-only and was not changed.
+
+**Least-privilege migration principal**
+- Created SQL role `nexafilm_migration_owner` as `NOLOGIN`, with SUPERUSER, CREATEROLE, CREATEDB, REPLICATION and BYPASSRLS all false.
+- Created separate Preview login `nexafilm_migrator`. All five administrative flags are false; it is not a member of `neon_superuser`.
+- The migration login has only a non-admin membership in `nexafilm_migration_owner` with INHERIT false and SET true. Migration execution must explicitly enter the ownership role using PostgreSQL startup option `options=-c role=nexafilm_migration_owner`.
+- Removed all direct table and sequence privileges from the migration login, including access to application tables and `_prisma_migrations`; it also has no direct CREATE on schema public.
+- The login was created on the isolated Preview branch with Neon’s database-scoped read-write method so it could receive a password without joining `neon_superuser`. Direct table grants were subsequently revoked. The credential was not written into repository files or exposed in this record.
+
+**Ownership transfer and effective migration check**
+- Used Neon’s documented shared-group ownership-transfer method and `REASSIGN OWNED BY nexafilm_owner TO nexafilm_migration_owner`.
+- The non-login group is now the Preview database owner and owns all 26 public tables and all 18 public enum types. The former owner owns zero public tables/enums.
+- The group has schema USAGE/CREATE and owns `_prisma_migrations`, so it has migration metadata read/write capability.
+- Default privileges for objects created by the group grant `nexafilm_app_preview` SELECT/INSERT/UPDATE/DELETE on tables and SELECT/USAGE on sequences.
+- Authenticated as `nexafilm_migrator`, explicitly executed `SET ROLE nexafilm_migration_owner`, and successfully created then dropped a disposable probe table. Read-back confirmed the probe was absent. This is a controlled DDL permission probe, not an application migration.
+- The migration login itself, without SET ROLE, has no direct SELECT/INSERT/UPDATE/DELETE on `User` or `_prisma_migrations`, no schema CREATE, and no admin attributes.
+
+**Application runtime and canonical-main isolation**
+- `nexafilm_app_preview` still has SELECT/INSERT/UPDATE/DELETE on all 25 application tables.
+- It has public schema USAGE but no CREATE and no SELECT/INSERT/UPDATE/DELETE on `_prisma_migrations`.
+- A direct `SELECT 1` using `nexafilm_app_preview` succeeded after the ownership transfer.
+- Canonical main still has database owner `nexafilm_owner`, all 26 tables owned by that role, and the same two finished migration records/checksums. Preview and main retain identical migration history; no migration was applied.
+- The original `nexafilm_owner` remains a Neon-managed administrative principal with its existing `neon_superuser` membership granted by `cloud_admin`; this membership cannot be revoked by the available role. It is no longer the Preview database/object owner and is not the application runtime login. No privilege change was attempted on main.
+
+**Preview environment wiring blocker**
+- The new migration login connection URI was prepared internally with the required startup option `options=-c%20role%3Dnexafilm_migration_owner`.
+- Updating the existing branch-scoped Vercel Preview `DIRECT_URL` environment variable was rejected by Vercel with HTTP 403 (not authorized). The environment variable was not changed; no connection URI/password was exposed in Git or documentation.
+- Therefore Preview deployment migration wiring is **BLOCKED**, and Prisma CLI migration status/deploy was not run. Do not run `prisma migrate deploy` until the Preview-only `DIRECT_URL` is updated to the new migration login connection and verified. `DATABASE_URL` must remain the existing least-privilege `nexafilm_app_preview` connection.
+- No local/Production/Development environment variable was changed, no Production setting was touched, and no sandbox/CLI fallback was available because the Vercel sandbox API is also unauthorized.
+
+**Disposition**
+- Database-side migration-principal separation: **PASS**.
+- Preview application runtime privilege boundary: **PASS**.
+- Vercel Preview `DIRECT_URL` wiring: **BLOCKED by Vercel authorization (HTTP 403)**.
+- No schema migration, user data change, upload, object storage, playback, publication, payment or provider capability was enabled.
+
