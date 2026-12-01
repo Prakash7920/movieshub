@@ -207,7 +207,7 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
 
-**Next single checkpoint:** Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification. Use disposable synthetic rows on phase-3-4-6-preview-connection, prove the app role can complete the intended application data operations, then clean up and verify canonical main is unchanged. No media transfer, storage provider, publication, Production or legacy OTT changes.
+**Next single checkpoint:** Phase 3.4.8 — Preview migration-owner workflow and schema-drift verification (rehearsal only). Compare the exact deployed Prisma schema/migrations with the isolated Preview branch using the owner credential only in an ephemeral operator environment; prove the runtime role cannot perform DDL or access migration history. Do not apply a migration or change Production.
 
 
 ## 10. Phase 3.4.5 — Preview-only creator-platform database connection readiness: PASS (inspection only)
@@ -277,4 +277,58 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 - No upload bytes, storage capability, playback, publication, user fixture, media provider, worker or payment configuration was enabled.
 
 **Phase 3.4.6 exit: PASS — branch-scoped Preview DB credentials, least-privilege access and live deployed Prisma connectivity verified. Production remains untouched.**
+
+
+## 12. Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification: PASS
+
+**Review date:** 2026-12-01 (Asia/Kolkata)
+
+**Target and source**
+- Git repository: Prakash7920/movieshub
+- Branch: rebuild/youtube-style-video-platform
+- Exact source commit used for the Prisma harness: 523dad226c77d2cb4aad73fc5d9ae392d22dd0c8
+- Neon project: curly-bread-04068700 (nexafilm-creator-platform)
+- Isolated Preview branch: phase-3-4-6-preview-connection / br-curly-flower-binbod1t
+- Parent canonical branch: main / br-frosty-band-bi0p30lr
+- Database: nexafilm
+- Runtime database role: nexafilm_app_preview
+
+**Method**
+- Started a disposable Vercel Sandbox in Singapore, cloned the exact GitHub commit, installed dependencies without running package install scripts, generated Prisma Client v5.22.0, and supplied only the branch-scoped Preview DATABASE_URL to the temporary session.
+- Executed a Prisma Client interactive transaction against the isolated Preview branch. This was an operator-side Prisma runtime harness, not a temporary public application endpoint and not a Production request.
+- Used only clearly labelled synthetic records with the stable fixture marker phase347-crud-20261201@nexafilm.invalid.
+
+**CRUD and relation evidence**
+- CREATE: inserted one synthetic User, its Profile, one owned Channel and one PRIVATE/DRAFT Video.
+- READ: loaded the User with its related Profile, Channel and Video and verified the relationships.
+- UPDATE: updated the User name, Profile display name, Channel name and Video title; re-read and verified every new value.
+- DELETE: deleted the synthetic User. Database cascade behaviour removed its Profile, Channel and Video.
+- Every assertion passed within the Prisma transaction. The transaction committed only after the full lifecycle had completed and the cascade-cleanup assertions returned zero rows.
+
+**Post-test cleanup and branch isolation**
+- Preview branch read-back: 0 matching User rows, 0 matching Profile rows, 0 matching Channel rows and 0 matching Video rows.
+- Canonical main read-back: the same four fixture counts are all zero.
+- The Preview branch remains a non-default child of canonical main; no branch reset, migration, rebase or merge was performed.
+- Canonical main migration-history read-back is unchanged: the two approved migrations retain their original SHA-256 checksums, finished timestamps and no rollback markers.
+- Preview branch migration-history read-back contains the same two finished migration records and checksums.
+- The restricted Preview role remains unable to read, insert, update or delete public._prisma_migrations; it also has no schema CREATE or table TRUNCATE permissions. It retains CRUD only on the 25 application tables.
+- The deployed branch-HEAD Preview endpoint returned HTTP 200 from /api/health with {"status":"ok","database":"ok"} after the role hardening.
+
+**Deployment evidence**
+- Vercel deployment: dpl_6HGzs3aNiMHPMmcsUugQ59MXn8MP
+- Preview URL: https://movieshub-5lu7ltue8-nexa-cead.vercel.app
+- Commit: 523dad226c77d2cb4aad73fc5d9ae392d22dd0c8
+- State: READY
+- Prisma Client generation, Next.js build, type/lint validation step and static page generation all completed successfully.
+- The disposable sandbox was stopped after the test; no persistent sandbox, public test route or fixture remained.
+
+**Scope exclusions**
+- No canonical main or Production data was written.
+- No migration was applied; no schema was changed.
+- No generic or Production environment variable was modified.
+- No upload bytes, object storage, signed capability, playback, publication, payments, provider resources or worker was enabled.
+- Legacy OTT/E2E/restore projects and databases remain untouched.
+- During temporary dependency installation, npm reported 3 dependency audit advisories (1 moderate and 2 high). No automatic dependency upgrade or unrelated remediation was performed in this checkpoint.
+
+**Phase 3.4.7 exit: PASS — Prisma CREATE/READ/UPDATE/DELETE and cascading cleanup verified on the isolated Preview branch; matching fixture counts are zero on Preview and canonical main remains unchanged.**
 
