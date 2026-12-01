@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff DESIGN PASS; metadata-only handoff implementation pending; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff DESIGN + implementation + CI PASS; live Preview reservation/reload/cancel verification pending; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -241,6 +241,18 @@ The design identifies the current code accurately: create reserves quota and ins
 **No implementation or infrastructure change in this checkpoint:** no code, Prisma schema/migration, database data, provider, bucket, secret, upload capability, bytes, worker, playback, publication, Production or PR merge was changed.
 
 **Next single task:** implement the metadata-only Creator Studio handoff and the server-side one-active-intent-per-draft guard, using the existing routes and schema. The UI must show `RESERVED` as “file not uploaded”, support cancellation/expiry, and persist the safe intent summary after reload. Do not issue capabilities or accept bytes; keep the hard byte-cap/provider proof and all later storage/worker/publication gates closed.
+
+**Phase 3 — Creator Draft → UploadIntent metadata-only handoff: implementation + CI PASS; live Preview interaction pending (2026-12-02).** The creator draft cards now expose a metadata-only reservation panel backed by the existing `POST /api/studio/uploads`, `GET /api/studio/uploads/[id]` and `DELETE /api/studio/uploads/[id]` routes. The panel reads only browser file name, size and reported MIME type, immediately clears the input and submits bounded JSON with an `Idempotency-Key`; it never sends a File object or file bytes. The server-rendered Studio page loads owner-scoped active reservation summaries using a safe projection that excludes internal storage/provider fields. Reload status uses the existing GET route; expiry settlement and cancellation use the already-tested lifecycle service.
+
+The create service now checks for an existing non-terminal intent on the same owner/video after idempotent replay and before quota reservation, within the existing SERIALIZABLE transaction. Different idempotency keys for one active draft return HTTP 409. Bounded transaction retries re-check the guard after serialization conflicts. Account quota concurrency tests use distinct drafts so the one-active-per-video invariant is independently tested.
+
+**Acceptance evidence — implementation commit `41d01e57e1dd35dcb4848fa06f2cce2cd6beb82d`:** GitHub Actions push [#46724113894](https://github.com/Prakash7920/movieshub/actions/runs/46724113894) and PR [#46724126570](https://github.com/Prakash7920/movieshub/actions/runs/46724126570) **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration deploy/status, unit tests (including sequential and five-way concurrent different-key same-draft tests, plus a static no-file-bytes test), TypeScript and Next.js production build all PASS. Vercel Preview [READY](https://vercel.com/nexa-cead/movieshub/6YjSD4nTPJ7GeJEN3D9w3sDBQaDm); branch URL [movieshub rebuild Preview](https://movieshub-git-rebuild-youtube-style-video-platform-nexa-cead.vercel.app/studio).
+
+**Current active verification:** in Preview, open the existing draft **Kanmani Song**, choose an MP4/MOV file in the new **Prepare upload** panel, and submit **Prepare upload (metadata only)**. This sends only file metadata. Confirm the reservation appears as **Reserved / file not uploaded**, reload Studio to confirm the reservation persists and status refreshes, then use **Cancel reservation** and confirm the state becomes **Cancelled** (or **Expired** if the expiry boundary has passed). The cancellation must release the reserved quota exactly once. Do not attempt a file upload; no storage capability or byte-transfer route exists in this checkpoint.
+
+**No Prisma schema/migration, database data, Vercel environment variable, storage provider/bucket/secret, upload capability, media worker, playback, publication, Production resource or PR merge changed.** CI writes were confined to disposable PostgreSQL and cleaned by tests. PR #20 remains open/unmerged; canonical main and Production remain untouched.
+
+**Phase 3 exit for this task:** implementation and CI PASS; Preview interaction/persistence verification remains pending. The next work must not begin until the user's Preview reservation/reload/cancel test is verified.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
