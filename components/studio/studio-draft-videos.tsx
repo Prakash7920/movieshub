@@ -24,7 +24,7 @@ type Props = {
 
 type CreateDraftResponse = {
   error?: string;
-  video?: StudioDraftVideo & { updatedAt?: string };
+  video?: Omit<StudioDraftVideo, "uploadIntent"> & { updatedAt?: string };
 };
 
 const fieldClassName =
