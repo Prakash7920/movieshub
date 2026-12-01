@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff DESIGN PASS; metadata-only handoff implementation pending; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -233,6 +233,14 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 **Preview interaction/persistence evidence — user-confirmed 2026-12-02:** The user completed channel setup, created one draft, refreshed Studio, and confirmed the saved item remained. Uploaded Preview screenshot shows **1** item in “Your private drafts”: **Kanmani Song**, with **Draft** and **Private** labels and category **Entertainment**. This verifies the creator-channel prerequisite and metadata-only draft list round trip in the isolated Preview environment. This user test created the channel and draft records in Preview only; it did not create any records in Production or canonical main.
 
 **Phase 3 Creator Studio checkpoint exit: PASS.** Next work must remain on the canonical Phase 3 roadmap and preserve the explicit NO-GO gates for media byte transfer, public storage, processing, playback and publication. The next bounded task is to design the creator-facing UploadIntent handoff from a private draft, without issuing upload credentials or accepting bytes until the storage/provider security gates are separately proven and approved. Production and canonical main remain untouched.
+
+**Creator Draft → UploadIntent handoff — DESIGN PASS (2026-12-02).** Added `docs/CREATOR_UPLOAD_HANDOFF_DESIGN.md` defining the creator-facing flow from an existing PRIVATE/DRAFT video to the existing metadata-only `POST /api/studio/uploads` endpoint, with owner-scoped status and cancellation via `GET/DELETE /api/studio/uploads/[id]`. The design maps the current request/response contract, idempotency, reservation/expiry behavior, error mapping, mobile UI, server-side draft/intent hydration, and safe recovery. It explicitly requires metadata-only file selection (name/size/MIME declaration only), same-key retry behavior, and an owner/video-scoped single-active-intent guard before UI release.
+
+The design identifies the current code accurately: create reserves quota and inserts a `RESERVED` intent but returns no storage key, provider reference or upload capability; status/cancel are owner-scoped; there is no intent collection endpoint, capability issuance, byte transfer, completion verifier, provider integration or worker/dispatcher. The current 4 GiB / 64 MiB / 3 active intents / 12 GiB daily / 24-hour values are admission defaults and remain provisional, not provider guarantees or approved open-beta policy.
+
+**No implementation or infrastructure change in this checkpoint:** no code, Prisma schema/migration, database data, provider, bucket, secret, upload capability, bytes, worker, playback, publication, Production or PR merge was changed.
+
+**Next single task:** implement the metadata-only Creator Studio handoff and the server-side one-active-intent-per-draft guard, using the existing routes and schema. The UI must show `RESERVED` as “file not uploaded”, support cancellation/expiry, and persist the safe intent summary after reload. Do not issue capabilities or accept bytes; keep the hard byte-cap/provider proof and all later storage/worker/publication gates closed.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
