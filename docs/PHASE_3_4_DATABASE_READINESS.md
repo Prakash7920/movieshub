@@ -376,3 +376,30 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.8 exit: PASS (read-only database-side migration-owner boundary and Preview-to-main schema-drift verification). Limitation retained: Prisma CLI status/diff was not executable in the available authorized runner. The elevated owner-role attributes are carried forward as a security-hardening item; no migration execution is authorized by this checkpoint.**
 
+## Preview migration-role hardening — BLOCKED (no database change)
+
+**Review date:** 2026-12-01 (Asia/Kolkata)
+
+**Target**
+- Neon project: curly-bread-04068700
+- Preview branch only: phase-3-4-6-preview-connection / br-curly-flower-binbod1t
+- Database: nexafilm
+- The canonical main branch was inspected read-only; no mutation was attempted there.
+
+**Finding**
+- The Preview database owner `nexafilm_owner` is a member of `neon_superuser`; the membership is granted by `cloud_admin`, has INHERIT and SET enabled, and does not grant ADMIN OPTION to `nexafilm_owner`.
+- The same role also has ADMIN OPTION over `nexafilm_app_preview`.
+- `nexafilm_app_preview` itself remains least-privileged: no CREATEROLE, CREATEDB, REPLICATION or BYPASSRLS; no CREATE on schema public; no privileges on `public._prisma_migrations`.
+- Neon documents that Console/API-created roles receive `neon_superuser` membership, while roles created using SQL do not automatically receive it. See [Neon role management](https://neon.com/docs/manage/roles) and [Neon database object ownership transfer](https://neon.com/docs/manage/databases#transfer-database-table-ownership-between-roles).
+
+**Attempt and result**
+- A single transaction was attempted on the Preview branch to revoke the unnecessary app-role membership, revoke `neon_superuser`, and remove the owner role's CREATEROLE/CREATEDB/REPLICATION/BYPASSRLS attributes.
+- Neon rejected the `REVOKE neon_superuser FROM nexafilm_owner` statement: permission denied; only roles with ADMIN OPTION on `neon_superuser` may revoke that membership.
+- The transaction failed atomically and rolled back. A subsequent read-back confirmed that no membership or role-attribute change was applied.
+- Preview migration history still contains the same two finished migrations and checksums. Canonical main retains the same role memberships and migration history as before.
+
+**Disposition**
+- Hardening is BLOCKED; it is not marked PASS. Changing only the direct role attributes would be cosmetic because the inherited `neon_superuser` membership still provides an administrative path through SET ROLE.
+- The safe route is a separately provisioned SQL-created migration login plus a NOLOGIN ownership group, following Neon’s documented group-role ownership-transfer method. That requires transferring the relevant table/type ownership and default privileges, then wiring only the Preview migration connection. It was not attempted in this task.
+- No Production setting, environment variable, role, migration, schema, or data was changed. No application role privileges were changed.
+
