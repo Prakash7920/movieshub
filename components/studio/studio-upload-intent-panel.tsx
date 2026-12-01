@@ -80,6 +80,11 @@ function stateLabel(
     studioIntentStateReceived: string;
     studioIntentStateVerifying: string;
     studioIntentStateQueued: string;
+    studioIntentStateCompleted: string;
+    studioIntentStateCancelled: string;
+    studioIntentStateExpired: string;
+    studioIntentStateRejected: string;
+    studioIntentStateFailed: string;
   },
 ): string {
   const labels: Partial<Record<StudioUploadIntentState, string>> = {
@@ -88,6 +93,11 @@ function stateLabel(
     RECEIVED: t.studioIntentStateReceived,
     VERIFYING: t.studioIntentStateVerifying,
     QUEUED: t.studioIntentStateQueued,
+    COMPLETED: t.studioIntentStateCompleted,
+    CANCELLED: t.studioIntentStateCancelled,
+    EXPIRED: t.studioIntentStateExpired,
+    REJECTED: t.studioIntentStateRejected,
+    FAILED: t.studioIntentStateFailed,
   };
   return labels[state] ?? state;
 }
@@ -303,6 +313,12 @@ export function StudioUploadIntentPanel({ videoId, initialIntent }: Props) {
           </div>
           {intent.state === "RESERVED" ? (
             <p className="mt-3 text-sm leading-6 text-sky-100">{t.studioReservationReserved}</p>
+          ) : null}
+          {intent.state === "EXPIRED" ? (
+            <p className="mt-3 text-sm leading-6 text-gray-300">{t.studioReservationExpired}</p>
+          ) : null}
+          {intent.state === "CANCELLED" ? (
+            <p className="mt-3 text-sm leading-6 text-gray-300">{t.studioReservationCancelled}</p>
           ) : null}
           <p className="mt-2 text-xs leading-5 text-gray-400">{t.studioReservationNotUploaded}</p>
           <div className="mt-4 flex flex-wrap gap-2">
