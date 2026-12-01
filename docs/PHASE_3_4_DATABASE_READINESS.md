@@ -252,8 +252,8 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 - Created nexafilm_app_preview on branch br-curly-flower-binbod1t, scoped to database nexafilm and schema public, with read_write access.
 - Role connection test returned current_user = nexafilm_app_preview on nexafilm.
-- Privilege audit across all 26 public tables: 26/26 SELECT, 26/26 INSERT, 26/26 UPDATE and 26/26 DELETE.
-- Privilege audit confirmed 0/26 TRUNCATE privileges and public schema CREATE privilege is false. The role is not an owner/admin role and cannot perform schema DDL.
+- Privilege audit across the 25 application tables: 25/25 SELECT, 25/25 INSERT, 25/25 UPDATE and 25/25 DELETE. The app role has no SELECT, INSERT, UPDATE or DELETE privilege on public._prisma_migrations.
+- Privilege audit confirmed 0/25 TRUNCATE privileges, no privileges on public._prisma_migrations, and public schema CREATE privilege is false. The role is not an owner/admin role and cannot perform schema DDL.
 - No test rows or application records were written during this role audit.
 
 ### Vercel Preview-only configuration
