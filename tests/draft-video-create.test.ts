@@ -179,7 +179,7 @@ test("draft video API requires authentication, same origin and strict payloads",
   assert.equal((await makeHandler(async () => ({ user: { id: "owner" } }))(
     validRequest({ ...baseHeaders, origin: "https://attacker.example" }, body),
   )).status, 403);
-  assert.equal((await makeHandler(async () => ({ user: { id: "owner" }))(
+  assert.equal((await makeHandler(async () => ({ user: { id: "owner" } }))(
     validRequest(baseHeaders, { ...body, visibility: "PUBLIC" }),
   )).status, 400);
   assert.equal(serviceCalls, 0);
