@@ -332,3 +332,47 @@ Composite foreign keys enforce that the intent's channel belongs to its owner, t
 
 **Phase 3.4.7 exit: PASS — Prisma CREATE/READ/UPDATE/DELETE and cascading cleanup verified on the isolated Preview branch; matching fixture counts are zero on Preview and canonical main remains unchanged.**
 
+## 13. Phase 3.4.8 — Preview migration-owner and schema-drift rehearsal: PASS (database-side, read-only)
+
+**Review date:** 2026-12-01 (Asia/Kolkata)
+
+**Target and source**
+- Git repository: Prakash7920/movieshub
+- Rebuild branch: rebuild/youtube-style-video-platform
+- Branch HEAD reviewed: 3836331656b9d634fb287824bd44bdfbe7155a18
+- Neon project: curly-bread-04068700 (nexafilm-creator-platform)
+- Preview branch: phase-3-4-6-preview-connection / br-curly-flower-binbod1t
+- Parent/default branch: main / br-frosty-band-bi0p30lr
+- Database: nexafilm
+- Both branches were READY; Preview remained a non-default child of main. Preview branch metadata reported written_data_bytes = 0 at inspection.
+
+**Migration history and source integrity**
+- Read-only inspection of public._prisma_migrations returned exactly two records on both Preview and main.
+- Both migrations are finished, have no rolled_back_at timestamp, and have identical names/checksums across branches:
+  - 20261129010000_video_platform_init — 462dbe76745af4c44ab9bb4f1ae87046779c0cef06c238690dac504b9f7eb826
+  - 20261129120000_upload_intent_persistence — 690628eef32d1cf2b92c8437aa307d5de03cb88fd10932019410d96b4db53b9d
+- SHA-256 was recomputed from the two migration.sql files fetched from the exact rebuild branch. Both calculated hashes exactly matched the database records and the expected source checksums.
+
+**Schema drift comparison**
+- Neon branch-to-parent schema comparison was run for the Preview database against its parent main branch.
+- Both branches expose 26 public base tables and zero views. The catalog tree contains the same table and index names on both branches.
+- The comparison diff contains only the intended ACL/default-privilege entries for nexafilm_app_preview: public schema USAGE, CRUD grants on the 25 application tables, and owner-scoped default grants for application tables/sequences.
+- No table, column, index, constraint, enum or other structural DDL difference was reported between Preview and main. The Preview-only grants are permission differences, not schema drift.
+
+**Migration-owner and runtime-role boundary**
+- nexafilm_app_preview: SUPERUSER, CREATEROLE, CREATEDB, REPLICATION and BYPASSRLS are all false. It has public schema USAGE but no schema CREATE. It has no SELECT, INSERT, UPDATE or DELETE privilege on public._prisma_migrations.
+- nexafilm_owner owns all 26 public tables, has public schema USAGE/CREATE, and can read and modify migration metadata. This confirms the database-side owner boundary needed for controlled migrations.
+- Security note: nexafilm_owner also has CREATEROLE, CREATEDB, REPLICATION and BYPASSRLS attributes (SUPERUSER is false). This is broader than a typical narrowly scoped migration principal. Keep it strictly out of application runtime configuration and use it only for separately approved, controlled operator work. No role attributes were changed in this checkpoint.
+
+**Executor limitation**
+- A temporary Vercel Sandbox request for the CLI rehearsal was rejected by the Vercel API with HTTP 403 (not authorized). The local execution environment had no Vercel, Prisma or PostgreSQL CLI and no outbound DNS/network access. Therefore, Prisma CLI commands such as prisma migrate status and prisma migrate diff were NOT run, and this record does not claim a CLI pass.
+- The database-side equivalent checks were completed using read-only Neon catalog/schema comparisons and exact source-file checksum verification. No owner connection string was added to a Vercel project environment; no sandbox session was created.
+
+**Scope exclusions**
+- All SQL statements in this checkpoint were SELECT/catalog inspections. No migration was applied, no schema/data/role change was made, and no branch reset or merge was performed.
+- Canonical main was queried read-only. No Production deployment setting or environment variable was changed.
+- No uploads, object storage, playback, publication, payments, media provider or worker capability was enabled.
+- Latest documentation HEAD deployment: dpl_GP5WKHhR7a1uDd7Q3p13K8uhcoSA — READY at https://movieshub-k1hlueepq-nexa-cead.vercel.app.
+
+**Phase 3.4.8 exit: PASS (read-only database-side migration-owner boundary and Preview-to-main schema-drift verification). Limitation retained: Prisma CLI status/diff was not executable in the available authorized runner. The elevated owner-role attributes are carried forward as a security-hardening item; no migration execution is authorized by this checkpoint.**
+
