@@ -8,6 +8,9 @@ import {
 } from "../lib/uploads/create-upload-intent";
 import { makeCreateUploadIntentHandler } from "../lib/uploads/create-upload-intent-handler";
 import { UPLOAD_POLICY_V1 } from "../lib/uploads/upload-policy";
+import { cancelUploadIntentForUser, getUploadIntentStatusForUser } from "../lib/uploads/upload-intent-lifecycle";
+import { makeUploadIntentLifecycleHandlers } from "../lib/uploads/upload-intent-lifecycle-handler";
+import type { UploadIntentLifecycleResult } from "../lib/uploads/upload-intent-lifecycle";
 import type { CreateUploadIntentInput } from "../lib/validations/upload-intent";
 
 const runDatabaseTests = process.env.NEXAFILM_UPLOAD_DB_TESTS === "true";
@@ -58,6 +61,10 @@ async function createFixture(options: { verified?: boolean; banned?: boolean; ch
     channelId,
     videoId,
     cleanup: async () => {
+      const createdIntents = await prisma.uploadIntent.findMany({ where: { ownerUserId: ownerId }, select: { id: true } });
+      await prisma.outboxEvent.deleteMany({
+        where: { aggregateType: "UploadIntent", aggregateId: { in: createdIntents.map((intent) => intent.id) } },
+      });
       await prisma.uploadQuotaReservation.deleteMany({ where: { ownerUserId: ownerId } });
       await prisma.uploadIntent.deleteMany({ where: { ownerUserId: ownerId } });
       await prisma.uploadQuotaWindow.deleteMany({ where: { ownerUserId: ownerId } });
@@ -324,3 +331,241 @@ test("UploadIntent API rejects anonymous and cross-origin requests before servic
   assert.equal((await handler(makeRequest("https://attacker.example"))).status, 403);
   assert.equal(called, false);
 });
+
+test("UploadIntent lifecycle: PostgreSQL owner status, cancellation, expiry and exactly-once settlement", { skip: !runDatabaseTests }, async (t) => {
+  await t.test("owner cancellation releases reservation, original quota window and active intent exactly once", async () => {
+    const f = await createFixture();
+    try {
+      const created = await createUploadIntentForUser(f.ownerId, input(f.videoId, 7000), idempotencyKey(randomUUID()), prisma);
+      assert.equal(created.ok, true);
+      if (!created.ok) return;
+      const cancelled = await cancelUploadIntentForUser(f.ownerId, created.intent.id, prisma);
+      assert.equal(cancelled.ok && cancelled.changed, true);
+      if (!cancelled.ok) return;
+      assert.equal(cancelled.intent.state, "CANCELLED");
+      assert.ok(cancelled.intent.cancelledAt);
+      const reservation = await prisma.uploadQuotaReservation.findUnique({
+        where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: f.ownerId } },
+      });
+      assert.equal(reservation?.state, "RELEASED");
+      assert.ok(reservation?.releasedAt);
+      const window = await prisma.uploadQuotaWindow.findUnique({
+        where: { ownerUserId_windowStart: { ownerUserId: f.ownerId, windowStart: utcWindow().windowStart } },
+      });
+      assert.equal(window?.reservedBytes, 0n);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 0);
+      assert.equal(usage?.activeTransferCount, 0);
+      assert.equal(await prisma.adminAuditLog.count({
+        where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_CANCELLED", resourceId: created.intent.id },
+      }), 1);
+      assert.equal(await prisma.outboxEvent.count({
+        where: { aggregateType: "UploadIntent", aggregateId: created.intent.id, eventType: "UPLOAD_INTENT_CLEANUP_REQUESTED" },
+      }), 1);
+
+      const repeated = await cancelUploadIntentForUser(f.ownerId, created.intent.id, prisma);
+      assert.equal(repeated.ok && repeated.changed, false);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { uploadIntentId: created.intent.id, state: "RELEASED" } }), 1);
+      assert.equal(await prisma.adminAuditLog.count({ where: { resourceId: created.intent.id, action: "UPLOAD_INTENT_CANCELLED" } }), 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("status expires RESERVED, ISSUED and RECEIVED intents and releases the original reservation", async () => {
+    for (const state of ["RESERVED", "ISSUED", "RECEIVED"] as const) {
+      const f = await createFixture();
+      try {
+        const created = await createUploadIntentForUser(f.ownerId, input(f.videoId, 11000), idempotencyKey(randomUUID()), prisma);
+        assert.equal(created.ok, true);
+        if (!created.ok) continue;
+        await prisma.uploadIntent.update({
+          where: { id: created.intent.id },
+          data: { state, expiresAt: new Date(Date.now() - 60_000) },
+        });
+        const result = await getUploadIntentStatusForUser(f.ownerId, created.intent.id, prisma);
+        assert.equal(result.ok && result.changed, true);
+        if (!result.ok) continue;
+        assert.equal(result.intent.state, "EXPIRED");
+        const reservation = await prisma.uploadQuotaReservation.findUnique({
+          where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: f.ownerId } },
+        });
+        assert.equal(reservation?.state, "RELEASED");
+        const window = await prisma.uploadQuotaWindow.findUnique({
+          where: { ownerUserId_windowStart: { ownerUserId: f.ownerId, windowStart: utcWindow().windowStart } },
+        });
+        assert.equal(window?.reservedBytes, 0n);
+        const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+        assert.equal(usage?.activeIntentCount, 0);
+        assert.equal(await prisma.adminAuditLog.count({
+          where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_EXPIRED", resourceId: created.intent.id },
+        }), 1);
+        assert.equal(await prisma.outboxEvent.count({
+          where: { aggregateId: created.intent.id, eventType: "UPLOAD_INTENT_CLEANUP_REQUESTED" },
+        }), 1);
+      } finally {
+        await f.cleanup();
+      }
+    }
+  });
+
+  await t.test("cross-owner status and cancellation return not-found without touching owner ledger", async () => {
+    const owner = await createFixture();
+    const other = await createFixture();
+    try {
+      const created = await createUploadIntentForUser(owner.ownerId, input(owner.videoId, 12000), idempotencyKey(randomUUID()), prisma);
+      assert.equal(created.ok, true);
+      if (!created.ok) return;
+      assert.deepEqual(await getUploadIntentStatusForUser(other.ownerId, created.intent.id, prisma), { ok: false, reason: "intent_not_found" });
+      assert.deepEqual(await cancelUploadIntentForUser(other.ownerId, created.intent.id, prisma), { ok: false, reason: "intent_not_found" });
+      const reservation = await prisma.uploadQuotaReservation.findUnique({
+        where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: owner.ownerId } },
+      });
+      assert.equal(reservation?.state, "RESERVED");
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: owner.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+      assert.equal(await prisma.outboxEvent.count({ where: { aggregateId: created.intent.id } }), 0);
+    } finally {
+      await Promise.all([owner.cleanup(), other.cleanup()]);
+    }
+  });
+
+  await t.test("unexpired RECEIVED intent cannot be cancelled by the normal owner endpoint", async () => {
+    const f = await createFixture();
+    try {
+      const created = await createUploadIntentForUser(f.ownerId, input(f.videoId, 13000), idempotencyKey(randomUUID()), prisma);
+      assert.equal(created.ok, true);
+      if (!created.ok) return;
+      await prisma.uploadIntent.update({ where: { id: created.intent.id }, data: { state: "RECEIVED" } });
+      assert.deepEqual(await cancelUploadIntentForUser(f.ownerId, created.intent.id, prisma), { ok: false, reason: "not_cancellable" });
+      const reservation = await prisma.uploadQuotaReservation.findUnique({
+        where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: f.ownerId } },
+      });
+      assert.equal(reservation?.state, "RESERVED");
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+      assert.equal(await prisma.outboxEvent.count({ where: { aggregateId: created.intent.id } }), 0);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("concurrent status-expiry and DELETE settlement produce one terminal release", async () => {
+    const f = await createFixture();
+    try {
+      const created = await createUploadIntentForUser(f.ownerId, input(f.videoId, 14000), idempotencyKey(randomUUID()), prisma);
+      assert.equal(created.ok, true);
+      if (!created.ok) return;
+      await prisma.uploadIntent.update({
+        where: { id: created.intent.id },
+        data: { state: "ISSUED", expiresAt: new Date(Date.now() - 60_000) },
+      });
+      const [status, cancel] = await Promise.all([
+        getUploadIntentStatusForUser(f.ownerId, created.intent.id, prisma),
+        cancelUploadIntentForUser(f.ownerId, created.intent.id, prisma),
+      ]);
+      assert.equal(status.ok, true);
+      assert.equal(cancel.ok, true);
+      const current = await prisma.uploadIntent.findUnique({ where: { id: created.intent.id }, select: { state: true } });
+      assert.equal(current?.state, "EXPIRED");
+      const reservation = await prisma.uploadQuotaReservation.findUnique({
+        where: { uploadIntentId_ownerUserId: { uploadIntentId: created.intent.id, ownerUserId: f.ownerId } },
+      });
+      assert.equal(reservation?.state, "RELEASED");
+      const window = await prisma.uploadQuotaWindow.findUnique({
+        where: { ownerUserId_windowStart: { ownerUserId: f.ownerId, windowStart: utcWindow().windowStart } },
+      });
+      assert.equal(window?.reservedBytes, 0n);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 0);
+      assert.equal(await prisma.adminAuditLog.count({ where: { resourceId: created.intent.id, action: "UPLOAD_INTENT_EXPIRED" } }), 1);
+      assert.equal(await prisma.adminAuditLog.count({ where: { resourceId: created.intent.id, action: "UPLOAD_INTENT_CANCELLED" } }), 0);
+      assert.equal(await prisma.outboxEvent.count({ where: { aggregateId: created.intent.id, eventType: "UPLOAD_INTENT_CLEANUP_REQUESTED" } }), 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("banned and unverified actors cannot inspect or cancel another owner's intent", async () => {
+    const owner = await createFixture();
+    const banned = await createFixture({ banned: true });
+    const unverified = await createFixture({ verified: false });
+    try {
+      const created = await createUploadIntentForUser(owner.ownerId, input(owner.videoId, 15000), idempotencyKey(randomUUID()), prisma);
+      assert.equal(created.ok, true);
+      if (!created.ok) return;
+      assert.deepEqual(await getUploadIntentStatusForUser(banned.ownerId, created.intent.id, prisma), { ok: false, reason: "account_banned" });
+      assert.deepEqual(await cancelUploadIntentForUser(unverified.ownerId, created.intent.id, prisma), { ok: false, reason: "email_not_verified" });
+    } finally {
+      await Promise.all([owner.cleanup(), banned.cleanup(), unverified.cleanup()]);
+    }
+  });
+});
+
+test("UploadIntent lifecycle API returns a safe status projection and supports idempotent DELETE responses", async () => {
+  const id = "c123456789012345678901234";
+  const fakeIntent = {
+    id,
+    channelId: "channel-internal",
+    videoId: "c223456789012345678901234",
+    declaredBytes: 4096n,
+    declaredMimeType: "video/mp4",
+    displayFilename: "safe.mp4",
+    policyVersion: UPLOAD_POLICY_V1.version,
+    state: "CANCELLED",
+    expectedPartCount: 1,
+    expiresAt: new Date("2026-12-01T00:00:00.000Z"),
+    createdAt: new Date("2026-11-30T00:00:00.000Z"),
+    updatedAt: new Date("2026-11-30T01:00:00.000Z"),
+    cancelledAt: new Date("2026-11-30T01:00:00.000Z"),
+  };
+  let cancelCalls = 0;
+  const handler = makeUploadIntentLifecycleHandlers({
+    getSession: async () => ({ user: { id: "owner-1" } }),
+    rateLimit: async () => ({ allowed: true, limit: 100, remaining: 99, retryAfterSeconds: 60 }),
+    getStatus: async () => ({ ok: true, changed: false, intent: fakeIntent } as UploadIntentLifecycleResult),
+    cancel: async () => {
+      cancelCalls += 1;
+      return { ok: true, changed: cancelCalls === 1, intent: fakeIntent } as UploadIntentLifecycleResult;
+    },
+  });
+  const context = { params: Promise.resolve({ id }) };
+  const getResponse = await handler.GET(new Request(`https://nexafilm.example/api/studio/uploads/${id}`), context);
+  assert.equal(getResponse.status, 200);
+  assert.equal(getResponse.headers.get("cache-control"), "private, no-store, max-age=0");
+  const getBody = await getResponse.json() as { uploadIntent: Record<string, unknown> };
+  assert.equal(getBody.uploadIntent.state, "CANCELLED");
+  for (const forbidden of ["channelId", "storageObjectKey", "providerUploadId", "sourceSha256", "objectVersion", "capabilityExpiresAt"]) {
+    assert.equal(forbidden in getBody.uploadIntent, false, forbidden);
+  }
+  const deleteRequest = () => new Request(`https://nexafilm.example/api/studio/uploads/${id}`, {
+    method: "DELETE",
+    headers: { origin: "https://nexafilm.example", "x-real-ip": "192.0.2.9" },
+  });
+  const first = await handler.DELETE(deleteRequest(), context);
+  const repeated = await handler.DELETE(deleteRequest(), context);
+  assert.equal(first.status, 200);
+  assert.equal(repeated.status, 200);
+  assert.equal(cancelCalls, 2);
+});
+
+test("UploadIntent lifecycle API requires authentication and same-origin DELETE", async () => {
+  const id = "c123456789012345678901234";
+  let serviceCalls = 0;
+  const handler = makeUploadIntentLifecycleHandlers({
+    getSession: async () => null,
+    rateLimit: async () => ({ allowed: true, limit: 10, remaining: 9, retryAfterSeconds: 60 }),
+    getStatus: async () => { serviceCalls += 1; throw new Error("must not run"); },
+    cancel: async () => { serviceCalls += 1; throw new Error("must not run"); },
+  });
+  const context = { params: Promise.resolve({ id }) };
+  const getResponse = await handler.GET(new Request(`https://nexafilm.example/api/studio/uploads/${id}`), context);
+  assert.equal(getResponse.status, 401);
+  const foreignDelete = new Request(`https://nexafilm.example/api/studio/uploads/${id}`, {
+    method: "DELETE",
+    headers: { origin: "https://attacker.example" },
+  });
+  assert.equal((await handler.DELETE(foreignDelete, context)).status, 403);
+  assert.equal(serviceCalls, 0);
+});
+
