@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-01 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1 PASS; Phase 3.4.2 schema + migration applied to approved main/nexafilm database and verified PASS; Phase 3.4.3 metadata-only UploadIntent creation PASS; Phase 3.4.4 owner-scoped status/cancellation/expiry settlement PASS; Phase 3.4.5 next**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.7 PASS; Preview-only creator-platform Prisma connection and CRUD/branch-isolation verified; Production untouched**
 
 ## Product goal
 
@@ -104,7 +104,7 @@ Build a reliable video community where viewers discover content and creators own
 
 ## Phase 3 — Creator Studio and safe upload lifecycle
 
-**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1 baseline migration PASS; Phase 3.4.2 persistence schema + migration applied and verified on approved main/nexafilm PASS; Phase 3.4.3 metadata-only intent creation next.**
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1–3.4.7 PASS; no storage provider or byte-transfer capability enabled.**
 
 - Creator Studio dashboard and staged upload experience.
 - Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
@@ -205,7 +205,14 @@ See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration e
 
 **Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
 
-**Next single checkpoint — Phase 3.4.5: Preview-only creator-platform database connection readiness.** Inspect the current Vercel Preview environment and Neon connection requirements; do not set or modify Preview `DATABASE_URL` / `DIRECT_URL` until the user separately approves the exact Preview-only variable changes. Production stays untouched.
+
+**Phase 3.4.5 — Preview-only creator-platform database connection readiness: PASS (inspection only).** The intended creator-platform Git branch, canonical Neon target and missing Preview-specific wiring were confirmed without modifying configuration.
+
+**Phase 3.4.6 — Preview-only creator-platform database connection: PASS.** Created isolated Neon child branch `phase-3-4-6-preview-connection`, provisioned `nexafilm_app_preview`, configured branch-specific Preview `DATABASE_URL` and restricted `DIRECT_URL`, deployed the creator-platform branch and verified the live Prisma health endpoint. The runtime role has CRUD on application tables only, no migration-history access, no schema CREATE and no TRUNCATE. Production remained untouched.
+
+**Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification: PASS.** Prisma Client generated from the exact creator-platform branch commit. Synthetic User/Profile/Channel/Video records passed create/read/update/delete and cascade cleanup in an isolated operator sandbox. All matching fixture counts are zero on both Preview and canonical main; main migration checksums remain unchanged. The disposable sandbox was stopped. No schema migration, storage, byte transfer, playback or publication was enabled. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
+
+**Next single checkpoint — Phase 3.4.8: Preview migration-owner workflow and schema-drift verification (rehearsal only).** Compare the committed Prisma schema/migration chain with the isolated Preview branch using owner credentials only in an ephemeral operator environment. Verify the runtime role cannot perform DDL or access migration history. Do not apply a migration or change Production.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
