@@ -214,7 +214,7 @@ export async function getUploadIntentStatusForUser(
           changed = await transitionAndSettle(tx, ownerUserId, intent, "EXPIRED", now);
         }
 
-        const current = changed
+        const current = shouldExpire
           ? await findCurrentProjection(tx, ownerUserId, intentId)
           : intent;
         if (!current) return { ok: false as const, reason: "intent_not_found" as const };
@@ -247,11 +247,14 @@ export async function cancelUploadIntentForUser(
         if (["CANCELLED", "EXPIRED", "COMPLETED", "REJECTED", "FAILED"].includes(intent.state)) {
           return { ok: true as const, changed: false, intent };
         }
-        if (!["RESERVED", "ISSUED"].includes(intent.state)) {
+
+        const expiredState = intent.expiresAt <= now &&
+          ["RESERVED", "ISSUED", "RECEIVED"].includes(intent.state);
+        if (!expiredState && !["RESERVED", "ISSUED"].includes(intent.state)) {
           return { ok: false as const, reason: "not_cancellable" as const };
         }
 
-        const terminalState: LifecycleState = intent.expiresAt <= now ? "EXPIRED" : "CANCELLED";
+        const terminalState: LifecycleState = expiredState ? "EXPIRED" : "CANCELLED";
         const changed = await transitionAndSettle(tx, ownerUserId, intent, terminalState, now);
         if (!changed) {
           const current = await findCurrentProjection(tx, ownerUserId, intentId);
