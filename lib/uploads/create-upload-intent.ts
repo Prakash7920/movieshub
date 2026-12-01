@@ -300,6 +300,25 @@ export async function createUploadIntentForUser(
 
       if (error instanceof UploadAdmissionRaceError || code === "P2034" || code === "P2002") {
         if (attempt < 7) continue;
+
+        // A concurrent request may have committed the same draft's reservation
+        // while this transaction exhausted its bounded Serializable retries.
+        // Return the stable draft-conflict result rather than a misleading generic
+        // capacity race when that reservation now exists.
+        try {
+          const activeVideoIntent = await database.uploadIntent.findFirst({
+            where: {
+              ownerUserId,
+              videoId: input.videoId,
+              state: { in: ["RESERVED", "ISSUED", "RECEIVED", "VERIFYING", "QUEUED"] },
+            },
+            select: { id: true },
+          });
+          if (activeVideoIntent) return { ok: false, reason: "video_intent_exists" };
+        } catch {
+          return { ok: false, reason: "internal_error" };
+        }
+
         return { ok: false, reason: "capacity_race" };
       }
       return { ok: false, reason: "internal_error" };
