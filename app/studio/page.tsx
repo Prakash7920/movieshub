@@ -45,6 +45,7 @@ export default async function StudioPage() {
           createdAt: true,
           uploadIntents: {
             where: {
+              ownerUserId: sessionUser.id,
               state: { in: ["RESERVED", "ISSUED", "RECEIVED", "VERIFYING", "QUEUED"] },
             },
             orderBy: { createdAt: "desc" },
