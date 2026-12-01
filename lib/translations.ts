@@ -224,6 +224,11 @@ const translations = {
     studioIntentStateReceived: "Received",
     studioIntentStateVerifying: "Verifying",
     studioIntentStateQueued: "Queued",
+    studioIntentStateCompleted: "Completed",
+    studioIntentStateCancelled: "Cancelled",
+    studioIntentStateExpired: "Expired",
+    studioIntentStateRejected: "Rejected",
+    studioIntentStateFailed: "Failed",
   },
   ta: {
     login: "உள்நுழை",
@@ -443,6 +448,11 @@ const translations = {
     studioIntentStateReceived: "பெறப்பட்டது",
     studioIntentStateVerifying: "சரிபார்க்கப்படுகிறது",
     studioIntentStateQueued: "வரிசையில் உள்ளது",
+    studioIntentStateCompleted: "முடிந்தது",
+    studioIntentStateCancelled: "ரத்து செய்யப்பட்டது",
+    studioIntentStateExpired: "காலாவதியானது",
+    studioIntentStateRejected: "நிராகரிக்கப்பட்டது",
+    studioIntentStateFailed: "தோல்வியடைந்தது",
   },
 };
 
