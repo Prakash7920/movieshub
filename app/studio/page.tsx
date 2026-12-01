@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
 import { LocalizedText } from "@/components/i18n/localized-text";
 import { ChannelProfileSettingsForm } from "@/components/studio/channel-profile-settings-form";
+import { CreateChannelForm } from "@/components/studio/create-channel-form";
 import { StudioDraftVideos, type StudioDraftVideo } from "@/components/studio/studio-draft-videos";
 
 export const dynamic = "force-dynamic";
@@ -119,9 +120,7 @@ export default async function StudioPage() {
           <p className="mt-3 text-sm leading-6 text-gray-400">
             <LocalizedText k="studioNoChannelDescription" />
           </p>
-          <Link href="/account/settings" className="mt-5 inline-flex items-center rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white hover:border-lime-300/50">
-            <LocalizedText k="openAccountSettings" />
-          </Link>
+          <CreateChannelForm />
         </section>
       )}
     </main>
