@@ -170,6 +170,59 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
     }
   });
 
+  await t.test("different idempotency keys cannot reserve the same draft twice", async () => {
+    const f = await createFixture();
+    try {
+      const first = await createUploadIntentForUser(
+        f.ownerId,
+        input(f.videoId, 4096),
+        idempotencyKey(randomUUID()),
+        prisma,
+      );
+      assert.equal(first.ok, true);
+      const second = await createUploadIntentForUser(
+        f.ownerId,
+        input(f.videoId, 4096),
+        idempotencyKey(randomUUID()),
+        prisma,
+      );
+      assert.deepEqual(second, { ok: false, reason: "video_intent_exists" });
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId, videoId: f.videoId } }), 1);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), 1);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  await t.test("concurrent different-key requests for one draft create exactly one active intent", async () => {
+    const f = await createFixture();
+    try {
+      const results = await Promise.all(Array.from({ length: 5 }, () =>
+        createUploadIntentForUser(
+          f.ownerId,
+          input(f.videoId, 8192),
+          idempotencyKey(randomUUID()),
+          prisma,
+        ),
+      ));
+      assert.equal(results.filter((result) => result.ok).length, 1);
+      assert.equal(
+        results.filter((result) => !result.ok && result.reason === "video_intent_exists").length,
+        4,
+        JSON.stringify(results.map((result) => result.ok ? "created" : result.reason)),
+      );
+      assert.equal(await prisma.uploadIntent.count({ where: { ownerUserId: f.ownerId, videoId: f.videoId } }), 1);
+      assert.equal(await prisma.uploadQuotaReservation.count({ where: { ownerUserId: f.ownerId } }), 1);
+      assert.equal(await prisma.adminAuditLog.count({ where: { actorUserId: f.ownerId, action: "UPLOAD_INTENT_CREATED" } }), 1);
+      const usage = await prisma.uploadAccountUsage.findUnique({ where: { ownerUserId: f.ownerId } });
+      assert.equal(usage?.activeIntentCount, 1);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
   await t.test("cross-owner video/channel binding, unverified, banned and inactive channel are denied without writes", async () => {
     const owner = await createFixture();
     const other = await createFixture();
@@ -236,8 +289,24 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
   await t.test("concurrent requests cannot exceed the three-intent account limit", async () => {
     const f = await createFixture();
     try {
+      const videoIds = [f.videoId];
+      for (let index = 1; index < 5; index += 1) {
+        const suffix = randomUUID().replace(/-/g, "");
+        const videoId = `upload-test-video-${suffix}`;
+        await prisma.video.create({
+          data: {
+            id: videoId,
+            channelId: f.channelId,
+            title: `Upload concurrency draft ${index}`,
+            description: "Distinct private draft for account-level quota concurrency testing.",
+            status: "DRAFT",
+            visibility: "PRIVATE",
+          },
+        });
+        videoIds.push(videoId);
+      }
       const results = await Promise.all(Array.from({ length: 5 }, (_, index) =>
-        createUploadIntentForUser(f.ownerId, input(f.videoId, 1024 + index), idempotencyKey(randomUUID()), prisma),
+        createUploadIntentForUser(f.ownerId, input(videoIds[index], 1024 + index), idempotencyKey(randomUUID()), prisma),
       ));
       assert.equal(results.filter((result) => result.ok).length, UPLOAD_POLICY_V1.maxActiveIntents);
       assert.equal(results.every((result) => result.ok || result.reason === "active_intents_limit" || result.reason === "capacity_race"), true);
@@ -330,6 +399,32 @@ test("UploadIntent API rejects anonymous and cross-origin requests before servic
   assert.equal((await handler(makeRequest("https://nexafilm.example"))).status, 401);
   assert.equal((await handler(makeRequest("https://attacker.example"))).status, 403);
   assert.equal(called, false);
+});
+
+test("UploadIntent API maps an existing active draft reservation to a safe 409", async () => {
+  const handler = makeCreateUploadIntentHandler({
+    getSession: async () => ({ user: { id: "owner-1" } }),
+    rateLimit: async () => ({ allowed: true, limit: 10, remaining: 9, retryAfterSeconds: 60 }),
+    createUploadIntent: async () => ({ ok: false, reason: "video_intent_exists" }),
+  });
+  const response = await handler(new Request("https://nexafilm.example/api/studio/uploads", {
+    method: "POST",
+    headers: {
+      origin: "https://nexafilm.example",
+      "content-type": "application/json",
+      "idempotency-key": idempotencyKey("active-video-conflict"),
+    },
+    body: JSON.stringify({
+      videoId: "c123456789012345678901234",
+      declaredBytes: 4096,
+      declaredMimeType: "video/mp4",
+      displayFilename: "safe.mp4",
+    }),
+  }));
+  assert.equal(response.status, 409);
+  assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  const body = await response.json() as { error: string };
+  assert.match(body.error, /already has an active upload reservation/i);
 });
 
 test("UploadIntent lifecycle: PostgreSQL owner status, cancellation, expiry and exactly-once settlement", { skip: !runDatabaseTests }, async (t) => {
