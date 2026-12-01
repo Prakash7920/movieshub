@@ -43,6 +43,13 @@ class LifecycleInvariantError extends Error {
   }
 }
 
+class LifecycleRetryError extends Error {
+  constructor() {
+    super("UPLOAD_INTENT_STATE_CHANGED_CONCURRENTLY");
+    this.name = "LifecycleRetryError";
+  }
+}
+
 function prismaCode(error: unknown): string | null {
   return error instanceof Prisma.PrismaClientKnownRequestError ? error.code : null;
 }
@@ -174,7 +181,7 @@ async function transitionAndSettle(
       ...(terminalState === "CANCELLED" ? { cancelledAt: now } : {}),
     },
   });
-  if (transitioned.count !== 1) return false;
+  if (transitioned.count !== 1) throw new LifecycleRetryError();
 
   await settleReservationAndUsage(tx, ownerUserId, intent, terminalState, now);
   return true;
@@ -221,7 +228,7 @@ export async function getUploadIntentStatusForUser(
         return { ok: true as const, changed, intent: current };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
-      if (prismaCode(error) === "P2034" && attempt < 4) continue;
+      if ((error instanceof LifecycleRetryError || prismaCode(error) === "P2034") && attempt < 4) continue;
       return { ok: false, reason: "internal_error" };
     }
   }
