@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP framing adversarial tests next; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP/1.1 framing tests implemented; focused local harness 13/13 PASS; full npm test/CI pending; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -308,7 +308,15 @@ A local PASS does not establish HTTP ingress termination, browser behavior, S3 p
 
 **Interpretation gate:** this proves local Node HTTP request-stream behavior and sink bounds only. It does not prove browser compatibility, reverse-proxy/load-balancer behavior, internet/kernel ingress termination, or storage-provider enforcement. Upload capabilities and byte-transfer routes remain NO-GO.
 
-**Next single task:** add raw HTTP/1.1 framing and early-rejection tests against the loopback-only harness, including `Expect: 100-continue`, conflicting Content-Length/Transfer-Encoding, duplicate Content-Length and truncated chunked bodies. Assert the request is rejected before any sink write when framing is ambiguous, and incomplete streams abort exactly once. No application route, AWS, external storage, database or creator file.
+**Phase 3 — Raw HTTP/1.1 framing and early-rejection tests: FOCUSED TEST PASS; full-suite verification pending (2026-12-02).**
+
+- Added raw-socket coverage for invalid `Expect: 100-continue`, conflicting Content-Length + Transfer-Encoding, duplicate Content-Length fields, and truncated chunked requests.
+- Focused execution of the committed test/helper source with Node.js v22.16.0's built-in test runner: **13 scenarios passed, 0 failed**. The temporary verification copy changed only the extensionless helper import to an explicit `.ts` suffix for Node's native TypeScript stripping; repository source was not altered by that local adaptation.
+- The Vercel Preview build for commit `572c9fb70c55ee00ae0df3725013a5e62c784a05` is **READY/SUCCESS** and includes compilation, type checking and Next.js build. It does not run `npm test`.
+- Full repository `npm test` and a GitHub Actions run for this exact commit have not been independently confirmed. Do not mark the entire checkpoint PASS until that evidence is available.
+- No application upload route, AWS, external storage, database, creator file, Production or canonical main changes were made.
+
+**Next single task:** run the full repository `npm test` on `rebuild/youtube-style-video-platform` and record CI evidence. Keep the provider-edge proof, upload capabilities and byte transfer NO-GO until this verification gate is closed.
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
 
