@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { request as httpRequest, type IncomingMessage, type Server } from "node:http";
+import { connect } from "node:net";
 import { once } from "node:events";
 import { test } from "node:test";
 import {
@@ -17,6 +18,7 @@ function memorySink(delayMs = 0) {
   let buffered = Buffer.alloc(0);
   let committed = Buffer.alloc(0);
   let maximumBuffered = 0;
+  let writeCalls = 0;
   let abortCalls = 0;
   let commitCalls = 0;
   let inFlight = 0;
@@ -24,6 +26,7 @@ function memorySink(delayMs = 0) {
   let closed = false;
   const sink: LocalHttpByteCapSink = {
     async write(chunk) {
+      writeCalls += 1;
       assert.equal(closed, false);
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
@@ -51,6 +54,7 @@ function memorySink(delayMs = 0) {
     get bufferedBytes() { return buffered.byteLength; },
     get committedBytes() { return committed.byteLength; },
     get maximumBufferedBytes() { return maximumBuffered; },
+    get writeCalls() { return writeCalls; },
     get abortCalls() { return abortCalls; },
     get commitCalls() { return commitCalls; },
     get maxInFlightWrites() { return maxInFlight; },
@@ -59,9 +63,11 @@ function memorySink(delayMs = 0) {
 
 async function startServer(resolveSession: (request: IncomingMessage) => LocalHttpByteCapSession) {
   const results: LocalHttpByteCapResult[] = [];
+  const clientErrors: string[] = [];
   const server: Server = createLocalHttpByteCapServer({
     resolveSession,
     onResult: (result) => results.push(result),
+    onClientError: (error) => clientErrors.push(error.message),
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -70,6 +76,7 @@ async function startServer(resolveSession: (request: IncomingMessage) => LocalHt
   return {
     port: address.port,
     results,
+    clientErrors,
     close: async () => {
       if (!server.listening) return;
       await new Promise<void>((resolve, reject) => {
@@ -101,6 +108,34 @@ async function postChunks(port: number, chunks: Buffer[], headers: Record<string
     for (const chunk of chunks) req.write(chunk);
     req.end();
   });
+}
+
+async function rawRequest(port: number, wireBytes: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect({ host: "127.0.0.1", port });
+    let response = "";
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve(response);
+    };
+
+    socket.on("data", (chunk) => { response += chunk.toString("latin1"); });
+    socket.on("error", (error) => {
+      if (response.length > 0) finish();
+      else reject(error);
+    });
+    socket.on("close", finish);
+    socket.setTimeout(2_000, () => socket.destroy(new Error("timed out waiting for raw HTTP response")));
+    socket.on("connect", () => socket.end(wireBytes, "latin1"));
+  });
+}
+
+function rawStatus(response: string): number {
+  const match = response.match(/^HTTP\/1\.1 (\d{3}) /m);
+  assert.ok(match, `expected an HTTP/1.1 status line, received: ${response}`);
+  return Number(match[1]);
 }
 
 async function waitForResult(results: LocalHttpByteCapResult[]) {
@@ -262,6 +297,109 @@ test("local HTTP ingress harness enforces byte caps on loopback HTTP", async (t)
       assert.equal(stores.get("large")?.maximumBufferedBytes, 6);
       assert.equal(stores.get("large")?.committedBytes, 0);
       assert.equal(stores.get("large")?.abortCalls, 1);
+    } finally { await app.close(); }
+  });
+
+  await t.test("rejects Expect: 100-continue before asking the client to send an invalid body", async () => {
+    const store = memorySink();
+    let resolveCalls = 0;
+    const app = await startServer(() => {
+      resolveCalls += 1;
+      return { expectedBytes: 8, policyMaximumBytes: 8, sink: store.sink };
+    });
+    try {
+      const response = await rawRequest(app.port,
+        "POST /__test_only/byte-cap HTTP/1.1\r\n" +
+        "Host: 127.0.0.1\r\n" +
+        "Content-Length: 9\r\n" +
+        "Expect: 100-continue\r\n" +
+        "Connection: close\r\n\r\n",
+      );
+      const result = await waitForResult(app.results);
+      assert.equal(rawStatus(response), 413);
+      assert.doesNotMatch(response, /100 Continue/i);
+      assert.equal(result.status, "CONTENT_LENGTH_MISMATCH");
+      assert.equal(result.bytesSeen, 0);
+      assert.equal(resolveCalls, 1);
+      assert.equal(store.writeCalls, 0);
+      assert.equal(store.abortCalls, 1);
+      assert.equal(store.commitCalls, 0);
+    } finally { await app.close(); }
+  });
+
+  await t.test("rejects conflicting Content-Length and Transfer-Encoding before request dispatch", async () => {
+    const store = memorySink();
+    let resolveCalls = 0;
+    const app = await startServer(() => {
+      resolveCalls += 1;
+      return { expectedBytes: 8, policyMaximumBytes: 8, sink: store.sink };
+    });
+    try {
+      const response = await rawRequest(app.port,
+        "POST /__test_only/byte-cap HTTP/1.1\r\n" +
+        "Host: 127.0.0.1\r\n" +
+        "Content-Length: 8\r\n" +
+        "Transfer-Encoding: chunked\r\n" +
+        "Connection: close\r\n\r\n" +
+        "0\r\n\r\n",
+      );
+      assert.equal(rawStatus(response), 400);
+      assert.equal(app.clientErrors.length, 1);
+      assert.equal(resolveCalls, 0);
+      assert.equal(store.writeCalls, 0);
+      assert.equal(store.maximumBufferedBytes, 0);
+      assert.equal(store.abortCalls, 0);
+      assert.equal(store.commitCalls, 0);
+    } finally { await app.close(); }
+  });
+
+  await t.test("rejects duplicate Content-Length fields before request dispatch", async () => {
+    const store = memorySink();
+    let resolveCalls = 0;
+    const app = await startServer(() => {
+      resolveCalls += 1;
+      return { expectedBytes: 8, policyMaximumBytes: 8, sink: store.sink };
+    });
+    try {
+      const response = await rawRequest(app.port,
+        "POST /__test_only/byte-cap HTTP/1.1\r\n" +
+        "Host: 127.0.0.1\r\n" +
+        "Content-Length: 8\r\n" +
+        "Content-Length: 8\r\n" +
+        "Connection: close\r\n\r\n" +
+        "12345678",
+      );
+      assert.equal(rawStatus(response), 400);
+      assert.equal(app.clientErrors.length, 1);
+      assert.equal(resolveCalls, 0);
+      assert.equal(store.writeCalls, 0);
+      assert.equal(store.maximumBufferedBytes, 0);
+      assert.equal(store.abortCalls, 0);
+      assert.equal(store.commitCalls, 0);
+    } finally { await app.close(); }
+  });
+
+  await t.test("aborts a truncated raw chunked request exactly once", async () => {
+    const store = memorySink();
+    const app = await startServer(() => ({ expectedBytes: 8, policyMaximumBytes: 8, sink: store.sink }));
+    try {
+      const response = await rawRequest(app.port,
+        "POST /__test_only/byte-cap HTTP/1.1\r\n" +
+        "Host: 127.0.0.1\r\n" +
+        "Transfer-Encoding: chunked\r\n" +
+        "Connection: close\r\n\r\n" +
+        "5\r\nabc",
+      );
+      const result = await waitForResult(app.results);
+      assert.equal(rawStatus(response), 400);
+      assert.equal(result.status, "CANCELLED");
+      assert.equal(result.bytesSeen, 3);
+      assert.equal(result.bytesWrittenToSink, 3);
+      assert.equal(store.writeCalls, 1);
+      assert.equal(store.committedBytes, 0);
+      assert.equal(store.bufferedBytes, 0);
+      assert.equal(store.commitCalls, 0);
+      assert.equal(store.abortCalls, 1);
     } finally { await app.close(); }
   });
 });
