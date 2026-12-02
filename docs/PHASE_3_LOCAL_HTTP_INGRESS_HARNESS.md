@@ -45,11 +45,13 @@ No code in app/, application runtime libraries, Prisma schema, migrations, Verce
 - Baseline GitHub Actions: [run #46926002331 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46926002331)
 - Baseline validation included Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js production build.
 - Baseline Vercel Preview status: SUCCESS; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5).
-- Raw HTTP/1.1 cases are implemented on `rebuild/youtube-style-video-platform`. Focused local execution with Node.js v22.16.0: **13 scenarios passed, 0 failed** (nine existing cases plus four raw framing/early-rejection cases). The temporary local verification copy added an explicit `.ts` helper import suffix solely for Node's native type-stripping runner; committed repository source is unchanged by that test-runner adaptation.
-- Vercel Preview for commit `572c9fb70c55ee00ae0df3725013a5e62c784a05`: **READY/SUCCESS**, including compile, type-check and Next.js production build. Vercel build does not execute the repository's `npm test` script.
-- Full repository `npm test` and GitHub Actions test evidence for this exact commit remain **unverified**.
+- Raw HTTP/1.1 cases are implemented on `rebuild/youtube-style-video-platform`.
+- Full repository `npm test` against exact branch source commit `8ed6aae56119c2834aee86be9bafdab1cb58b3ad`: **99 passed, 0 failed, 0 skipped** in an isolated Vercel Sandbox. All 13 local HTTP ingress subtests passed, including the four raw HTTP/1.1 adversarial cases.
+- Database-backed DraftVideo, UploadIntent create and UploadIntent lifecycle groups also ran and passed. They used a new, disposable local `nexafilm_video_test` database on PostgreSQL 18 inside the sandbox. The two repository migrations were applied there with Prisma CLI; migration status was up to date. No Preview, Neon main or Production database was connected.
+- `npm install` (Prisma Client generation), `npx prisma validate`, `npx prisma migrate deploy`, `npx prisma migrate status`, `npm test` and `npm run typecheck`: **PASS**. Node.js v24.22.3 satisfies the package's `>=20.10.0` engine requirement.
+- Vercel Preview for commit `8ed6aae56119c2834aee86be9bafdab1cb58b3ad`: **READY** — [deployment](https://movieshub-7vyyjs0ov-nexa-cead.vercel.app). GitHub Actions did not provide an independently verifiable run record for this exact commit; no GitHub CI success is claimed.
 - Evidence remains limited to local Node HTTP parsing and a synthetic sink. Public ingress, reverse proxies, browsers and storage-provider enforcement remain unverified.
 
 ## Next isolated checkpoint
 
-After the raw HTTP/1.1 test run passes, record its run and commit evidence. Do not enable a storage provider or creator upload byte-transfer capability based on this local harness alone.
+Start the separately gated AWS S3 provider-edge byte-cap proof readiness check. First inspect the existing personal AWS account's Organizations SCP denial and establish whether an authorized disposable proof environment is possible. Do not deploy a stack, create a bucket, change IAM/SCP, create paid resources or issue upload capabilities without authorization and separate approval. If AWS remains blocked, retain the NO-GO and evaluate the documented non-AWS proof/gateway route.
