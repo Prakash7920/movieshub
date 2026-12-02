@@ -326,11 +326,12 @@ A local PASS does not establish HTTP ingress termination, browser behavior, S3 p
 - IAM inspection confirms the role has AWS-managed `AdministratorAccess`, no inline role policies and no permissions boundary. IAM policy simulation nevertheless returns **explicitDeny** for `cloudformation:CreateStack` and `s3:CreateBucket`.
 - A direct CloudTrail denial response explicitly identifies an **explicit deny in a service control policy**, with policy ID `p-emxegzdk`, as the blocker for `cloudtrail:LookupEvents`. This establishes an Organizations SCP restriction, not a missing AdministratorAccess attachment.
 - The connected role cannot inspect the policy or its attachment path: `organizations:ListParents` and `organizations:ListPoliciesForTarget` both return AccessDeniedException. The SCP document and whether the deny is inherited from an OU/root therefore remain unverified.
+- Follow-up read-only identity check confirms the connected member account ends in `0159`, while the Organization management account ends in `0817`; the user is not connected as the management-account principal. A bounded administrator request has been prepared at [docs/PHASE_3_AWS_SCP_ADMIN_REQUEST.md](./PHASE_3_AWS_SCP_ADMIN_REQUEST.md).
 - No resources were created; no IAM/SCP policy was changed; no stack/bucket was deployed; no paid resources, secrets, uploads or byte-transfer capabilities were enabled.
 
 **Readiness decision: AWS proof deployment NO-GO.** The organization management-account administrator must inspect SCP `p-emxegzdk` and, if appropriate, provide a separately authorized isolated proof account or a narrowly scoped approved exception. Do not attempt to bypass the SCP or use a different principal to evade the organization control.
 
-**Next single task:** obtain the management-account administrator's confirmation of an authorized isolated AWS proof environment and the permitted actions. Until then, keep provider-edge proof and direct upload NO-GO; do not change IAM/SCP or create resources.
+**Next single task:** the owner of management account ending `0817` must review the prepared request and reply with explicit approval, conditions, or denial for an isolated proof environment. Until that response is recorded, keep AWS provider-edge proof and direct upload NO-GO; do not change IAM/SCP or create resources.
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
 
