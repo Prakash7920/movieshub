@@ -49,3 +49,7 @@ A PASS is test-harness evidence only. A later, separately gated integration test
 ## Next isolated checkpoint
 
 A separate test-only loopback HTTP harness will exercise the byte counter through Node's HTTP request stream and synthetic clients. It will not add an app API route, bind to a public interface, use AWS/provider storage, or enable creator upload bytes. Its pass criteria must include exact-size, over/under, absent and deceptive Content-Length, chunked transfer, cancellation/disconnect, and bounded sink writes.
+
+## Next isolated checkpoint
+
+The test-only loopback HTTP harness is defined in docs/PHASE_3_LOCAL_HTTP_INGRESS_HARNESS.md and included in the regular test command. It exercises Node's HTTP request stream using synthetic clients and in-memory sinks. It still does not establish public ingress, reverse-proxy or provider-edge enforcement.
