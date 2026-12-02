@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; S3 multipart/provider-edge proof pending; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation added and CI verification pending; S3/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -275,7 +275,25 @@ The create service now checks for an existing non-terminal intent on the same ow
 
 **Phase 3 — isolated AWS proof-environment deployment package: PREPARED; not deployed (2026-12-02).** Added `infra/aws/phase3-bytecap-proof.yaml` and `docs/PHASE_3_AWS_PROOF_ENVIRONMENT.md`. The CloudFormation template defines a private versioned bucket with Block Public Access, bucket-owner-enforced ownership, SSE-S3 encryption, TLS-only bucket policy, proof-prefix IAM role with one exact trusted principal and external ID, one-day incomplete multipart abort and three-day proof object/version expiry. It creates no upload capabilities, app secrets, endpoints, workers or byte transfers. YAML parsing passed locally; AWS CloudFormation validation and deployment have not run because no AWS infrastructure connector/credentials are available in this session. No AWS resources have been created.
 
-**Next single task:** the account owner deploys the reviewed CloudFormation stack to `ap-south-1` using `docs/PHASE_3_AWS_PROOF_ENVIRONMENT.md`, with the exact dedicated test role/user ARN. Then verify stack outputs, bucket controls and the effective proof-role policy. Do not run S3 byte-cap tests until those read-only checks pass.
+**AWS deployment is deferred.** The connected personal AWS account currently has an explicit Organizations SCP denial, so no stack deployment or AWS resource creation is attempted. The approved sequence has been changed to an AWS-independent local test first.
+
+**Current single task:** implement and run the deterministic local streaming byte-cap harness described in docs/PHASE_3_LOCAL_BYTE_CAP_HARNESS.md. Acceptance is limited to the in-process byte counter and test sink: exact-size acceptance, one-byte overflow, underrun, policy maximum, missing/mismatched Content-Length, cancellation, source disconnect and isolated concurrent sessions. Record the exact CI evidence before marking PASS.
+
+A local PASS does not establish HTTP ingress termination, browser behavior, S3 presigned-part enforcement or provider-side persistence limits. Real network/provider proof remains a separate future checkpoint; no upload capability or byte-transfer endpoint may be enabled before that proof.
+
+
+## Phase 3 — Local deterministic byte-cap harness (AWS-independent)
+
+**Status: ACTIVE — isolated test-harness implementation added; CI verification pending.**
+
+- Test-only implementation lives under tests; it is not imported by application routes and is not a production storage adapter.
+- A synthetic AsyncIterable feeds an in-memory sink. The harness counts actual chunk bytes, limits sink writes to the lower of the server-reserved byte count and policy maximum, rejects underflow/overflow, and aborts incomplete sink state on cancellation or source failure.
+- Acceptance cases cover exact boundary, one-byte overflow, underflow, policy ceiling, missing/mismatched Content-Length, matching header with an oversized body, cancellation, disconnect and concurrent independent sessions.
+- No network listener, socket, AWS API, bucket, provider credential, database or creator file is used.
+
+**Interpretation gate:** a local PASS proves only the in-process byte-counter/sink contract. It does not prove network-level early termination, backpressure, browser framing or provider-edge enforcement. Browser transfer capabilities and byte-transfer routes remain NO-GO.
+
+**Next single task after CI:** review the exact CI run and record PASS/FAIL for this harness. AWS/provider proof remains deferred until a separate, properly authorized and scoped checkpoint.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**

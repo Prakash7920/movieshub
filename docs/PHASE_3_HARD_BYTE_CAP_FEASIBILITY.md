@@ -132,7 +132,7 @@ The research identifies two S3 candidates but does not establish pre-acceptance 
 
 Do not change Prisma schema/database, configure provider secrets, create a bucket, buy a plan, deploy a gateway or perform a real upload until separately approved.
 
-**Next single task:** obtain explicit approval for a temporary private AWS proof environment in ap-south-1 (Mumbai), limited to tiny synthetic boundary-test objects, restricted IAM, Block Public Access and automatic incomplete-multipart cleanup. Do not create resources before approval.
+**Next single task (revised):** run the AWS-independent deterministic local byte-cap harness documented in docs/PHASE_3_LOCAL_BYTE_CAP_HARNESS.md. This is an in-process test-only harness and does not establish network/provider-edge enforcement. AWS proof-environment deployment is deferred because the connected personal AWS account is blocked by an explicit Organizations SCP denial. Do not enable upload capabilities or byte transfer based on local harness results.
 
 ## 7. Official references reviewed (2026-12-02)
 
