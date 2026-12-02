@@ -282,7 +282,7 @@ export async function createUploadIntentForUser(
         });
 
         return { ok: true as const, created: true, intent };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5_000, timeout: 15_000 });
     } catch (error) {
       if (error instanceof UploadIntentDomainError) {
         return { ok: false, reason: error.reason };

@@ -321,6 +321,37 @@ test("UploadIntent service: PostgreSQL authorization, idempotency, quota and con
   });
 });
 
+test("UploadIntent service uses bounded timings for regional database round trips", async () => {
+  const previousSecret = process.env.RATE_LIMIT_SECRET;
+  process.env.RATE_LIMIT_SECRET = "upload-intent-timeout-regression-test-secret";
+  let transactionOptions: { isolationLevel?: string; maxWait?: number; timeout?: number } | undefined;
+  const fakeDatabase = {
+    $transaction: async (
+      callback: (tx: { user: { findUnique: () => Promise<null> } }) => Promise<unknown>,
+      options: unknown,
+    ) => {
+      transactionOptions = options as typeof transactionOptions;
+      return callback({ user: { findUnique: async () => null } });
+    },
+  } as unknown as Parameters<typeof createUploadIntentForUser>[3];
+
+  try {
+    const result = await createUploadIntentForUser(
+      "timeout-regression-owner",
+      input("c123456789012345678901234"),
+      idempotencyKey("timeout-regression"),
+      fakeDatabase,
+    );
+    assert.deepEqual(result, { ok: false, reason: "account_not_found" });
+    assert.equal(transactionOptions?.isolationLevel, "Serializable");
+    assert.equal(transactionOptions?.maxWait, 5_000);
+    assert.equal(transactionOptions?.timeout, 15_000);
+  } finally {
+    if (previousSecret === undefined) delete process.env.RATE_LIMIT_SECRET;
+    else process.env.RATE_LIMIT_SECRET = previousSecret;
+  }
+});
+
 test("Creator Studio upload handoff reads metadata only and never sends file bytes", () => {
   const panelSource = readFileSync("components/studio/studio-upload-intent-panel.tsx", "utf8");
   const studioPageSource = readFileSync("app/studio/page.tsx", "utf8");
