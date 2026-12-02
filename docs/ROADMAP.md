@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP/1.1 framing tests implemented; focused local harness 13/13 PASS; full npm test/CI pending; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP/1.1 security tests PASS; full npm test 99/99 PASS with PostgreSQL integration enabled on disposable local PostgreSQL 18; Prisma validate/generate/migrations/status and TypeScript PASS; Vercel Preview READY; provider-edge proof deferred; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -308,15 +308,18 @@ A local PASS does not establish HTTP ingress termination, browser behavior, S3 p
 
 **Interpretation gate:** this proves local Node HTTP request-stream behavior and sink bounds only. It does not prove browser compatibility, reverse-proxy/load-balancer behavior, internet/kernel ingress termination, or storage-provider enforcement. Upload capabilities and byte-transfer routes remain NO-GO.
 
-**Phase 3 — Raw HTTP/1.1 framing and early-rejection tests: FOCUSED TEST PASS; full-suite verification pending (2026-12-02).**
+**Phase 3 — Raw HTTP/1.1 framing and early-rejection tests: PASS (full local repository test suite; 2026-12-02).**
 
-- Added raw-socket coverage for invalid `Expect: 100-continue`, conflicting Content-Length + Transfer-Encoding, duplicate Content-Length fields, and truncated chunked requests.
-- Focused execution of the committed test/helper source with Node.js v22.16.0's built-in test runner: **13 scenarios passed, 0 failed**. The temporary verification copy changed only the extensionless helper import to an explicit `.ts` suffix for Node's native TypeScript stripping; repository source was not altered by that local adaptation.
-- The Vercel Preview build for commit `572c9fb70c55ee00ae0df3725013a5e62c784a05` is **READY/SUCCESS** and includes compilation, type checking and Next.js build. It does not run `npm test`.
-- Full repository `npm test` and a GitHub Actions run for this exact commit have not been independently confirmed. Do not mark the entire checkpoint PASS until that evidence is available.
-- No application upload route, AWS, external storage, database, creator file, Production or canonical main changes were made.
+- Added raw-socket coverage for invalid `Expect: 100-continue`, conflicting Content-Length + Transfer-Encoding, duplicate Content-Length fields, and truncated chunked requests. Ambiguous requests are rejected before request-session/sink resolution; truncated input cannot commit and aborts exactly once.
+- Full repository `npm test` executed against the exact branch source commit `8ed6aae56119c2834aee86be9bafdab1cb58b3ad` in an isolated Vercel Sandbox: **99 passed, 0 failed, 0 skipped**. This includes the database-backed DraftVideo, UploadIntent creation and UploadIntent lifecycle suites, plus all 13 local HTTP harness scenarios.
+- Test database: disposable local `nexafilm_video_test` PostgreSQL **18** instance inside the temporary sandbox. Both repository migrations were applied to this empty local database with `prisma migrate deploy`; `prisma migrate status` reported up to date. No Neon, Preview or Production database was used.
+- `npm install` (including Prisma Client generation), `npx prisma validate`, migration deploy/status, `npm test` and `npm run typecheck`: **PASS**. Test run used Node.js v24.22.3, which satisfies the package engine requirement (Node >=20.10.0).
+- Vercel Preview for the same commit: **READY** — [deployment](https://movieshub-7vyyjs0ov-nexa-cead.vercel.app). This build is separate from the test run. GitHub Actions did not provide a run record for this commit, so no GitHub CI success is claimed.
+- No application upload route, AWS, external storage, provider secret, byte-transfer capability, worker, publication path, canonical main or Production resource was changed. The sandbox database and test fixtures were isolated from NexaFilm's actual databases.
 
-**Next single task:** run the full repository `npm test` on `rebuild/youtube-style-video-platform` and record CI evidence. Keep the provider-edge proof, upload capabilities and byte transfer NO-GO until this verification gate is closed.
+**Phase 3 raw HTTP/1.1 checkpoint exit: PASS — local full test suite and type checking verified.**
+
+**Next single task:** begin the separately gated AWS S3 provider-edge byte-cap proof readiness check. First inspect the existing personal AWS account's Organizations SCP denial and establish whether an authorized disposable proof environment is possible. Do not deploy a stack, create a bucket, change IAM/SCP, create paid resources or issue upload capabilities without the required authorization and separate approval. If AWS remains blocked, retain the NO-GO and evaluate the documented non-AWS proof/gateway route before proceeding.
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
 
