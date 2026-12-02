@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; S3 multipart/provider-edge proof pending; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -261,7 +261,19 @@ The create service now checks for an existing non-terminal intent on the same ow
 
 **Phase 3 — Creator Draft → UploadIntent metadata-only handoff exit: PASS.** The reservation/reload/cancel round trip and exactly-once quota release are verified. No schema migration, provider, bucket, secret, upload capability, byte-transfer route, worker, playback or publication was added. The isolated Preview contains the cancelled intent and its audit/outbox evidence; canonical main and Production remain untouched.
 
-**Next single task:** address the explicit Phase 3 hard-byte-cap NO-GO gate. Prepare a provider-edge byte-limit feasibility proof (or a trusted streaming-gateway alternative) demonstrating that excess bytes are rejected before acceptance. Keep this as a design/test-plan task with no paid provider resource, upload capability or real file transfer until a separately scoped approval.
+**Phase 3 — hard-byte-cap feasibility review and proof plan: DESIGN + TEST PLAN PASS (2026-12-02).** Added `docs/PHASE_3_HARD_BYTE_CAP_FEASIBILITY.md` after reviewing the current S3/Mux provisional decision, UploadIntent security contract and current official AWS/Vercel documentation.
+
+- S3 browser POST policies support a `content-length-range` condition on uploaded content and can constrain the generated object key and expiry. This is a credible single-request exact-size candidate, but the reviewed docs do not prove that an over-limit browser body is terminated before all excess bytes cross the network. This path is not resumable.
+- S3 multipart supports pause/resume and independent part uploads. AWS documents a required `Content-Length` for UploadPart, but the reviewed docs do not prove that the exact part length is cryptographically bound to each browser presigned URL and rejected before excess bytes are accepted. The generic 5 GiB part ceiling is not NexaFilm's planned 64 MiB limit; completion-time checks are too late.
+- A separate trusted streaming gateway is the fallback if the signed per-part limit cannot be proven. It must count actual streamed bytes, enforce `min(declaredBytes, policyMaxBytes)`, apply backpressure and abort incomplete storage work on overflow, underrun, timeout or cancellation. It must not proxy through the current Vercel Function route.
+- Current Vercel docs state a 4.5 MB default Function request-body limit and a 20 MiB Public Beta opt-in requiring 4 GB Performance memory on Pro/Enterprise. This is not a 4 GiB ingress gateway.
+- No provider proof, account, paid plan, bucket, key, secret, integration, migration, capability, upload-byte transfer, worker, playback, Production resource or deployment environment change was made.
+
+**Current decision:** browser multipart transfer remains **NO-GO**. Keep S3 + Mux as a conditional architecture. First proof, after separate approval, is an 8 MiB browser/raw-client UploadPart test with Content-Length in SigV4 signed headers, including one-byte-over, one-byte-under, missing/altered length, alternate framing, replay and abort. Also test an S3 POST policy boundary as a non-resumable alternative. If multipart enforcement fails, design the trusted gateway; do not weaken the cap.
+
+**Checkpoint exit:** PASS for feasibility research and a reproducible proof plan only. Provider-edge enforcement is **NOT PROVEN**.
+
+**Next single task:** obtain explicit scoped approval for a temporary private AWS proof environment in ap-south-1 (Mumbai), limited to tiny synthetic boundary-test objects, restricted IAM, Block Public Access and automatic incomplete-multipart cleanup. Do not create resources before approval.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
