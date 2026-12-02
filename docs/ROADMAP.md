@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation added and CI verification pending; S3/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness is next; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -284,17 +284,18 @@ A local PASS does not establish HTTP ingress termination, browser behavior, S3 p
 
 ## Phase 3 — Local deterministic byte-cap harness (AWS-independent)
 
-**Status: ACTIVE — isolated test-harness implementation added; CI verification pending.**
+**Status: PASS — implementation and full GitHub CI verification completed for commit `6b2c64eb6324b15698ccd965561bb5f61cad83f4`.**
 
 - Test-only implementation lives under tests; it is not imported by application routes and is not a production storage adapter.
 - A synthetic AsyncIterable feeds an in-memory sink. The harness counts actual chunk bytes, limits sink writes to the lower of the server-reserved byte count and policy maximum, rejects underflow/overflow, and aborts incomplete sink state on cancellation or source failure.
-- Acceptance cases cover exact boundary, one-byte overflow, underflow, policy ceiling, missing/mismatched Content-Length, matching header with an oversized body, cancellation, disconnect and concurrent independent sessions.
-- No network listener, socket, AWS API, bucket, provider credential, database or creator file is used.
+- Tests cover exact boundary, one-byte overflow, underflow, policy ceiling, missing/mismatched Content-Length, matching header with an oversized body, cancellation, disconnect and concurrent independent sessions.
+- GitHub Actions validation run [#46924341933](https://github.com/Prakash7920/movieshub/actions/runs/46924341933): **SUCCESS**. Prisma schema validation, Prisma Client generation, fresh migrations on disposable CI PostgreSQL, migrate status, unit tests, TypeScript and Next.js production build all completed successfully.
+- Vercel Preview commit status: **SUCCESS**; deployment [2X214Qd1aczHnbNBbq5ukwYTbpkP](https://vercel.com/nexa-cead/movieshub/2X214Qd1aczHnbNBbq5ukwYTbpkP) completed.
+- PR #20 remains open and unmerged; canonical main and Production remain untouched.
 
-**Interpretation gate:** a local PASS proves only the in-process byte-counter/sink contract. It does not prove network-level early termination, backpressure, browser framing or provider-edge enforcement. Browser transfer capabilities and byte-transfer routes remain NO-GO.
+**Interpretation gate:** a PASS proves only the in-process byte-counter/sink contract. It does not prove network-level early termination, backpressure, browser framing or provider-edge enforcement. Browser transfer capabilities and byte-transfer routes remain NO-GO.
 
-**Next single task after CI:** review the exact CI run and record PASS/FAIL for this harness. AWS/provider proof remains deferred until a separate, properly authorized and scoped checkpoint.
-
+**Next single task:** implement a test-only local HTTP ingress/backpressure harness using loopback networking and synthetic chunks. It must verify exact-size acceptance, one-byte overflow, underflow, absent/forged Content-Length, chunked transfer, cancellation/disconnect, and that the bounded sink never receives beyond the reservation. It must not create an application route or expose a network listener outside the local test process. No storage provider, database, AWS or creator file is used.
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
 

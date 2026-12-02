@@ -37,3 +37,15 @@ No production upload route, capability endpoint, provider secret, storage adapte
     npm test
 
 A PASS is test-harness evidence only. A later, separately gated integration test must use a real network client and isolated private storage to prove ingress cancellation/backpressure and provider-side persistence boundaries before any upload capability can be issued.
+
+## Verification record
+
+- Commit: `6b2c64eb6324b15698ccd965561bb5f61cad83f4`
+- GitHub Actions: [run #46924341933 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46924341933)
+- Checks passed: Prisma validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, full unit-test command, TypeScript and Next.js build.
+- Vercel Preview status for this commit: SUCCESS.
+- This verifies only the in-process harness, not actual HTTP ingress, socket backpressure or provider enforcement.
+
+## Next isolated checkpoint
+
+A separate test-only loopback HTTP harness will exercise the byte counter through Node's HTTP request stream and synthetic clients. It will not add an app API route, bind to a public interface, use AWS/provider storage, or enable creator upload bytes. Its pass criteria must include exact-size, over/under, absent and deceptive Content-Length, chunked transfer, cancellation/disconnect, and bounded sink writes.
