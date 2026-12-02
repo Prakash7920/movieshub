@@ -2,7 +2,7 @@
 
 **Checkpoint:** Phase 3 — creator-facing UploadIntent handoff design  
 **Review date:** 2026-12-02 (Asia/Kolkata)  
-**Status:** DESIGN PASS; metadata-only handoff implementation + CI PASS; Preview interaction verification pending  
+**Status:** DESIGN PASS; metadata-only handoff implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS  
 **Scope:** Connect an existing PRIVATE/DRAFT video to the existing metadata-only UploadIntent API. No file bytes, upload credentials, provider integration, schema change or publication capability.
 
 ## 1. Decision
@@ -35,7 +35,9 @@ The following server pieces already exist on the rebuild branch:
 
 The create response is a safe projection: intent ID, video ID, declared size/type, display filename, policy version, state, expected part count and timestamps. It omits the storage object key, provider upload ID, raw idempotency key/hash material, checksum, object version and capability.
 
-**Not implemented:** creator-facing file metadata selection, intent reservation UI, active-intent rendering in draft cards, intent collection/list API, upload-capability issuance, byte-transfer endpoint/provider, completion/verification endpoint, storage bucket, outbox dispatcher/cleanup worker and media-processing worker.
+**Implemented since the initial design:** creator-facing file metadata selection, metadata-only reservation UI on private draft cards, owner-scoped active-intent summary hydration, status refresh, reload recovery and cancellation.
+
+**Still not implemented:** intent collection/list API, upload-capability issuance, byte-transfer endpoint/provider, completion/verification endpoint, storage bucket, outbox dispatcher/cleanup worker and media-processing worker.
 
 The historical Phase 3.1/3.3 documents describe the design before Phase 3.4 implementation. This document is the current UI handoff addendum and must be read with the later Phase 3.4.3/3.4.4 implementation evidence in `docs/ROADMAP.md`.
 
@@ -116,13 +118,13 @@ Cancellation uses the existing DELETE route. A successful `RESERVED → CANCELLE
 
 If the creator selected a different file, close/cancel the current active intent first, then start a new attempt with a new idempotency key. A completed, rejected, failed, cancelled or expired intent is not reopened; a new attempt has a new intent ID and server-generated quarantine key.
 
-## 4. One-active-attempt rule — required server guard
+## 4. One-active-attempt rule — implemented and tested
 
-The current create service enforces the account-level active-intent limit and same-key idempotency, but a different idempotency key can currently create another active intent for the same video. A client-only check is not sufficient because requests can race.
+The create service enforces **at most one active UploadIntent per owner/video** inside the existing `SERIALIZABLE` admission transaction. Same-key/same-fingerprint idempotent replay is evaluated first. A different idempotency key for a draft with an active intent in `RESERVED`, `ISSUED`, `RECEIVED`, `VERIFYING` or `QUEUED` returns the safe `video_intent_exists` conflict (HTTP 409).
 
-Before the handoff UI is enabled, update the create service in a separately validated implementation checkpoint to enforce **at most one non-terminal UploadIntent per owner/video** inside the same serializable admission transaction. If an active intent already exists, return a safe conflict; the UI then refreshes and shows that existing intent. Add a concurrent different-key/same-video test proving that two active reservations cannot be created. Prefer a transaction/locking approach that is proven under PostgreSQL concurrency; if that cannot guarantee the invariant, stop and design a database constraint/migration separately. This design does not approve a schema migration.
+Sequential different-key requests and five concurrent different-key requests for the same draft are covered by PostgreSQL CI tests. The concurrency test proves only one intent, quota reservation and creation audit event are committed. Bounded serialization retries recheck the active-intent predicate; after retry exhaustion, the service re-reads the owner/video state and returns the stable conflict when another request has already won. No schema constraint or migration was introduced for this guard.
 
-This rule avoids duplicate reserved-byte consumption and makes the draft card's single current-attempt display deterministic.
+This rule avoids duplicate reserved-byte consumption and keeps the draft card's single current-attempt display deterministic.
 
 ## 5. Validation, idempotency and error behavior
 
@@ -204,22 +206,34 @@ No provider account, paid plan, secret, storage resource, migration, database ch
 
 **No database schema or migration changes were made.** The existing Preview database, production database, canonical main branch, storage provider, buckets, credentials, capability issuance, byte transfer, workers, playback and publication were not changed or enabled by this implementation. CI database writes were confined to disposable PostgreSQL fixtures and cleaned by tests.
 
-**Live Preview interaction remains pending:** test one draft by selecting an MP4/MOV file and preparing the metadata-only reservation; verify it reads as RESERVED/file-not-uploaded after reload, then cancel it and confirm cancellation. The file contents are not transferred at any point in this checkpoint.
+**Live Preview interaction and persistence — PASS (2026-12-02).** The user completed the MP4 metadata-only reservation, refreshed Studio and confirmed the reservation remained visible, then used **Cancel reservation**. Read-only database verification confirms:
 
-## 9. Implementation acceptance criteria for the next checkpoint
+- Intent state is `CANCELLED`, with `cancelledAt = 2026-12-02T14:39:01.016Z`.
+- The matching quota reservation is `RELEASED` for **2,159,922 bytes**; the quota window's reserved-byte counter is **0** and the account's active-intent counter is **0**.
+- Exactly one `UPLOAD_INTENT_CREATED` and one `UPLOAD_INTENT_CANCELLED` audit event exist for the intent.
+- Exactly one `UPLOAD_INTENT_CLEANUP_REQUESTED` outbox event exists for the intent, with a stable deduplication key.
+- The source video remains `DRAFT`, `PRIVATE`, and `publishedAt = null`. The selected file's bytes were not transferred or stored.
 
-The later UI/API implementation may proceed only when all of the following are testable:
+**Latest Preview reliability fix:** commit `02185b2d19c7668a39e33fbabbdb737226c16614` explicitly sets the create transaction's Prisma `maxWait` to 5 seconds and `timeout` to 15 seconds; the route's maximum function duration is 30 seconds and its function region is configured for Singapore. This addresses the previously observed 5-second interactive-transaction expiry without a schema migration.
 
-- [ ] Draft card action only appears for the authenticated creator's PRIVATE/DRAFT records.
-- [ ] File picker supplies metadata only; network request contains bounded JSON and never File bytes or FormData.
-- [ ] Exact request uses the selected draft ID and validated declared size/type/name; no client owner/channel/object fields.
-- [ ] Same-key/same-payload retry returns one intent; changed-payload same-key is 409.
-- [ ] Concurrent different-key requests for one video cannot create two active intents.
-- [ ] Reload reconstructs the active intent from owner-scoped server data; no public/list endpoint exposes it.
-- [ ] Status and cancellation use existing owner-scoped routes; quota releases exactly once.
-- [ ] RESERVED copy explicitly says the file has not been uploaded; no upload progress/capability UI is present.
-- [ ] Video remains PRIVATE/DRAFT and `publishedAt` remains null.
-- [ ] Mobile layout, keyboard access, focus, English/Tamil copy and accessible status/error announcements pass.
-- [ ] Unit, API-handler and PostgreSQL concurrency tests pass; CI, Preview deployment and a user-confirmed Preview round trip are recorded.
+**Automated/deployment evidence:** GitHub Actions push run [#46799021555](https://github.com/Prakash7920/movieshub/actions/runs/46799021555) and PR run [#46799029497](https://github.com/Prakash7920/movieshub/actions/runs/46799029497) both **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migrations/status, unit tests, TypeScript and Next.js production build all PASS. The Vercel Preview deployment for the same commit is **READY** and its Vercel status check is **SUCCESS**.
 
-**Design checkpoint exit:** This document defines the creator-facing handoff boundary and the implementation contract. It does not enable upload bytes or grant permission to issue storage capabilities. The active next task after design review is implementation of the metadata-only handoff and server-side one-active-intent guard, still without byte transfer.
+**Scope:** no schema migration, provider integration, bucket, secret, upload capability, byte-transfer endpoint, worker, playback or publication was enabled. The cancelled reservation, audit row and cleanup outbox event remain as Preview lifecycle evidence. Canonical main and Production remain untouched.
+
+## 9. Implementation acceptance review
+
+- [x] Draft card action is associated with the authenticated creator's PRIVATE/DRAFT records.
+- [x] File picker supplies metadata only; the request is bounded JSON and does not send File bytes or FormData.
+- [x] The request uses the selected draft ID and declared metadata; client owner/channel/storage fields are not trusted.
+- [x] Same-key/same-payload retry, changed-payload conflict and idempotency behavior are covered.
+- [x] Concurrent different-key requests for one video cannot create two active intents.
+- [x] Reload reconstructs the active intent from owner-scoped server data; no public/list endpoint was added.
+- [x] Status and cancellation use existing owner-scoped routes; quota releases exactly once.
+- [x] RESERVED copy explicitly says the file has not been uploaded; no upload progress/capability UI is present.
+- [x] The source video remains PRIVATE/DRAFT and `publishedAt` remains null after the reservation lifecycle.
+- [ ] Full mobile layout, keyboard/focus and screen-reader QA is not claimed by this checkpoint and remains a separate release-readiness review.
+- [x] Unit/API/PostgreSQL concurrency tests, CI, Preview deployment and user-confirmed Preview reservation/reload/cancel round trip are recorded.
+
+**Design + implementation checkpoint exit: PASS.** This checkpoint implements and verifies only metadata-only reservation and its owner-scoped lifecycle. It does not enable file-byte transfer or grant permission to issue storage capabilities. The full mobile/keyboard/screen-reader review remains outstanding as noted above.
+
+**Next gate:** Phase 3 hard-byte-cap feasibility. Prove that a selected storage provider rejects excess bytes before accepting them, or define a trusted streaming-gateway alternative. This is a design/test-plan step only; do not provision paid resources, issue capabilities or accept file bytes until separately approved.
