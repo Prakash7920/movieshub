@@ -134,7 +134,9 @@ Do not change Prisma schema/database, configure provider secrets, create a bucke
 
 **Local in-process harness — PASS:** implementation and CI verification are recorded in `docs/ROADMAP.md` and `docs/PHASE_3_LOCAL_BYTE_CAP_HARNESS.md` (commit `6b2c64eb6324b15698ccd965561bb5f61cad83f4`, CI run #46924341933 SUCCESS). This does not establish HTTP/network or provider-edge enforcement.
 
-**Next single task:** implement a test-only local loopback HTTP ingress/backpressure harness. AWS deployment remains deferred because the connected personal AWS account is blocked by an explicit Organizations SCP denial. Do not enable upload capabilities or byte transfer from local test results.
+**Local HTTP ingress harness — PASS:** the test-only loopback HTTP suite is implemented and CI-verified in commit `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd` (CI #46926002331 SUCCESS). It validates local Node request-stream behavior only; it does not establish browser, public ingress, reverse-proxy or provider-edge enforcement.
+
+**Next single task:** add raw HTTP/1.1 framing and early-rejection tests to the loopback harness, including `Expect: 100-continue`, conflicting Content-Length/Transfer-Encoding, duplicate Content-Length and truncated chunked bodies. AWS deployment remains deferred because the connected personal AWS account is blocked by an explicit Organizations SCP denial. Do not enable upload capabilities or byte transfer from local test results.
 
 ## 7. Official references reviewed (2026-12-02)
 

@@ -6,7 +6,7 @@
 - Repository: `Prakash7920/movieshub`
 - Rebuild branch: `rebuild/youtube-style-video-platform`
 - Reviewed: 2026-12-02 (Asia/Kolkata)
-- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation added and CI verification pending; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP framing adversarial tests next; AWS/provider-edge proof deferred and upload capabilities remain NO-GO; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
 
 ## Product goal
 
@@ -297,16 +297,18 @@ A local PASS does not establish HTTP ingress termination, browser behavior, S3 p
 
 ## Phase 3 — Local HTTP ingress/backpressure harness (AWS-independent)
 
-**Status: ACTIVE — test-only implementation committed; CI verification pending.**
+**Status: PASS — implementation and full GitHub CI verification completed for commit `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd`.**
 
-- The Node HTTP server is created only inside tests and must bind to loopback 127.0.0.1 on an ephemeral port. It is never imported by application routes.
-- Synthetic HTTP requests exercise exact Content-Length, absent Content-Length/chunked transfer, larger and smaller declared lengths, one-byte overflow, underflow, policy rejection, client disconnect and serial sink writes.
-- The in-memory sink records maximum accepted bytes, committed bytes, aborts and overlapping writes. Concurrent sessions use separate sink and quota boundaries.
-- No AWS, external storage, creator file, database, provider secret, Vercel runtime or application upload endpoint is involved.
+- Test-only server lives under `tests/helpers`; the test binds only to loopback `127.0.0.1` on an ephemeral port and exposes only `/__test_only/byte-cap`. It is not imported by application routes.
+- Synthetic HTTP requests cover exact Content-Length, chunked transfer without Content-Length, one-byte overflow, underflow, larger/smaller declared Content-Length, policy ceiling, serial sink writes, client disconnect and concurrent session isolation.
+- The in-memory sink records the maximum bytes accepted, committed bytes, abort count and overlapping writes; overflow/underflow/disconnect cannot commit incomplete sink state.
+- GitHub Actions run [#46926002331](https://github.com/Prakash7920/movieshub/actions/runs/46926002331): **SUCCESS**. Prisma validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js production build all passed.
+- Vercel Preview status: **SUCCESS**; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5) completed.
+- PR #20 remains open and unmerged; canonical main and Production remain untouched.
 
-**Interpretation gate:** even this local HTTP PASS does not prove public-network/kernel ingress limits, reverse-proxy behavior, browser compatibility or provider-edge byte enforcement. No browser upload capability may be issued from this evidence.
+**Interpretation gate:** this proves local Node HTTP request-stream behavior and sink bounds only. It does not prove browser compatibility, reverse-proxy/load-balancer behavior, internet/kernel ingress termination, or storage-provider enforcement. Upload capabilities and byte-transfer routes remain NO-GO.
 
-**Next single task after CI:** review the exact CI run, fix any failing tests, and record PASS/FAIL.
+**Next single task:** add raw HTTP/1.1 framing and early-rejection tests against the loopback-only harness, including `Expect: 100-continue`, conflicting Content-Length/Transfer-Encoding, duplicate Content-Length and truncated chunked bodies. Assert the request is rejected before any sink write when framing is ambiguous, and incomplete streams abort exactly once. No application route, AWS, external storage, database or creator file.
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**
 

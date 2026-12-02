@@ -31,3 +31,15 @@ A passing run shows that Node's local HTTP request stream is counted by actual b
 It does not prove browser behavior, production reverse-proxy or load-balancer behavior, public-network early termination, kernel-level ingress limits, AWS/S3 presigned URL enforcement, object-store part persistence, IAM scope, or storage lifecycle cleanup. Bytes observed by Node have already reached the local host. This test therefore cannot justify issuing upload capabilities.
 
 No code in app/, application runtime libraries, Prisma schema, migrations, Vercel runtime configuration, AWS resources, storage secrets, workers or publication paths is changed by this harness.
+
+## Verification record
+
+- Commit: `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd`
+- GitHub Actions: [run #46926002331 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46926002331)
+- Passed: Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests (including this loopback HTTP suite), TypeScript and Next.js production build.
+- Vercel Preview status: SUCCESS; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5).
+- The evidence is limited to local Node HTTP request streams and a synthetic sink. Public ingress, reverse proxies, browsers and storage-provider enforcement remain unverified.
+
+## Next isolated checkpoint
+
+Add raw HTTP/1.1 framing and early-rejection cases to the loopback-only tests. Cover Expect: 100-continue, ambiguous Content-Length/Transfer-Encoding framing, duplicate Content-Length, and truncated chunked bodies. The tests must verify no sink bytes are written for ambiguous requests and abort occurs exactly once for incomplete requests.
