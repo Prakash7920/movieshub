@@ -273,7 +273,9 @@ The create service now checks for an existing non-terminal intent on the same ow
 
 **Checkpoint exit:** PASS for feasibility research and a reproducible proof plan only. Provider-edge enforcement is **NOT PROVEN**.
 
-**Next single task:** obtain explicit scoped approval for a temporary private AWS proof environment in ap-south-1 (Mumbai), limited to tiny synthetic boundary-test objects, restricted IAM, Block Public Access and automatic incomplete-multipart cleanup. Do not create resources before approval.
+**Phase 3 — isolated AWS proof-environment deployment package: PREPARED; not deployed (2026-12-02).** Added `infra/aws/phase3-bytecap-proof.yaml` and `docs/PHASE_3_AWS_PROOF_ENVIRONMENT.md`. The CloudFormation template defines a private versioned bucket with Block Public Access, bucket-owner-enforced ownership, SSE-S3 encryption, TLS-only bucket policy, proof-prefix IAM role with one exact trusted principal and external ID, one-day incomplete multipart abort and three-day proof object/version expiry. It creates no upload capabilities, app secrets, endpoints, workers or byte transfers. YAML parsing passed locally; AWS CloudFormation validation and deployment have not run because no AWS infrastructure connector/credentials are available in this session. No AWS resources have been created.
+
+**Next single task:** the account owner deploys the reviewed CloudFormation stack to `ap-south-1` using `docs/PHASE_3_AWS_PROOF_ENVIRONMENT.md`, with the exact dedicated test role/user ARN. Then verify stack outputs, bucket controls and the effective proof-role policy. Do not run S3 byte-cap tests until those read-only checks pass.
 
 ## Phase 4 — Secure playback and viewer engagement
 **Status: NOT STARTED**

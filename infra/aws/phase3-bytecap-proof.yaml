@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  NexaFilm Phase 3 hard-byte-cap proof environment. Creates one private, versioned
+  S3 bucket and one narrowly scoped cross-role test role. Deploy only in ap-south-1.
+  This stack does not create upload capabilities or perform any object transfer.
+
+Parameters:
+  TrustedPrincipalArn:
+    Type: String
+    Description: Exact same-account IAM role or user ARN allowed to assume the proof role.
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:(role|user)/[A-Za-z0-9+=,.@_/-]+$'
+    ConstraintDescription: Supply one exact IAM role or user ARN from the same AWS account.
+  ProofExternalId:
+    Type: String
+    NoEcho: true
+    MinLength: 20
+    MaxLength: 128
+    AllowedPattern: '^[A-Za-z0-9+=,.@:/_-]+$'
+    Description: Unique external ID required when assuming the proof role; generate a random value.
+
+Resources:
+  ProofBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteProofMultipartUploads
+            Status: Enabled
+            Filter:
+              Prefix: proof/
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: ExpireProofObjectsAndOldVersions
+            Status: Enabled
+            Filter:
+              Prefix: proof/
+            ExpirationInDays: 3
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 3
+      Tags:
+        - Key: Project
+          Value: NexaFilm
+        - Key: Purpose
+          Value: Phase3ByteCapProof
+        - Key: DataClass
+          Value: SyntheticTestDataOnly
+        - Key: AutoCleanup
+          Value: Lifecycle3Days
+
+  ProofBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ProofBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ProofBucket.Arn
+              - !Sub '${ProofBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  ProofTestRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Temporary NexaFilm Phase 3 S3 proof role limited to proof/ prefix.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: TrustOneApprovedPrincipalWithExternalId
+            Effect: Allow
+            Principal:
+              AWS: !Ref TrustedPrincipalArn
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: !Ref ProofExternalId
+      Policies:
+        - PolicyName: NexaFilmProofPrefixOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ListOnlyProofPrefix
+                Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:ListBucketMultipartUploads
+                Resource: !GetAtt ProofBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix:
+                      - proof/*
+              - Sid: ManageOnlyProofObjectsAndMultipart
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                  - s3:AbortMultipartUpload
+                  - s3:ListMultipartUploadParts
+                Resource: !Sub '${ProofBucket.Arn}/proof/*'
+
+Outputs:
+  ProofBucketName:
+    Description: Private versioned bucket name. All test keys must start with proof/.
+    Value: !Ref ProofBucket
+  ProofBucketArn:
+    Value: !GetAtt ProofBucket.Arn
+  ProofRoleArn:
+    Description: Assume this role with the approved principal and external ID.
+    Value: !GetAtt ProofTestRole.Arn
+  DeploymentRegion:
+    Value: !Ref AWS::Region
