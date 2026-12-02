@@ -23,15 +23,23 @@ export type LocalHttpByteCapSession = {
 export function createLocalHttpByteCapServer(options: {
   resolveSession: (request: IncomingMessage) => LocalHttpByteCapSession;
   onResult?: (result: LocalHttpByteCapResult) => void;
+  onClientError?: (error: Error) => void;
 }): Server {
-  return createServer((request, response) => {
+  const handleRequest = (request: IncomingMessage, response: import("node:http").ServerResponse, expectContinue = false): void => {
     if (request.method !== "POST" || request.url !== "/__test_only/byte-cap") {
       response.writeHead(404, { connection: "close" }).end();
       return;
     }
 
     void (async () => {
-      const session = options.resolveSession(request);
+      let session: LocalHttpByteCapSession;
+      try {
+        session = options.resolveSession(request);
+      } catch {
+        response.writeHead(500, { connection: "close", "cache-control": "no-store" }).end();
+        return;
+      }
+
       const expectedBytes = session.expectedBytes;
       const maximumAcceptedBytes = Math.min(expectedBytes, session.policyMaximumBytes);
       const sink = session.sink;
@@ -86,6 +94,11 @@ export function createLocalHttpByteCapServer(options: {
           }
         }
 
+        // Node emits checkContinue instead of request for Expect: 100-continue.
+        // Do not invite the client to send a body until the reservation and
+        // declared length have both passed the same admission checks.
+        if (expectContinue) response.writeContinue();
+
         for await (const rawChunk of request) {
           if (!(rawChunk instanceof Uint8Array)) {
             throw new TypeError("HTTP request stream yielded a non-byte chunk");
@@ -131,5 +144,17 @@ export function createLocalHttpByteCapServer(options: {
         finish(request.aborted ? "CANCELLED" : "STREAM_ERROR", 400);
       }
     })();
+  };
+
+  const server = createServer((request, response) => handleRequest(request, response));
+  server.on("checkContinue", (request, response) => handleRequest(request, response, true));
+  server.on("clientError", (error, socket) => {
+    options.onClientError?.(error);
+    // Registering clientError suppresses Node's implicit parser-error response,
+    // so this test-only server sends a deterministic 400 and closes the socket.
+    if (!socket.destroyed && socket.writable) {
+      socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+    }
   });
+  return server;
 }
