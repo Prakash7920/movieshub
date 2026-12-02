@@ -45,7 +45,9 @@ No code in app/, application runtime libraries, Prisma schema, migrations, Verce
 - Baseline GitHub Actions: [run #46926002331 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46926002331)
 - Baseline validation included Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js production build.
 - Baseline Vercel Preview status: SUCCESS; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5).
-- Raw HTTP/1.1 checkpoint implementation added on `rebuild/youtube-style-video-platform`; focused CI verification is pending.
+- Raw HTTP/1.1 cases are implemented on `rebuild/youtube-style-video-platform`. Focused local execution with Node.js v22.16.0: **13 scenarios passed, 0 failed** (nine existing cases plus four raw framing/early-rejection cases). The temporary local verification copy added an explicit `.ts` helper import suffix solely for Node's native type-stripping runner; committed repository source is unchanged by that test-runner adaptation.
+- Vercel Preview for commit `572c9fb70c55ee00ae0df3725013a5e62c784a05`: **READY/SUCCESS**, including compile, type-check and Next.js production build. Vercel build does not execute the repository's `npm test` script.
+- Full repository `npm test` and GitHub Actions test evidence for this exact commit remain **unverified**.
 - Evidence remains limited to local Node HTTP parsing and a synthetic sink. Public ingress, reverse proxies, browsers and storage-provider enforcement remain unverified.
 
 ## Next isolated checkpoint
