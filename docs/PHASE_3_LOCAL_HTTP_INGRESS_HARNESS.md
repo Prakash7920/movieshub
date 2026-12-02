@@ -1,6 +1,6 @@
 # NexaFilm — Phase 3 Local HTTP Ingress Harness
 
-**Checkpoint:** Phase 3 — test-only local HTTP ingress and byte-cap enforcement  
+**Checkpoint:** Phase 3 — test-only local HTTP ingress, byte-cap enforcement and raw HTTP/1.1 framing security  
 **Scope:** loopback (127.0.0.1) test server only. No application route, public listener, storage provider, AWS resource, database, creator file, or byte-transfer capability.
 
 ## Acceptance criteria
@@ -14,17 +14,24 @@
 - Asynchronous sink writes are awaited serially; overlapping sink writes remain bounded to one per request.
 - A client disconnect after partial input aborts the incomplete sink exactly once.
 - Concurrent requests use isolated server-resolved expected sizes and isolated sink state.
+- Expect: 100-continue requests with an invalid reservation or declared length are rejected before a 100 Continue response and before body consumption.
+- Conflicting Content-Length and Transfer-Encoding framing is rejected as malformed HTTP/1.1 before request dispatch.
+- Duplicate Content-Length header fields are rejected before request dispatch, including identical duplicate values.
+- Truncated chunked requests are rejected; any sink state that received partial bytes is aborted exactly once and never committed.
+- Ambiguous framing requests resolve no sink session and cause zero sink writes.
 
 ## Implementation boundary
 
 - tests/helpers/local-http-byte-cap.ts creates an HTTP server only for the exact test path /__test_only/byte-cap.
-- Tests bind it to 127.0.0.1 and an ephemeral port and use synthetic in-memory request bodies.
+- Tests bind it to 127.0.0.1 and an ephemeral port and use synthetic in-memory request bodies and raw TCP request bytes.
 - Test sessions are selected by test code, never by an application or creator-facing route.
+- The checkContinue handler applies the same policy and Content-Length admission checks before sending 100 Continue.
+- The test-only clientError handler returns a deterministic 400 for HTTP parser errors; malformed framing is rejected before resolveSession can create a sink session.
 - Sink writes are limited to the remaining reserved bytes; overflow, underflow or stream failure aborts the incomplete sink.
 
 ## What a PASS proves
 
-A passing run shows that Node's local HTTP request stream is counted by actual body chunks, the test sink receives no more than the server-resolved reservation, Content-Length mismatches are rejected before sink writes, and sink operations are serialized.
+A passing run shows that Node's local HTTP request stream is counted by actual body chunks, the test sink receives no more than the server-resolved reservation, invalid Expect requests are rejected before body upload is invited, ambiguous HTTP/1.1 framing is rejected before sink dispatch, truncated chunked bodies cannot commit, and incomplete sink operations abort exactly once.
 
 ## What a PASS does not prove
 
@@ -34,12 +41,13 @@ No code in app/, application runtime libraries, Prisma schema, migrations, Verce
 
 ## Verification record
 
-- Commit: `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd`
-- GitHub Actions: [run #46926002331 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46926002331)
-- Passed: Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests (including this loopback HTTP suite), TypeScript and Next.js production build.
-- Vercel Preview status: SUCCESS; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5).
-- The evidence is limited to local Node HTTP request streams and a synthetic sink. Public ingress, reverse proxies, browsers and storage-provider enforcement remain unverified.
+- Baseline harness commit: `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd`
+- Baseline GitHub Actions: [run #46926002331 — SUCCESS](https://github.com/Prakash7920/movieshub/actions/runs/46926002331)
+- Baseline validation included Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js production build.
+- Baseline Vercel Preview status: SUCCESS; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5).
+- Raw HTTP/1.1 checkpoint implementation added on `rebuild/youtube-style-video-platform`; focused CI verification is pending.
+- Evidence remains limited to local Node HTTP parsing and a synthetic sink. Public ingress, reverse proxies, browsers and storage-provider enforcement remain unverified.
 
 ## Next isolated checkpoint
 
-Add raw HTTP/1.1 framing and early-rejection cases to the loopback-only tests. Cover Expect: 100-continue, ambiguous Content-Length/Transfer-Encoding framing, duplicate Content-Length, and truncated chunked bodies. The tests must verify no sink bytes are written for ambiguous requests and abort occurs exactly once for incomplete requests.
+After the raw HTTP/1.1 test run passes, record its run and commit evidence. Do not enable a storage provider or creator upload byte-transfer capability based on this local harness alone.
