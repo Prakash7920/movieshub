@@ -31,16 +31,29 @@ async function adminRequest(method, pathname, body) {
   return { status: response.status, data, text };
 }
 
+function sha256Repeated(byteLength, fill = 0x5a) {
+  const hash = createHash("sha256");
+  const chunk = Buffer.alloc(CHUNK_BYTES, fill);
+  let remaining = byteLength;
+  while (remaining > 0) {
+    const size = Math.min(CHUNK_BYTES, remaining);
+    hash.update(size === CHUNK_BYTES ? chunk : chunk.subarray(0, size));
+    remaining -= size;
+  }
+  return hash.digest("hex");
+}
+
 async function createIntent(options = {}) {
   const ownerId = options.ownerId || "creator-a";
   const intentId = options.intentId || ("intent-" + Math.random().toString(36).slice(2, 10));
   const expectedBytes = options.expectedBytes || PART_BYTES;
   const ttlSeconds = options.ttlSeconds === undefined ? 300 : options.ttlSeconds;
+  const expectedSha256 = options.expectedSha256 || sha256Repeated(expectedBytes);
   const response = await adminRequest("POST", "/__proof__/intents", {
     ownerId,
     intentId,
     expectedTotalBytes: expectedBytes,
-    parts: [{ partNumber: 1, expectedBytes }],
+    parts: [{ partNumber: 1, expectedBytes, expectedSha256 }],
     ttlSeconds,
   });
   assert.equal(response.status, 201, response.text);
@@ -65,7 +78,7 @@ function httpPutStream(options) {
     let settled = false;
     let responseReceived = false;
     let bodyBytesSent = 0;
-    const hash = createHash("md5");
+    const hash = createHash("sha256");
     const headers = { authorization: "Bearer " + token };
     if (contentLength !== undefined) headers["content-length"] = String(contentLength);
 
@@ -90,7 +103,7 @@ function httpPutStream(options) {
           data,
           text,
           bodyBytesSent,
-          expectedMd5: bytesToSend === PART_BYTES ? hash.digest("hex") : null,
+          sentSha256: bytesToSend === PART_BYTES ? hash.digest("hex") : null,
         });
       });
     });
@@ -163,13 +176,15 @@ async function run() {
   assert.match(workerSource, /pipeThrough\(meter\)/);
   assert.match(workerSource, /\.uploadPart\(/);
 
-  wrangler = spawn("npx", [
-    "wrangler", "dev", "--local", "--port", String(PORT),
+  wrangler = spawn(process.execPath, [
+    path.join(HERE, "node_modules/wrangler/wrangler-dist/cli.js"),
+    "dev", "--local", "--port", String(PORT),
     "--persist-to", ".wrangler/proof-state",
   ], {
     cwd: HERE,
     env: Object.assign({}, process.env, { CI: "1", WRANGLER_SEND_METRICS: "false", NO_UPDATE_NOTIFIER: "1" }),
     stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
   });
   wrangler.stdout.on("data", (chunk) => { wranglerOutput += chunk.toString(); });
   wrangler.stderr.on("data", (chunk) => { wranglerOutput += chunk.toString(); });
@@ -230,7 +245,9 @@ async function run() {
     assert.equal(exact.status, 201, exact.text);
     assert.equal(exact.data.bytesAccepted, PART_BYTES);
     assert.ok(exact.data.maximumObservedChunkBytes <= CHUNK_BYTES);
-    assert.equal(exact.data.etag.replaceAll('"', ""), exact.expectedMd5, "R2 part ETag should match MD5 of sent bytes");
+    assert.ok(typeof exact.data.etag === "string" && exact.data.etag.length > 0, "Miniflare must return a provider-issued opaque ETag");
+    assert.equal(exact.data.sha256, exact.sentSha256, "Worker-computed streaming SHA-256 should match sent payload");
+    assert.equal(exact.data.sha256, exactIntent.parts[0].expectedSha256);
     const beforeComplete = await readStatus(exactIntent.intentId);
     assert.equal(beforeComplete.state, "RESERVED");
     assert.equal(beforeComplete.objectExists, false);
@@ -246,13 +263,17 @@ async function run() {
     assert.equal((await readStatus(exactIntent.intentId)).uploadPartCalls, 1);
 
     // Client-supplied ETag cannot replace the provider-issued part checksum.
-    const badManifest = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
-      parts: [{ partNumber: 1, etag: "not-the-r2-etag" }],
+    const badEtagManifest = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
+      parts: [{ partNumber: 1, etag: "not-the-r2-etag", sha256: exact.data.sha256 }],
     });
-    assert.equal(badManifest.status, 409);
+    assert.equal(badEtagManifest.status, 409);
+    const badHashManifest = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
+      parts: [{ partNumber: 1, etag: exact.data.etag, sha256: "0".repeat(64) }],
+    });
+    assert.equal(badHashManifest.status, 409);
     assert.equal((await readStatus(exactIntent.intentId)).completeCalls, 0);
     const completed = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
-      parts: [{ partNumber: 1, etag: exact.data.etag }],
+      parts: [{ partNumber: 1, etag: exact.data.etag, sha256: exact.data.sha256 }],
     });
     assert.equal(completed.status, 200, completed.text);
     assert.equal(completed.data.objectSize, PART_BYTES);
@@ -313,7 +334,9 @@ async function run() {
         "expired part capability rejected",
         "forged Content-Length rejected before R2 part write",
         "exact 64 MiB chunked stream accepted",
-        "R2 part ETag matched streamed MD5",
+        "R2 provider ETag retained as opaque and bound to completion manifest",
+        "Worker-computed streaming SHA-256 matched sent bytes",
+        "completion manifest rejected substituted SHA-256",
         "completion manifest rejected substituted ETag",
         "completed object HEAD size matched reservation",
         "replayed part capability rejected",
@@ -332,9 +355,9 @@ async function run() {
       try { await adminRequest("DELETE", "/__proof__/intents/" + intentId); } catch { /* best-effort local cleanup */ }
     }
     if (wrangler && !wrangler.killed) {
-      wrangler.kill("SIGTERM");
+      try { process.kill(-wrangler.pid, "SIGTERM"); } catch { wrangler.kill("SIGTERM"); }
       await new Promise((resolve) => {
-        const timer = setTimeout(resolve, 3000);
+        const timer = setTimeout(resolve, 5000);
         wrangler.once("close", () => { clearTimeout(timer); resolve(); });
       });
     }
