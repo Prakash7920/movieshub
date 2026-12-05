@@ -35,6 +35,11 @@ interface ProofIntent {
 }
 
 const encoder = new TextEncoder();
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
 const intents = new Map<string, ProofIntent>();
 const MAX_PART_BYTES = 64 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 4 * 1024 * 1024 * 1024;
@@ -56,12 +61,12 @@ function base64UrlDecode(value: string): Uint8Array {
   return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 }
 async function signingKey(secret: string, usage: "sign" | "verify"): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
+  return crypto.subtle.importKey("raw", toArrayBuffer(encoder.encode(secret)), { name: "HMAC", hash: "SHA-256" }, false, [usage]);
 }
 async function issuePartToken(claims: SignedPartClaims, env: Env): Promise<string> {
   const encodedPayload = base64UrlEncode(encoder.encode(JSON.stringify(claims)));
   const key = await signingKey(env.PROOF_SIGNING_SECRET, "sign");
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(encodedPayload));
+  const signature = await crypto.subtle.sign("HMAC", key, toArrayBuffer(encoder.encode(encodedPayload)));
   return encodedPayload + "." + base64UrlEncode(new Uint8Array(signature));
 }
 async function verifyPartToken(token: string, env: Env): Promise<SignedPartClaims | null> {
@@ -69,7 +74,7 @@ async function verifyPartToken(token: string, env: Env): Promise<SignedPartClaim
   if (segments.length !== 2 || !segments[0] || !segments[1]) return null;
   try {
     const key = await signingKey(env.PROOF_SIGNING_SECRET, "verify");
-    const valid = await crypto.subtle.verify("HMAC", key, base64UrlDecode(segments[1]), encoder.encode(segments[0]));
+    const valid = await crypto.subtle.verify("HMAC", key, toArrayBuffer(base64UrlDecode(segments[1])), toArrayBuffer(encoder.encode(segments[0])));
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(segments[0]))) as SignedPartClaims;
     if (typeof payload.ownerId !== "string" || typeof payload.intentId !== "string" ||
