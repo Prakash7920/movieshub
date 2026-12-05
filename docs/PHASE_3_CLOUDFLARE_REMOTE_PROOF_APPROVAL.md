@@ -72,6 +72,14 @@ Interpretation: this is the subscription checkout offer, and the account owner h
 
 Official current Cloudflare documentation reviewed on 2026-12-05 confirms the R2 subscription checkout prerequisite and monthly Standard free-tier allowances/rates: [R2 Get started](https://developers.cloudflare.com/r2/get-started/), [R2 pricing](https://developers.cloudflare.com/r2/pricing/). Cloudflare's spending limits do not include R2 and do not guarantee a maximum invoice: [Spending limits and alerts](https://developers.cloudflare.com/billing/manage/spend-management/).
 
+### Dashboard navigation clarification (2026-12-05)
+
+The user supplied a second screenshot of the Cloudflare mobile navigation. Under **Storage & databases**, the visible product entry is **R2 Object Storage**; there is no separately listed **Overview** item in the navigation drawer. The prior checkout screenshot is the page reached from this R2 Object Storage entry and shows the `Add R2 subscription to my account` action.
+
+This is consistent with Cloudflare's current getting-started instructions: select Storage & databases → R2 → Overview, then complete checkout to add an R2 subscription if one is not present. In the mobile UI shown, **R2 Object Storage** is the user-visible entry corresponding to that R2 product page; the first-time checkout screen is currently displayed. Do not treat the missing "Overview" label as a navigation error, and do not press the subscription button to make the Overview/bucket dashboard appear. [Cloudflare R2 Get started](https://developers.cloudflare.com/r2/get-started/).
+
+Because the R2 product page is currently gating access behind subscription checkout, the R2 bucket inventory and R2 usage meter cannot be established from the supplied screenshots. The next read-only check is to open **Manage Account → Billing → Subscriptions** (scroll the left navigation drawer down if needed, or use dashboard Quick search for Billing) and inspect existing subscriptions / billable usage without editing anything. This does not activate R2.
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
