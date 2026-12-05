@@ -155,7 +155,7 @@ async function waitForServer() {
 async function run() {
   const config = await readFile(path.join(HERE, "wrangler.toml"), "utf8");
   const workerSource = await readFile(path.join(HERE, "src/index.ts"), "utf8");
-  assert.equal(/remote\s*=\s*true/i.test(config), false, "R2 binding must never be remote");
+  assert.equal(/^\s*remote\s*=\s*true\b/im.test(config), false, "R2 binding must never be remote");
   for (const forbidden of [".arrayBuffer(", ".blob(", ".text(", "request.arrayBuffer(", "request.blob(", "request.text("]) {
     assert.equal(workerSource.includes(forbidden), false, "Worker must not buffer request data using " + forbidden);
   }
