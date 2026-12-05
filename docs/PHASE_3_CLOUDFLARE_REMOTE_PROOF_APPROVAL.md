@@ -1,0 +1,214 @@
+# NexaFilm Phase 3 — Cloudflare Remote Proof Approval & Cost/Decommission Plan
+
+**Prepared:** 2026-12-05 (Asia/Kolkata)  
+**Checkpoint:** Documentation and approval planning only  
+**Status:** PLAN PREPARED — NOT APPROVED FOR EXECUTION  
+**Related evidence:** Local Worker + Miniflare R2 simulation PASS (21 checks) on source commit `c25ad4824e4cdffe1a8bc94d4258c11b0ccb474a`  
+**Production decision:** Creator uploads, remote media transfer and public playback remain NO-GO.
+
+## 1. Purpose and strict boundary
+
+This plan defines one small, isolated proof of the Cloudflare Worker ingress + real R2 multipart behavior that the local Miniflare test cannot establish.
+
+The proof is limited to a single synthetic 8 MiB part and two boundary-failure attempts. It is not a production deployment, a NexaFilm upload feature, a creator pilot or permission to transfer user media.
+
+**Nothing in this plan authorizes account activation or resource creation.** Before separate explicit approval, do not:
+
+- Complete Cloudflare R2 checkout or activate an R2 subscription.
+- Add a payment method, upgrade a plan or change billing settings.
+- Create an R2 bucket, configure a remote R2 binding or deploy a Worker.
+- Configure a custom domain, DNS record, zone route or public NexaFilm endpoint.
+- Create or issue a real creator UploadIntent capability, connect the NexaFilm database, or transfer creator/user media.
+- Create AWS resources or change AWS/IAM/Organizations settings.
+
+The current local fixture remains local-only. A future remote proof must use a separately reviewed remote-only configuration and must not silently change the local fixture's default.
+
+## 2. Exact target and account prerequisites
+
+| Item | Proposed target | Current state / approval blocker |
+|---|---|---|
+| Cloudflare account | Dedicated account labelled **NexaFilm Remote Proof Sandbox**; no existing application traffic or unrelated R2 usage | **Account ID not available in project context. Must be identified and confirmed by the account owner before execution.** |
+| Account isolation | One account used only for this test; unused R2 free-tier allowance; no other Workers or R2 workloads | Must be verified read-only before billing activation |
+| Cloudflare zone | **None / N/A** | Use a temporary `workers.dev` subdomain only. No owned domain, DNS change, custom domain or zone route is required by this plan. |
+| Worker | `nexafilm-r2-remote-proof` | Not created |
+| Worker URL | Account's `workers.dev` subdomain | Subdomain availability/activation must be verified; stop if Cloudflare requires adding a real zone |
+| R2 bucket | `nexafilm-r2-proof-20261205-<8-char-random>` | Not created; unique suffix to be generated only after approval |
+| Bucket storage class | **Standard** | Do not use Infrequent Access |
+| R2 location hint | `apac` | Best-effort performance hint only; not a guaranteed region or India data-residency commitment |
+| R2 jurisdiction | Default | Synthetic, non-personal bytes only. Do not use this plan for regulated or residency-sensitive data. |
+
+Cloudflare documents that `workers.dev` can expose a Worker without onboarding a custom domain; it is treated as a Free website. The route is therefore the smallest candidate for this isolated proof. If the account does not already permit a `workers.dev` route, do not attach a NexaFilm domain as a workaround. See [Workers routes and domains](https://developers.cloudflare.com/workers/configuration/routing/) and [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+
+Cloudflare R2 must be enabled by completing the dashboard checkout flow for an R2 subscription. The included R2 free monthly allowance does not remove this activation step. The account owner must review the checkout page and billing terms before approving it. See [R2 — Get started](https://developers.cloudflare.com/r2/get-started/).
+
+## 3. Plan and request-size constraints
+
+### Worker ingress
+
+- Route: `workers.dev`; no custom zone.
+- Cloudflare documents a **100 MB** maximum incoming Worker request body for Free and Pro websites. The documented maximum depends on the website/zone plan, not the Workers compute plan. The `workers.dev` route is treated as a Free website.
+- The test's largest body is **8 MiB + 1 byte = 8,388,609 bytes**, comfortably below 100 MB. This test does not validate the proposed 64 MiB production part size or any 4 GiB source policy.
+- Workers Free has 100,000 requests/day and a **10 ms CPU limit per request**. Workers Paid starts at **$5/month**, includes 10 million requests and 30 million CPU milliseconds per month, and allows a longer CPU limit (default 30 seconds, configurable up to 5 minutes). The 8 MiB streaming-hash operation may exceed Free's 10 ms CPU allowance.
+- **Plan selection for an approved run:** use Workers Paid for no more than one billing period, starting at $5/month, so the proof is not invalidated by an avoidable 10 ms CPU ceiling. Keep the default 30-second per-request CPU limit; do not raise it. If the $5 recurring subscription is not explicitly approved, do not upgrade and do not run the remote proof. See [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/).
+
+The Workers Paid compute plan does not raise the `workers.dev` request-body limit; the 100 MB route limit remains the relevant ingress constraint. A single 8 MiB request is within that limit.
+
+### R2 multipart
+
+Cloudflare documents multipart uploads with part sizes from 5 MiB to 5 GiB, with the final part allowed to be smaller. One 8 MiB final part is therefore inside the documented range. The proof must use a known-length stream when calling `uploadPart`; the local fixture already uses `FixedLengthStream` for this purpose. See [R2 upload objects](https://developers.cloudflare.com/r2/objects/upload-objects/) and [R2 Workers API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
+
+## 4. Exact test design and allowed operations
+
+### Synthetic test data
+
+- Three independent deterministic synthetic byte streams, each generated at test time; no real video, image, document or personal data.
+- Exact-success stream: **8,388,608 bytes**.
+- Overflow stream: **8,388,609 bytes** (one byte above the reserved limit).
+- Underrun stream: **8,388,607 bytes** (one byte below the reserved limit).
+- Maximum client-to-Worker request payload across the three attempts: **25,165,824 bytes (24 MiB)**.
+- One test-only object prefix: `proof/phase-3/<random-run-id>/`.
+- No use of any production NexaFilm owner, channel, draft, UploadIntent, database row or authentication secret.
+
+### Maximum test operations
+
+One exact-size attempt and two negative boundary attempts only. No retries, parallel sessions or repeated runs within this approval.
+
+| Operation | Maximum |
+|---|---:|
+| Create multipart upload | 3 |
+| UploadPart attempts | 3 |
+| Complete multipart upload | 1 (exact-size case only) |
+| Abort multipart upload | 2 (overflow and underrun) |
+| HeadObject / size verification | 2 |
+| ListParts / narrow multipart-state verification | 3 |
+| DeleteObject | 1 |
+| Worker HTTP invocations | 20 |
+| R2 Class A operations budget | 20 |
+| R2 Class B operations budget | 10 |
+| Test bucket | 1 |
+| Worker script | 1 |
+
+List only the specific test multipart upload/part state required to verify cleanup. Do not list arbitrary account buckets or unrelated objects. Do not perform `GetObject`, public reads, object copies, batch operations, inventory jobs, media transforms or downloads.
+
+### Execution sequence after separate approval
+
+1. Recheck the account ID, account isolation, billing state, R2 free-tier headroom, Workers subscription price and the selected `workers.dev` URL. Stop if any value differs from this plan.
+2. Create the one private Standard R2 bucket with the `apac` location hint and default jurisdiction. No public bucket/domain access and no public access tokens.
+3. Deploy the dedicated proof Worker with only the R2 binding and test-only configuration. Do not change the app's runtime environment, database, Vercel environment or existing local fixture.
+4. Run the exact 8,388,608-byte case. Require the Worker to count actual streamed bytes, complete the one-part multipart upload, and verify provider `HEAD.size = 8,388,608`. Record the provider ETag as opaque and independently compare the streaming SHA-256 with the synthetic payload's independently computed SHA-256.
+5. Run the 8,388,609-byte overflow attempt once. It must fail, abort once, leave no completed object and prove that no over-limit part/object remains accepted in R2.
+6. Run the 8,388,607-byte underrun attempt once. It must fail, abort once and leave no completed object.
+7. Verify the exact provider-side object/part state, capture sanitized evidence and immediately delete the one successful synthetic object.
+8. Stop immediately on unexpected storage state, unplanned extra requests, repeated failure, billing deviation or any requirement to widen permissions, CPU limits, request sizes or test scope.
+
+### Acceptance criteria
+
+- Exact 8 MiB body succeeds and the completed R2 object has exactly 8,388,608 bytes.
+- The provider ETag is stored and treated as opaque; integrity uses independently verified SHA-256 rather than an assumed ETag encoding.
+- The +1 byte case is rejected and aborted without an over-limit accepted part or completed object.
+- The −1 byte case is rejected and aborted without a completed object.
+- The test cannot access arbitrary bucket keys, list the account, read objects, or choose arbitrary keys/upload IDs/part numbers.
+- Every failure aborts at most once. No public object access or creator upload capability exists.
+- All created objects and incomplete multipart uploads are removed before sign-off.
+
+Any provider-side acceptance of an oversized part, inability to prove actual bytes accepted, residual partial object, unexpected permission or billing requirement is an automatic **FAIL**. A failed proof does not authorize a production workaround.
+
+## 5. Cost estimate and spend controls
+
+All prices below are USD, before applicable taxes, currency conversion or payment-provider fees. Cloudflare's published pricing and the account's actual billing cycle must be checked again immediately before approval because pricing and account usage can change.
+
+### Published pricing relevant to this one test
+
+| Cost component | Published terms | Planned use |
+|---|---|---|
+| Workers Paid subscription | Starts at **$5/month**; includes 10M requests/month and 30M CPU milliseconds/month | One monthly subscription, only after separate approval |
+| Workers additional usage | $0.30 per additional million requests; $0.02 per additional million CPU milliseconds | Expected $0; set Workers usage spending limit to $1 |
+| R2 Standard storage | 10 GB-month included/month; then $0.015/GB-month | One 8 MiB object held only long enough to verify and delete |
+| R2 Class A | 1M operations included/month; then $4.50 per million | Budget at most 20 operations |
+| R2 Class B | 10M operations included/month; then $0.36 per million | Budget at most 10 operations |
+| R2 egress | Free | No object download; no egress planned |
+| R2 delete / abort multipart | Free operations | Use for immediate cleanup |
+
+Sources: [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), and [R2 operation classes](https://developers.cloudflare.com/r2/pricing/).
+
+### Approval ceiling
+
+- **Target expected provider usage charge: $0 for R2**, provided the dedicated account has its unused included R2 allowance and the operation counts stay within this plan.
+- **Proposed one-month all-in operational budget: USD $15 before taxes and conversion**, including the $5 Workers Paid subscription and a buffer for unexpected small usage charges.
+- The Workers usage spend limit must be set to **USD $1** before the test. This limit applies across the Cloudflare account and excludes the $5 subscription and R2 charges.
+- Configure an account-wide budget email alert at **USD $10** where available; it is a notification, not a blocker.
+- Check the R2 free-tier headroom and billable usage before creating the bucket and immediately after teardown. If the isolated account is not new/unused or its free allowance is already consumed, stop and recalculate before approval.
+
+**Critical cost limitation:** Cloudflare's current spending-limit feature covers Workers and Durable Objects, not R2. Workers limits exclude the subscription fee, and Cloudflare says usage metering/enforcement may lag and a spending limit does not guarantee a maximum invoice. Therefore **USD $15 is a project stop/go budget, not a guaranteed hard invoice cap**. The R2 test must not proceed if a hard invoice ceiling is required. No unapproved overage, plan extension or repeat run is permitted. See [Cloudflare spending limits and alerts](https://developers.cloudflare.com/billing/manage/spend-management/) and [billing FAQ](https://developers.cloudflare.com/billing/understand/faq/).
+
+Workers Paid and R2 are recurring/usage-billed subscriptions, not a permanent one-off purchase. Cloudflare states cancellations take effect at the end of the current billing period and advises making downgrades at least 24 hours before the billing date (UTC); unused subscription fees are not refunded. Schedule the downgrade/cancellation during the same billing period, before the next renewal. See [Cancel Cloudflare subscriptions](https://developers.cloudflare.com/billing/manage/cancel-subscription/).
+
+## 6. Data location and privacy
+
+- Bucket location hint: `apac`, selected only as a best-effort proximity hint for expected Asia-Pacific access.
+- Cloudflare states location hints are best-effort and are not a guarantee of where data is stored. Do not describe this as India residency or as a compliance guarantee.
+- Jurisdiction: default; do not put personal, regulated, confidential or creator content in this bucket.
+- The test uses only synthetic, non-identifying bytes and one opaque test run ID.
+- No NexaFilm app database, AWS account, existing R2 bucket, Vercel secret, user credential, real UploadIntent or creator-upload flow is involved.
+
+See [R2 data location](https://developers.cloudflare.com/r2/reference/data-location/).
+
+## 7. Logs and evidence retention
+
+- Explicitly disable persistent Workers Observability/Workers Logs for this proof Worker (`observability.enabled = false`); do not enable Workers Traces, R2 Data Access Logs, Logpush, analytics exports or third-party telemetry.
+- Use only a live, temporary `wrangler tail` session if request diagnostics are essential. Do not emit body bytes, bearer/capability tokens, signatures, account secrets, full object keys, personal IDs or source-media metadata.
+- Capture only sanitized facts needed for the test: timestamp, test case, request/response status, byte count, abort count, object size, opaque ETag, SHA-256, and a redacted Cloudflare Ray/request reference.
+- Keep the sanitized project evidence locally for **30 days** after PASS/FAIL, then delete temporary raw logs and payload files. Do not store the synthetic payload in Git or a project database.
+- Cloudflare's account Audit Logs are provider-managed and retained for **18 months**; that retention cannot be shortened in this test plan. Administrative create/delete events may remain in the account audit trail. No audit-log export to another service is planned.
+
+See [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), [Observability datasets and retention](https://developers.cloudflare.com/observability/logs/datasets/) and [Audit Logs v2](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/).
+
+## 8. Decommission and billing close-out
+
+Complete every step immediately after the test, whether it passes or fails:
+
+1. Stop sending requests. Abort every remaining multipart upload. Verify that the bucket has **zero incomplete multipart uploads**.
+2. Verify that the one successful test object is deleted and that no completed object remains. Delete the test bucket.
+3. Delete the proof Worker and its `workers.dev` route. Confirm the endpoint no longer serves the proof.
+4. Revoke the temporary Cloudflare API token, remove temporary Worker secrets and environment variables, and delete local credential files and temporary payload/state files.
+5. Confirm persistent Workers Logs, Traces, R2 Data Access Logs and Logpush were never enabled; remove any accidentally created observability configuration.
+6. Review Billing → Billable Usage and the invoice estimate for Workers, R2 and Observability. Record the final amounts and compare them to the USD $15 operational budget.
+7. Cancel/downgrade the Workers Paid subscription to Free before the next monthly renewal (at least 24 hours before the UTC billing date). Cancel the R2 subscription if the billing page provides that option and the account owner confirms the billing consequences. Cloudflare may continue to process usage charges after cancellation; keep the payment method until final usage is settled.
+8. Verify the subscription status and renewal date in Billing → Subscriptions. A deleted bucket or Worker alone does **not** cancel a paid subscription.
+9. Retain only the sanitized 30-day PASS/FAIL evidence. Do not leave a test bucket, route, Worker, token, secret, completed object or multipart session behind.
+
+Cloudflare cancellation guidance: [Cancel subscriptions](https://developers.cloudflare.com/billing/manage/cancel-subscription/) and [billing FAQ](https://developers.cloudflare.com/billing/understand/faq/).
+
+## 9. Approval record — deliberately incomplete
+
+Execution remains **NO-GO** until the account owner explicitly approves this exact scope.
+
+- [ ] Dedicated Cloudflare account verified; account display name and Account ID recorded: **TBD**
+- [ ] Account owner confirmed no unrelated Workers/R2 usage and unused R2 free-tier headroom.
+- [ ] `workers.dev` route/subdomain available; zone confirmed **N/A**.
+- [ ] R2 subscription checkout and payment terms reviewed by account owner.
+- [ ] Workers Paid $5/month subscription and cancellation timing approved.
+- [ ] USD $15 pre-tax operational budget accepted, including the limitation that this is not a guaranteed invoice cap.
+- [ ] APAC location hint/default jurisdiction and synthetic-only data use accepted.
+- [ ] 8 MiB exact / +1 / −1 test scope, 20 Class A / 10 Class B operation ceiling, log retention and decommission steps accepted.
+- [ ] Explicit approval to create the one bucket and deploy the one temporary Worker received.
+
+**Until every required approval item is complete:** no Cloudflare account action, billing change, bucket, Worker, remote binding, DNS/zone change, upload or byte transfer is permitted.
+
+## 10. Official references reviewed on 2026-12-05
+
+- [R2 — Get started and R2 subscription checkout](https://developers.cloudflare.com/r2/get-started/)
+- [R2 pricing and free monthly allowance](https://developers.cloudflare.com/r2/pricing/)
+- [R2 multipart upload and part-size rules](https://developers.cloudflare.com/r2/objects/upload-objects/)
+- [R2 Workers API and known-length streams](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+- [R2 data location and location hints](https://developers.cloudflare.com/r2/reference/data-location/)
+- [Workers limits and incoming request-body limits](https://developers.cloudflare.com/workers/platform/limits/)
+- [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+- [Workers spending limits and exclusions](https://developers.cloudflare.com/billing/manage/spend-management/)
+- [Workers routes and domains](https://developers.cloudflare.com/workers/configuration/routing/)
+- [workers.dev subdomains](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+- [Workers Logs and retention](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+- [Observability dataset retention](https://developers.cloudflare.com/observability/logs/datasets/)
+- [Audit Logs v2 retention](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/)
+- [Cloudflare subscription cancellation](https://developers.cloudflare.com/billing/manage/cancel-subscription/)
+- [Cloudflare billing FAQ](https://developers.cloudflare.com/billing/understand/faq/)
