@@ -1,0 +1,452 @@
+# NexaFilm — Creator Video Platform Roadmap
+
+**This is the single canonical roadmap and source of truth for NexaFilm.**
+
+- Product: creator-driven video sharing platform
+- Repository: `Prakash7920/movieshub`
+- Rebuild branch: `rebuild/youtube-style-video-platform`
+- Reviewed: 2026-12-06 (Asia/Kolkata)
+- Status: **Phase 3.1 PASS; Phase 3.2 PASS; Phase 3.3 DESIGN PASS; Phase 3.4.1–3.4.8 PASS; metadata-only Draft Video API PASS; Creator Studio channel setup + draft form + Preview interaction/persistence verification PASS; Creator Draft → UploadIntent handoff design + implementation + CI + live Preview reservation/reload/cancel/quota-release verification PASS; Phase 3 hard-byte-cap feasibility DESIGN + TEST PLAN PASS; local deterministic byte-cap harness implementation + CI PASS; local HTTP ingress/backpressure harness implementation + CI PASS; raw HTTP/1.1 security tests PASS; full npm test 99/99 PASS with PostgreSQL integration enabled on disposable local PostgreSQL 18; Prisma validate/generate/migrations/status and TypeScript PASS; Vercel Preview READY; AWS customer-verification support request user-reported as submitted and awaiting response; SCP restriction independently remains unresolved; non-AWS Cloudflare Workers + R2 gateway feasibility review PASS; local Worker + Miniflare R2 simulation fixture + TypeScript + 21 proof checks PASS on commit `c25ad4824e4cdffe1a8bc94d4258c11b0ccb474a`; remote Cloudflare edge/R2 proof NOT RUN; remote proof approval/cost/decommission plan PREPARED in `docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md` but NOT APPROVED for execution; Cloudflare Account ID identified from owner-provided screenshot; existing `movieshub` Worker has no active routes; R2 checkout screenshot received: $0.00 due now and $0.00 + additional usage monthly; Add R2 subscription action remains pending/not clicked; read-only bucket inventory, billable usage and account-isolation verification remain pending; upload capabilities and byte transfer remain NO-GO; Preview runtime database health PASS; migration-owner DIRECT_URL CLI verification remains unverified; Production untouched**
+
+## Product goal
+
+Build a reliable video community where viewers discover content and creators own channels, upload videos, build audiences, and interact safely. The product follows the creator-driven video-sharing model: channels, videos, community interaction, discovery and creator tools.
+
+## Delivery rules
+
+- Exactly one active task at a time.
+- Define acceptance criteria before implementation.
+- Do not start the next task until the current task has verified evidence.
+- Record PASS/FAIL against the exact commit, environment, and test evidence.
+- Do not repeat already-passed tasks unless a new change invalidates the evidence.
+- No Production changes, paid provider resources, uploads, payments, public playback, or data migration without separate scoped approval.
+- Demo data must be labelled; mock behavior must never be described as live functionality.
+
+## Phase 0 — Repository reset and new product foundation
+**Status: IMPLEMENTED — PR #20 approved; merge pending**
+
+1. Replace the previous product surface with the new creator-video experience.
+2. Remove obsolete application routes, data models, provider adapters, payment flows, seeds, tests and documentation from the rebuild branch.
+3. Retain only reusable identity, account security, validation, audit, email and developer foundations.
+4. Establish a clean video-platform Prisma schema and a fresh migration baseline.
+5. Publish one canonical product vision, architecture and roadmap.
+6. Verify that the rebuild source tree contains only current video-platform routes, models and reusable foundations.
+7. Preserve repository history for rollback; use a new dedicated database for the video platform.
+
+**Exit criteria:** source-tree audit passes; new schema validates and its fresh baseline applies in disposable CI; tests, TypeScript and build pass; existing databases and deployment resources remain untouched.
+
+## Phase 1 — Product design system and core viewer experience
+**Status: IN PROGRESS — Phase 1.1 PASS; Phase 1.2 PASS**
+
+- Premium but original video-platform visual identity.
+- Mobile-first application shell: top search, responsive sidebar/bottom navigation, creator action, profile menu.
+- Home feed with editorial discovery, creator/channel context, watch metadata and meaningful skeleton/empty/error states.
+- Search results, category/topic filters and channel pages.
+- Video detail/watch experience with a truthful unavailable/processing state until the secure media plane is ready.
+- English/Tamil localization and accessibility acceptance.
+
+**Acceptance:** responsive screenshots at 390px, 768px, 1024px and 1440px; keyboard/screen-reader checks; no dead links; UI test coverage; strong visual consistency.
+
+## Phase 2 — Identity and channel ownership
+**Status: COMPLETE — Phase 2.2 channel creation PASS; Phase 2.3 public channel profile and owner-only update foundation PASS; Phase 2.4 owner-facing settings UI PASS**
+
+- Verified account lifecycle, password recovery/change, session revocation and rate limits.
+- One channel per owner at first; unique handle, profile image, banner, description and public channel page.
+- Channel creation/editing and owner-only settings.
+- Authorization tests for owner, another user, admin and banned account.
+
+**Acceptance:** channel ownership and handle uniqueness enforced in service and database; account settings remain isolated; audit events cover privileged actions.
+
+### Phase 2.2 — Authenticated channel creation foundation
+**Status: PASS — verified account-only channel creation endpoint and transactional audit foundation implemented.**
+
+- Added `POST /api/channels`; ownership is always derived from the authenticated server session, never from request data.
+- The service re-reads the account inside the Prisma transaction and rejects missing, banned or unverified accounts. Verified USER, ADMIN and SUPERADMIN accounts may create one channel; elevated roles do not bypass account-safety checks.
+- Handle policy trims and lowercases values, accepts 3–48 ASCII lowercase letters/digits with single hyphen separators, and rejects reserved application routes/names.
+- Strict payload validation rejects `ownerUserId` and unknown properties. Names and descriptions are length-bounded and trimmed.
+- The existing `Channel.ownerUserId` and `Channel.handle` unique database indexes enforce one channel per owner and global handle uniqueness. Prisma unique-race errors are converted to safe 409 owner/handle conflicts.
+- `CHANNEL_CREATED` audit records are written through the existing audit helper inside the same transaction as channel creation.
+- Added 12 channel creation tests; full suite: **32 passed, 0 failed**. TypeScript, Prisma schema validation and Next.js production build: **PASS**.
+- Tests use an isolated fake Prisma transaction because the dedicated video-platform database is not yet provisioned and no local PostgreSQL runtime is available. Actual database concurrency/migration integration is therefore not claimed; correctness relies on the existing unique indexes and transaction rollback semantics.
+- No migration, Production, existing database, upload, payment or playback changes were made.
+
+**Phase 2.2 exit: PASS.**
+
+### Phase 2.3 — Database-backed public channel profile and owner-only update
+**Status: PASS — public profile read projection and owner-only profile update API foundation implemented.**
+
+- The public `/channels/[handle]` route now reads active persisted channels first; explicitly labelled sample/demo channel routes remain as fallbacks when no persisted channel exists.
+- Public channel data includes channel name, handle, description, subscriber count and at most 24 published videos. Video rows are filtered to `PUBLIC` + `READY` + non-null `publishedAt`; private storage keys, provider references and owner IDs are not selected or exposed.
+- Added `GET /api/channels/[handle]` with a limited public projection and short shared-cache policy.
+- Added `PATCH /api/channels/[handle]` for owner-only profile edits (name and description only). The server session supplies the actor; the service rechecks account existence, email verification and banned status, verifies channel ownership, and applies an owner-constrained update.
+- ADMIN/SUPERADMIN roles do not grant permission to edit another creator's channel; an administrator may edit only their own channel.
+- `CHANNEL_PROFILE_UPDATED` audit events are recorded in the same transaction as the profile update. Client attempts to set owner, handle, status or storage keys are rejected by strict validation.
+- Added 13 channel-profile tests. Full suite: **45 passed, 0 failed**. TypeScript, Prisma schema validation, production build and `git diff --check`: **PASS**.
+- Tests use isolated mocked Prisma delegates/transactions. No dedicated video-platform PostgreSQL database is provisioned, so real SQL execution, integration tests and concurrent DB mutation tests are not claimed.
+- No schema migration, database provisioning, Production, upload, media-provider, payment or public-playback changes were made.
+
+**Phase 2.3 exit: PASS.**
+
+### Phase 2.4 — Owner-facing channel profile settings UI
+**Status: PASS — owner-facing settings UI implemented and local build/security gates passed.**
+
+- Replaced the `/studio` placeholder with a session-protected creator workspace. The server resolves a channel only by the authenticated session user's `ownerUserId`; no browser-supplied identity or public profile endpoint is used to discover ownership.
+- Existing channel owners can edit the channel name (2–100 characters) and description (up to 2,000 characters, including clearing it). Handle is displayed read-only and links to the public channel page.
+- The form uses the existing owner-only `PATCH /api/channels/[handle]` endpoint and displays saving, validation, API error, success and no-unsaved-changes states. It does not report success unless the API returns the updated channel.
+- Added English and Tamil UI copy. If the signed-in user has no persisted channel, Studio explains that profile editing is unavailable until a channel exists; it does not fall back to demo/sample channels.
+- Upload, avatar/banner, media storage, publication and playback controls are intentionally absent.
+- Final verification: `npm run typecheck` **PASS**; `npm test` **45 passed, 0 failed**; `npx prisma validate` **PASS**; `npm run build` **PASS** (24/24 static pages generated, `/studio` listed as a dynamic route); `git diff --check` **PASS**.
+- Auth gate smoke check against the local production server: signed-out `GET /studio` returns **307** to `/auth/login?callbackUrl=%2Fstudio`.
+- The authenticated owner read/write interaction could not be exercised end-to-end because the dedicated NexaFilm database is not provisioned. Existing owner-only PATCH/service tests are mocked Prisma tests; no real SQL update is claimed.
+- No schema migration, database provisioning, Production changes, media storage, uploads, publication or playback were performed.
+
+**Phase 2.4 exit: PASS (local implementation and automated verification; live DB persistence remains an explicit environment limitation).**
+
+## Phase 3 — Creator Studio and safe upload lifecycle
+
+**Status: IN PROGRESS — Phase 3.1 architecture/threat model PASS; Phase 3.2 provider/policy evaluation PASS; Phase 3.3 logical data model/authorization contract DESIGN PASS; Phase 3.4.1–3.4.8 PASS; no storage provider or byte-transfer capability enabled.**
+
+- Creator Studio dashboard and staged upload experience.
+- Server-created upload intents with owner binding, idempotency, quotas, expiry and audit trail.
+- Resumable transfer only to private quarantine storage; no browser-visible storage credentials.
+- Independent object/version/checksum verification; durable outbox and idempotent job dispatch.
+- Isolated quarantine, format validation, malware checks, media probing and transcoding.
+- Asset versioning, retries, cancellation, deletion, reconciliation and retention rules.
+- Processing progress and clear creator-facing state; upload readiness never means publication.
+
+**Phase 3.1 — Upload intent architecture and threat model: PASS (design only).** See `docs/UPLOAD_INTENT_SECURITY_DESIGN.md` for trust boundaries, lifecycle/state models, logical data contract, idempotency, provider requirements, threat matrix and implementation gates. No upload capability or provider was enabled.
+
+**Phase 3.2 — Storage and processing provider evaluation: PASS (provisional decision only).**
+
+- Added `docs/UPLOAD_PROVIDER_EVALUATION.md` comparing Mux, Cloudflare Stream, Bunny Stream and AWS S3/MediaConvert against upload security, resumability, source retention, processing, delivery, pricing and operational complexity.
+- Preferred candidate: private S3 source/quarantine (proposed ap-south-1) plus Mux Basic on-demand processing/delivery. S3 retains the exact creator source; Mux receives only a time-limited signed source URL after independent quarantine verification.
+- The selection is conditional: S3 multipart whole-object byte enforcement and Mux S3-URL ingest at the proposed maximum size must be proven before implementation. Residency, contracting and measured cross-provider costs also require confirmation.
+- Proposed beta values for review: 4 GiB source file, 120-minute duration, source up to 4K/60fps, 1080p initial playback ceiling, one active upload and three unfinished intents per account, 24-hour intent lifetime, 15-minute signed part URLs and a 30-day deletion recovery window. These are design proposals, not active restrictions.
+- No provider account, paid plan, bucket, API key, secret, source integration, upload route, database/schema migration, provisioning or Production change was made.
+
+**Phase 3.2 exit: PASS — research and provisional architecture selection only.** No provider has been activated and uploads remain disabled.
+
+**Acceptance for implementation:** invalid, oversized, malformed, replayed, expired and unauthorized uploads denied; private objects never publicly reachable; multipart byte caps, state transitions, races, cleanup and worker isolation tested. Public upload remains gated on Trust & Safety/legal review.
+
+**Phase 3.3 — UploadIntent data model, quota ledger, outbox and owner authorization: DESIGN PASS.** See `docs/UPLOAD_INTENT_DATA_MODEL.md` for the logical UploadIntent/part-plan/reservation/quota-window/account-usage/outbox contracts, transaction boundaries, owner-bound authorization matrix and design-level abuse test plan.
+
+- UploadIntent ownership is immutable and resolved from the authenticated session; each action rechecks verified/non-banned account, active owned channel and video-to-channel binding. Admin roles do not bypass creator ownership.
+- Idempotency uses owner-scoped key hashes + request fingerprints. Quota reservation/commit/release is exactly once, concurrent counters use atomic DB updates, and outbox events are written transactionally with state changes and processed idempotently.
+- Fixed multipart part plans, exact per-part/final size verification and provider object version/checksum binding are specified. This does not prove pre-acceptance byte caps.
+- **S3 browser multipart remains NO-GO** until a real browser/provider proof shows oversized part bodies are rejected before excess bytes are accepted. If not, use a trusted streaming gateway or another provider-native hard byte-range policy. No browser upload capability is issued while this gate is unresolved.
+- No Prisma schema, migration, database provisioning, API route, storage provider, secret, upload, worker or Production change was made.
+- Dedicated NexaFilm database and separately approved migration/use remain prerequisites for implementation.
+
+**Phase 3.4.0 — Dedicated creator-platform database provision: PASS.**
+
+- Project: `nexafilm-creator-platform` — ID `curly-bread-04068700`
+- Region: `aws-ap-southeast-1` (Singapore); PostgreSQL 17
+- Default branch: `main` — ID `br-frosty-band-bi0p30lr`
+- Database: `nexafilm`; owner role: `nexafilm_owner`
+- Read-write compute endpoint: `ep-mute-fog-biynjhjt`; autoscaling 0.25–1 CU
+
+Old E2E/restore projects are retired from the active NexaFilm creator-platform configuration but preserved untouched as historical/rollback evidence. The new default branch could not be protected because the current plan has reached its protected-branch limit; no plan upgrade was attempted.
+
+**Phase 3.4.1 — Fresh creator-platform baseline migration: PASS (2026-11-29).**
+
+- Applied only `prisma/migrations/20261129010000_video_platform_init/migration.sql` to the new project/main/nexafilm target.
+- The migration SQL and standard `_prisma_migrations` history row were applied together in one database transaction.
+- Migration history: name `20261129010000_video_platform_init`; SHA-256 `462dbe76745af4c44ab9bb4f1ae87046779c0cef06c238690dac504b9f7eb826`; finished; not rolled back; applied steps = 1.
+- Verified 19 application tables exactly match the 19 current Prisma models, plus `_prisma_migrations`; 14 enums; 28 foreign keys; 69 application indexes plus the migration-history index; zero legacy OTT tables.
+- Prisma CLI `migrate diff` on an isolated rehearsal branch reported an empty migration (no schema drift). **The Prisma CLI `migrate deploy` command itself was not run**: SQL and the standard Prisma history row were applied atomically through Neon, then independently verified.
+- One isolated `phase-3-4-1-prisma-rehearsal` branch remains as verification evidence; it is not default and is not connected to the app. The separate raw SQL rehearsal branch was discarded.
+- No Vercel Preview or Production `DATABASE_URL` / `DIRECT_URL`, local environment file, API route, provider, upload capability, worker, playback or publication path was changed.
+
+See `docs/PHASE_3_4_DATABASE_READINESS.md` for exact target details, migration evidence and limitations.
+
+**Phase 3.4.2 — UploadIntent persistence schema and main migration: PASS (2026-11-30).**
+
+- Added Prisma models for `UploadIntent`, `UploadPartPlan`, `UploadQuotaReservation`, `UploadQuotaWindow`, `UploadAccountUsage` and `OutboxEvent`, with four corresponding lifecycle enums.
+- Database-level constraints enforce positive/non-negative sizes and counters, valid quota windows and quota bounds, reservation terminal-state timestamps, observed-part size presence and outbox lease/publish consistency.
+- Composite foreign keys enforce channel-owner, video-channel, reservation-intent-owner and reservation-window-owner consistency. Parent ownership and quota evidence use restrictive deletion; part-plan rows cascade only with their upload intent.
+- Exact migration: `prisma/migrations/20261129120000_upload_intent_persistence/migration.sql`; SHA-256 `690628eef32d1cf2b92c8437aa307d5de03cb88fd10932019410d96b4db53b9d`.
+- Prisma schema validation and client generation PASS; `npm test` 45/45 PASS; TypeScript PASS; Next.js production build PASS; `git diff --check` PASS.
+- The exact migration was first rehearsed on a disposable Neon branch. Prisma CLI schema drift comparison returned an empty migration. The rehearsal catalog showed 26 tables including `_prisma_migrations`, 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables. The rehearsal branch was discarded before main apply.
+- After separate user approval of the exact migration and target, its 42 SQL statements and matching `_prisma_migrations` history row were applied atomically in one Neon transaction (43 statements total) to project `curly-bread-04068700` / branch `br-frosty-band-bi0p30lr` (`main`) / database `nexafilm`.
+- Main read-back confirms 26 total tables (25 application tables + `_prisma_migrations`), 18 enums, 37 foreign keys, 99 indexes, 20 CHECK constraints and zero legacy OTT tables. All six new persistence tables exist and are empty.
+- Migration history confirms the exact migration name/checksum, a finished timestamp, no rollback timestamp and `applied_steps_count=1`.
+- **The Prisma CLI `migrate deploy` command itself was not run**; the exact migration SQL and standard Prisma history row were applied atomically through Neon's transaction workflow.
+- No Preview or Production `DATABASE_URL` / `DIRECT_URL`, API route, provider, bucket, secret, upload capability, worker, playback, publication or Production resource was changed. PR #20 remains open and unmerged. Old E2E/restore databases remain untouched.
+- Browser byte transfer remains disabled until the separate storage-edge hard-byte-cap proof or approved trusted-gateway gate passes.
+
+**Phase 3.4.2 exit: PASS — exact migration applied to the approved main/nexafilm database and read-back verified.**
+
+**Phase 3.4.3 — Metadata-only UploadIntent creation: PASS (2026-11-30).**
+
+- Added authenticated `POST /api/studio/uploads`. Same-origin, bounded JSON, strict metadata schema, owner/network rate limits and a required idempotency header are enforced before the service runs.
+- The service re-reads the session actor in PostgreSQL, requires verified/non-banned status, resolves only the actor's ACTIVE channel and binds the supplied video through a compound video-ID/channel-ID lookup requiring PRIVATE + DRAFT.
+- Owner-scoped idempotency key is stored only as an HMAC digest. A canonical metadata/policy fingerprint returns the original intent for a same-payload retry and maps a changed payload to 409 without an additional reservation.
+- A serializable transaction creates the server-generated intent/quarantine key, contiguous exact-size immutable part plan, original UTC quota-window reservation, atomic account active-intent increment and audit record. Bounded retries cover serialization and conditional-update races. No partial transaction is committed.
+- The endpoint returns a safe `no-store` intent projection only; it does not return storage keys, provider references, hash material or an upload capability.
+- Provisional admission values in this code: 4 GiB per intent, 64 MiB target part size, 3 unfinished intents, 24-hour intent expiry, and 12 GiB/day quota (provisional 3 × 4 GiB). The daily quota requires product/cost review before open beta.
+- New PostgreSQL CI tests cover exact part/reservation/account/audit writes, idempotency replay and conflict, concurrent same-key creation, cross-owner/video mismatch, unverified/banned/inactive channel denials, quota boundary/rollback, three-intent concurrency ceiling and safe API output.
+- Verification on branch commit `25783f216d650f3e25637404376bac372a1a7c38`: GitHub Actions [#46298496640](https://github.com/Prakash7920/movieshub/actions/runs/46298496640) **SUCCESS** — disposable PostgreSQL migration/status, full tests, TypeScript and Next.js build all PASS. Vercel Preview [READY](https://movieshub-ata74zlcx-nexa-cead.vercel.app); Vercel status SUCCESS.
+- No Prisma schema/migration, dedicated Neon main data, Preview/Production database environment variables, provider, storage bucket/secret, signed URL, upload worker, outbox dispatcher, byte transfer, playback, Production resource or PR merge was changed. PR #20 remains open/unmerged; legacy OTT/E2E/restore databases stay untouched.
+
+**Phase 3.4.3 exit: PASS — the metadata-only create transaction and API are implemented and verified.**
+
+**Phase 3.4.4 — Owner-scoped UploadIntent status, cancellation and expiry settlement: PASS (2026-12-01).**
+
+- Added authenticated `GET /api/studio/uploads/[id]` and same-origin-protected `DELETE /api/studio/uploads/[id]`.
+- Server re-reads the session actor, requires verified/non-banned status and an ACTIVE actor-owned channel, and queries the intent by route ID + session owner + resolved channel. Cross-owner and missing IDs return safe 404.
+- GET returns a private/no-store status projection only. Channel IDs, storage keys, provider IDs, checksums, object versions and capability expiry are never disclosed.
+- DELETE cancels only eligible unexpired RESERVED/ISSUED intents. If RESERVED/ISSUED/RECEIVED is already expired, DELETE and GET settle it as EXPIRED. Repeated/terminal requests do not repeat quota effects.
+- Compare-and-set and serializable transaction atomically transition state, release the RESERVED ledger row once, subtract bytes from the exact stored quota-window row, decrement active-intent count only if positive, write audit evidence and enqueue one deduplicated cleanup outbox event.
+- Transaction conflicts retry against the latest persisted state. Any ledger/counter mismatch aborts the transaction instead of committing partial settlement. GET-triggered expiry is opportunistic; a scheduled expiry sweeper is not included.
+- No outbox dispatcher/provider cleanup worker was created; the outbox record is a durable future cleanup request only.
+- Verification on branch commit `3fe22a2a3a27902f574e6c498e06d48a49575361`: GitHub Actions [#46544124353](https://github.com/Prakash7920/movieshub/actions/runs/46544124353) **SUCCESS**. Disposable PostgreSQL migration/status, all **63 tests** (63 passed, 0 failed), TypeScript and Next.js production build PASS. Tests include owner isolation, cancel replay, expiry across RESERVED/ISSUED/RECEIVED, a prior-UTC-day quota-window release, and concurrent status-expiry/DELETE settlement.
+- Vercel Preview [READY](https://movieshub-n8mar0kt2-nexa-cead.vercel.app); deployment `dpl_7LqL7iYXwqoQGCAhBUwncimeBi68`; Vercel check SUCCESS. Build route table lists both `/api/studio/uploads` and `/api/studio/uploads/[id]`.
+- No Prisma schema/migration, dedicated Neon main data, Preview/Production DB environment variables, storage provider, bucket, secret, capability, byte transfer, worker, dispatcher, playback, Production resource or PR merge was changed. PR #20 remains open/unmerged; legacy OTT/E2E/restore databases remain untouched.
+
+**Phase 3.4.4 exit: PASS — owner-scoped status and exactly-once cancellation/expiry settlement implemented and verified.**
+
+
+**Phase 3.4.5 — Preview-only creator-platform database connection readiness: PASS (inspection only).** The intended creator-platform Git branch, canonical Neon target and missing Preview-specific wiring were confirmed without modifying configuration.
+
+**Phase 3.4.6 — Preview-only creator-platform database connection: PASS.** Created isolated Neon child branch `phase-3-4-6-preview-connection`, provisioned `nexafilm_app_preview`, configured branch-specific Preview `DATABASE_URL` and restricted `DIRECT_URL`, deployed the creator-platform branch and verified the live Prisma health endpoint. The runtime role has CRUD on application tables only, no migration-history access, no schema CREATE and no TRUNCATE. Production remained untouched.
+
+**Phase 3.4.7 — Preview Prisma runtime CRUD and branch-isolation verification: PASS.** Prisma Client generated from the exact creator-platform branch commit. Synthetic User/Profile/Channel/Video records passed create/read/update/delete and cascade cleanup in an isolated operator sandbox. All matching fixture counts are zero on both Preview and canonical main; main migration checksums remain unchanged. The disposable sandbox was stopped. No schema migration, storage, byte transfer, playback or publication was enabled. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
+
+**Phase 3.4.8 — Preview migration-owner boundary and branch schema-drift verification: PASS (read-only database-side rehearsal).** Preview and parent main have the same two finished migration records and matching source-file SHA-256 checksums. Neon schema comparison reports 26 matching public tables, zero views and no structural DDL drift; the only branch diff is the intended Preview runtime-role ACL/default grants. The app role cannot create in public or read/write migration history; the owner role owns the 26 tables and can manage migration metadata. No migration or role change was made. Prisma CLI status/diff could not run because the Vercel Sandbox API returned HTTP 403 and no local CLI/network fallback was available; this limitation is recorded rather than claimed as a CLI pass. Full evidence: `docs/PHASE_3_4_DATABASE_READINESS.md`.
+
+**Preview runtime database connectivity — PASS (2026-12-01; user-confirmed live response).** The user confirmed that Vercel `DIRECT_URL` was saved for Environment `Preview` and Git branch `rebuild/youtube-style-video-platform`, then redeployed. The latest Preview `/api/health` response supplied by the user was `{"status":"ok","database":"ok"}`, confirming that the deployed application can reach the isolated Preview database through its runtime connection (`DATABASE_URL`). The application-runtime role remains restricted to CRUD on application tables; the migration login and `SET ROLE nexafilm_migration_owner` boundary were separately verified on Neon.
+
+**Remaining migration-specific limitation — Preview `DIRECT_URL` CLI status not independently verified.** The Vercel integration continues to return HTTP 403 for environment metadata and deployment reads, so the saved secret value could not be independently read back and Prisma CLI `migrate status` through Vercel's `DIRECT_URL` was not executed. The user's screenshot confirms the Preview target and branch but the secret is write-only. Do not run `prisma migrate deploy` until a read-only Prisma CLI status check using the migration login confirms the configured `DIRECT_URL`. Keep `DATABASE_URL` on `nexafilm_app_preview`. No schema migration, data change, or Production change was made. Full evidence and limitations: `docs/PHASE_3_4_DATABASE_READINESS.md`.
+
+**Phase 3 — metadata-only Draft Video creation API: PASS (2026-12-01).** Added authenticated `POST /api/studio/videos`. It resolves the creator and ACTIVE channel only from the authenticated session, rechecks verified/non-banned account status inside a transaction, and creates only `PRIVATE` + `DRAFT` videos with `publishedAt = null`. Strict metadata validation rejects client-supplied owner/channel/state/visibility/publication fields; same-origin, bounded JSON and user/network rate limits run before the service. A `VIDEO_DRAFT_CREATED` audit record is written in the same transaction. The safe response omits channel/owner IDs and storage/provider references. No schema migration or media capability was added.
+
+**Acceptance evidence — branch commit `1381236ddfc71e325af8380ed2ee4c05fcb68343`:** GitHub Actions [run #46687151517](https://github.com/Prakash7920/movieshub/actions/runs/46687151517) **SUCCESS** — disposable PostgreSQL fresh migration/status, all **70 tests** (70 passed, 0 failed), TypeScript and Next.js production build PASS. Vercel status for the same commit: **SUCCESS** ([deployment](https://vercel.com/nexa-cead/movieshub/AtsSE4TZEcVggeChCg12LjH8RCvS)). Tests use isolated CI PostgreSQL and clean their fixtures; no draft was created in the dedicated Neon Preview or main database.
+
+**Creator Studio — channel setup prerequisite: PASS (implementation, CI and Preview interaction, 2026-12-02).** The original empty state linked to Account Settings even though that page only edits profile/password details. Added `CreateChannelForm` directly to the authenticated `/studio` no-channel state and removed the misleading link. The form collects channel name, unique lowercase handle and optional description, auto-suggests a handle from the name, supports English and Tamil, and submits only to the existing `POST /api/channels` endpoint. The server rechecks session identity, verified-email and non-banned status, enforces one channel per owner and unique handles, and writes the existing channel audit event. Successful creation refreshes Studio so the channel profile and draft composer become available. The header's “Sign In” label is static and is not a reliable indicator of session state.
+
+**Acceptance evidence — branch commit `12a823bc7ec21328443a964bdf4f3333409ba68d`:** GitHub Actions [run #46718183697](https://github.com/Prakash7920/movieshub/actions/runs/46718183697) **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration/status, unit tests, TypeScript and Next.js production build all PASS. Vercel Preview status is **READY** for this commit: [branch Preview](https://movieshub-git-rebuild-youtube-style-video-platform-nexa-cead.vercel.app) ([deployment details](https://vercel.com/nexa-cead/movieshub/6jtMGAgpwhzNdYjwyr69XQFSrw3D)). No account/channel was created by CI; no database migration or Production change occurred.
+
+**Creator Studio — metadata-only Draft Video form: PASS (implementation, CI and Preview persistence, 2026-12-02).** Added `StudioDraftVideos` to `/studio` with title, description, Standard/Short format, language, category and tags. It submits to the existing `POST /api/studio/videos` route, adds the returned draft to the list immediately, and shows recent server-loaded drafts scoped to the authenticated creator's channel where `status=DRAFT`, `visibility=PRIVATE` and `publishedAt=null`. English and Tamil strings are supplied. The UI explicitly says this saves metadata only: no video file upload, storage, processing, playback or publication is enabled.
+
+**Acceptance evidence — branch commit `de1ff51430bf96f4e0ffebb1f7f770a1a7c70d17`:** GitHub Actions [run #46689174924](https://github.com/Prakash7920/movieshub/actions/runs/46689174924) **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration/status, tests, TypeScript and Next.js production build all PASS. The final channel-setup/docs commit `7cd85072c976728f4a76a98bb04e200a4d49e22d` also passed both GitHub push and PR CI runs [#46718713474](https://github.com/Prakash7920/movieshub/actions/runs/46718713474) and [#46718726669](https://github.com/Prakash7920/movieshub/actions/runs/46718726669); Vercel Preview is **READY** ([deployment](https://vercel.com/nexa-cead/movieshub/EyhBfiaGpNn6J2yseXfuArccgKqt)). No media capability or schema migration was added.
+
+**Preview interaction/persistence evidence — user-confirmed 2026-12-02:** The user completed channel setup, created one draft, refreshed Studio, and confirmed the saved item remained. Uploaded Preview screenshot shows **1** item in “Your private drafts”: **Kanmani Song**, with **Draft** and **Private** labels and category **Entertainment**. This verifies the creator-channel prerequisite and metadata-only draft list round trip in the isolated Preview environment. This user test created the channel and draft records in Preview only; it did not create any records in Production or canonical main.
+
+**Phase 3 Creator Studio checkpoint exit: PASS.** Next work must remain on the canonical Phase 3 roadmap and preserve the explicit NO-GO gates for media byte transfer, public storage, processing, playback and publication. The next bounded task is to design the creator-facing UploadIntent handoff from a private draft, without issuing upload credentials or accepting bytes until the storage/provider security gates are separately proven and approved. Production and canonical main remain untouched.
+
+**Creator Draft → UploadIntent handoff — DESIGN PASS (2026-12-02).** Added `docs/CREATOR_UPLOAD_HANDOFF_DESIGN.md` defining the creator-facing flow from an existing PRIVATE/DRAFT video to the existing metadata-only `POST /api/studio/uploads` endpoint, with owner-scoped status and cancellation via `GET/DELETE /api/studio/uploads/[id]`. The design maps the current request/response contract, idempotency, reservation/expiry behavior, error mapping, mobile UI, server-side draft/intent hydration, and safe recovery. It explicitly requires metadata-only file selection (name/size/MIME declaration only), same-key retry behavior, and an owner/video-scoped single-active-intent guard before UI release.
+
+The design identifies the current code accurately: create reserves quota and inserts a `RESERVED` intent but returns no storage key, provider reference or upload capability; status/cancel are owner-scoped; there is no intent collection endpoint, capability issuance, byte transfer, completion verifier, provider integration or worker/dispatcher. The current 4 GiB / 64 MiB / 3 active intents / 12 GiB daily / 24-hour values are admission defaults and remain provisional, not provider guarantees or approved open-beta policy.
+
+**No implementation or infrastructure change in this checkpoint:** no code, Prisma schema/migration, database data, provider, bucket, secret, upload capability, bytes, worker, playback, publication, Production or PR merge was changed.
+
+**Task outcome: PASS — completed below.** The metadata-only Creator Studio handoff and server-side one-active-intent-per-draft guard were implemented and verified with CI and live Preview reservation/reload/cancel/quota-release evidence. No upload capability or byte transfer was enabled.
+
+**Phase 3 — Creator Draft → UploadIntent metadata-only handoff: implementation + CI PASS; live Preview interaction pending (2026-12-02).** The creator draft cards now expose a metadata-only reservation panel backed by the existing `POST /api/studio/uploads`, `GET /api/studio/uploads/[id]` and `DELETE /api/studio/uploads/[id]` routes. The panel reads only browser file name, size and reported MIME type, immediately clears the input and submits bounded JSON with an `Idempotency-Key`; it never sends a File object or file bytes. The server-rendered Studio page loads owner-scoped active reservation summaries using a safe projection that excludes internal storage/provider fields. Reload status uses the existing GET route; expiry settlement and cancellation use the already-tested lifecycle service.
+
+The create service now checks for an existing non-terminal intent on the same owner/video after idempotent replay and before quota reservation, within the existing SERIALIZABLE transaction. Different idempotency keys for one active draft return HTTP 409. Bounded transaction retries re-check the guard after serialization conflicts. Account quota concurrency tests use distinct drafts so the one-active-per-video invariant is independently tested.
+
+**Acceptance evidence — latest implementation commit `88caf9142733ea2774fa48ef8d653829746ea9d8`:** GitHub Actions push [#46725129313](https://github.com/Prakash7920/movieshub/actions/runs/46725129313) and PR [#46725145154](https://github.com/Prakash7920/movieshub/actions/runs/46725145154) **SUCCESS** — Prisma validation/generation, disposable PostgreSQL migration deploy/status, unit tests (including sequential and five-way concurrent different-key same-draft tests, plus a static no-file-bytes test), TypeScript and Next.js production build all PASS. A preceding PR test run [#46724608172](https://github.com/Prakash7920/movieshub/actions/runs/46724608172) exposed one losing concurrent request returning generic `capacity_race` after bounded Serializable retries. The final implementation now performs an owner/video active-intent read after retry exhaustion and returns the stable `video_intent_exists` 409 when the winning reservation exists. The same concurrency test and full CI pass on `88caf914`. Vercel Preview [READY](https://vercel.com/nexa-cead/movieshub/8g319ETWoUJWAVmobjCmVMSbTdb7); branch URL [movieshub rebuild Preview](https://movieshub-git-rebuild-youtube-style-video-platform-nexa-cead.vercel.app/studio).
+
+**Live Preview acceptance — PASS (2026-12-02).** The user completed the metadata-only reservation and reload check in the isolated Preview Studio, then cancelled the reservation. Read-only Preview database verification independently confirms the complete lifecycle:
+
+- The selected source metadata created one `RESERVED` UploadIntent for **2,159,922 declared bytes** (`video/mp4`). The same intent remained persisted for the user's post-reload check.
+- Following the user's cancellation, that intent is `CANCELLED`; its `UploadQuotaReservation` is `RELEASED`; the associated `UploadQuotaWindow.reservedBytes` returned from **2,159,922 to 0**; and `UploadAccountUsage.activeIntentCount` is **0**.
+- The lifecycle emitted exactly one `UPLOAD_INTENT_CANCELLED` audit row and exactly one `UPLOAD_INTENT_CLEANUP_REQUESTED` outbox event for this intent. The cancellation path's conditional state transition and reservation release prevent a second quota decrement.
+- The source video still reads `DRAFT`, `PRIVATE`, and `publishedAt = null`. No media bytes were transferred or stored.
+
+**Latest Preview reliability fix — PASS (commit `02185b2d19c7668a39e33fbabbdb737226c16614`).** Preview logs had identified a 5-second Prisma interactive-transaction timeout during reservation creation. The create transaction now explicitly uses `maxWait: 5,000 ms` and `timeout: 15,000 ms`; the route has a 30-second function duration and is configured for the Singapore region. No schema change or migration was needed for this fix.
+
+**Acceptance evidence:** GitHub Actions push run [#46799021555](https://github.com/Prakash7920/movieshub/actions/runs/46799021555) and PR run [#46799029497](https://github.com/Prakash7920/movieshub/actions/runs/46799029497) both **SUCCESS** — Prisma validation/generation, fresh migrations and status against disposable CI PostgreSQL, unit tests (including the transaction-timeout regression), TypeScript and Next.js production build all PASS. Vercel Preview deployment `dpl_3xqwZ4KAeFFe5mwNxYux8vkTKYwC` is **READY** and the Vercel commit status is **SUCCESS**. PR #20 remains open and unmerged.
+
+**Phase 3 — Creator Draft → UploadIntent metadata-only handoff exit: PASS.** The reservation/reload/cancel round trip and exactly-once quota release are verified. No schema migration, provider, bucket, secret, upload capability, byte-transfer route, worker, playback or publication was added. The isolated Preview contains the cancelled intent and its audit/outbox evidence; canonical main and Production remain untouched.
+
+**Phase 3 — hard-byte-cap feasibility review and proof plan: DESIGN + TEST PLAN PASS (2026-12-02).** Added `docs/PHASE_3_HARD_BYTE_CAP_FEASIBILITY.md` after reviewing the current S3/Mux provisional decision, UploadIntent security contract and current official AWS/Vercel documentation.
+
+- S3 browser POST policies support a `content-length-range` condition on uploaded content and can constrain the generated object key and expiry. This is a credible single-request exact-size candidate, but the reviewed docs do not prove that an over-limit browser body is terminated before all excess bytes cross the network. This path is not resumable.
+- S3 multipart supports pause/resume and independent part uploads. AWS documents a required `Content-Length` for UploadPart, but the reviewed docs do not prove that the exact part length is cryptographically bound to each browser presigned URL and rejected before excess bytes are accepted. The generic 5 GiB part ceiling is not NexaFilm's planned 64 MiB limit; completion-time checks are too late.
+- A separate trusted streaming gateway is the fallback if the signed per-part limit cannot be proven. It must count actual streamed bytes, enforce `min(declaredBytes, policyMaxBytes)`, apply backpressure and abort incomplete storage work on overflow, underrun, timeout or cancellation. It must not proxy through the current Vercel Function route.
+- Current Vercel docs state a 4.5 MB default Function request-body limit and a 20 MiB Public Beta opt-in requiring 4 GB Performance memory on Pro/Enterprise. This is not a 4 GiB ingress gateway.
+- No provider proof, account, paid plan, bucket, key, secret, integration, migration, capability, upload-byte transfer, worker, playback, Production resource or deployment environment change was made.
+
+**Current decision:** browser multipart transfer remains **NO-GO**. Keep S3 + Mux as a conditional architecture. First proof, after separate approval, is an 8 MiB browser/raw-client UploadPart test with Content-Length in SigV4 signed headers, including one-byte-over, one-byte-under, missing/altered length, alternate framing, replay and abort. Also test an S3 POST policy boundary as a non-resumable alternative. If multipart enforcement fails, design the trusted gateway; do not weaken the cap.
+
+**Checkpoint exit:** PASS for feasibility research and a reproducible proof plan only. Provider-edge enforcement is **NOT PROVEN**.
+
+**Phase 3 — isolated AWS proof-environment deployment package: PREPARED; not deployed (2026-12-02).** Added `infra/aws/phase3-bytecap-proof.yaml` and `docs/PHASE_3_AWS_PROOF_ENVIRONMENT.md`. The CloudFormation template defines a private versioned bucket with Block Public Access, bucket-owner-enforced ownership, SSE-S3 encryption, TLS-only bucket policy, proof-prefix IAM role with one exact trusted principal and external ID, one-day incomplete multipart abort and three-day proof object/version expiry. It creates no upload capabilities, app secrets, endpoints, workers or byte transfers. YAML parsing passed locally; AWS CloudFormation validation and deployment have not run because no AWS infrastructure connector/credentials are available in this session. No AWS resources have been created.
+
+**AWS deployment is deferred.** The connected personal AWS account currently has an explicit Organizations SCP denial, so no stack deployment or AWS resource creation is attempted. The approved sequence has been changed to an AWS-independent local test first.
+
+**Current single task:** implement and run the deterministic local streaming byte-cap harness described in docs/PHASE_3_LOCAL_BYTE_CAP_HARNESS.md. Acceptance is limited to the in-process byte counter and test sink: exact-size acceptance, one-byte overflow, underrun, policy maximum, missing/mismatched Content-Length, cancellation, source disconnect and isolated concurrent sessions. Record the exact CI evidence before marking PASS.
+
+A local PASS does not establish HTTP ingress termination, browser behavior, S3 presigned-part enforcement or provider-side persistence limits. Real network/provider proof remains a separate future checkpoint; no upload capability or byte-transfer endpoint may be enabled before that proof.
+
+
+## Phase 3 — Local deterministic byte-cap harness (AWS-independent)
+
+**Status: PASS — implementation and full GitHub CI verification completed for commit `6b2c64eb6324b15698ccd965561bb5f61cad83f4`.**
+
+- Test-only in-process implementation lives under `tests/`; it is not imported by application routes or a production storage adapter.
+- A synthetic AsyncIterable feeds an in-memory sink. It counts actual chunk bytes, bounds sink writes to the server-reserved amount, rejects underflow/overflow and aborts incomplete test state on cancellation or source failure.
+- Tests cover exact boundary, one-byte overflow, underflow, policy ceiling, Content-Length mismatch/absence, matching header with an oversized body, cancellation, disconnect and isolated concurrent sessions.
+- GitHub Actions run [#46924341933](https://github.com/Prakash7920/movieshub/actions/runs/46924341933): **SUCCESS**. Prisma validation, Prisma Client generation, disposable PostgreSQL migrations/status, full unit-test command, TypeScript and Next.js build all passed.
+- Vercel Preview status: **SUCCESS** for commit `6b2c64eb6324b15698ccd965561bb5f61cad83f4`.
+- PR #20 remains open and unmerged; canonical main and Production remain untouched.
+
+**Interpretation gate:** this proves only the in-process byte-counter/sink contract. It does not prove network-level early termination, backpressure, browser framing or provider-edge enforcement. Upload capabilities and byte-transfer routes remain NO-GO.
+
+## Phase 3 — Local HTTP ingress/backpressure harness (AWS-independent)
+
+**Status: PASS — implementation and full GitHub CI verification completed for commit `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd`.**
+
+- Test-only server lives under `tests/helpers`; the test binds only to loopback `127.0.0.1` on an ephemeral port and exposes only `/__test_only/byte-cap`. It is not imported by application routes.
+- Synthetic HTTP requests cover exact Content-Length, chunked transfer without Content-Length, one-byte overflow, underflow, larger/smaller declared Content-Length, policy ceiling, serial sink writes, client disconnect and concurrent session isolation.
+- The in-memory sink records the maximum bytes accepted, committed bytes, abort count and overlapping writes; overflow/underflow/disconnect cannot commit incomplete sink state.
+- GitHub Actions run [#46926002331](https://github.com/Prakash7920/movieshub/actions/runs/46926002331): **SUCCESS**. Prisma validation, Prisma Client generation, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js production build all passed.
+- Vercel Preview status: **SUCCESS**; deployment [5X8tepgT8vZyFF8kmi4ZLUm7WEs5](https://vercel.com/nexa-cead/movieshub/5X8tepgT8vZyFF8kmi4ZLUm7WEs5) completed.
+- PR #20 remains open and unmerged; canonical main and Production remain untouched.
+
+**Interpretation gate:** this proves local Node HTTP request-stream behavior and sink bounds only. It does not prove browser compatibility, reverse-proxy/load-balancer behavior, internet/kernel ingress termination, or storage-provider enforcement. Upload capabilities and byte-transfer routes remain NO-GO.
+
+**Phase 3 — Raw HTTP/1.1 framing and early-rejection tests: PASS (full local repository test suite; 2026-12-02).**
+
+- Added raw-socket coverage for invalid `Expect: 100-continue`, conflicting Content-Length + Transfer-Encoding, duplicate Content-Length fields, and truncated chunked requests. Ambiguous requests are rejected before request-session/sink resolution; truncated input cannot commit and aborts exactly once.
+- Full repository `npm test` executed against the exact branch source commit `8ed6aae56119c2834aee86be9bafdab1cb58b3ad` in an isolated Vercel Sandbox: **99 passed, 0 failed, 0 skipped**. This includes the database-backed DraftVideo, UploadIntent creation and UploadIntent lifecycle suites, plus all 13 local HTTP harness scenarios.
+- Test database: disposable local `nexafilm_video_test` PostgreSQL **18** instance inside the temporary sandbox. Both repository migrations were applied to this empty local database with `prisma migrate deploy`; `prisma migrate status` reported up to date. No Neon, Preview or Production database was used.
+- `npm install` (including Prisma Client generation), `npx prisma validate`, migration deploy/status, `npm test` and `npm run typecheck`: **PASS**. Test run used Node.js v24.22.3, which satisfies the package engine requirement (Node >=20.10.0).
+- Vercel Preview for the same commit: **READY** — [deployment](https://movieshub-7vyyjs0ov-nexa-cead.vercel.app). This build is separate from the test run. GitHub Actions did not provide a run record for this commit, so no GitHub CI success is claimed.
+- No application upload route, AWS, external storage, provider secret, byte-transfer capability, worker, publication path, canonical main or Production resource was changed. The sandbox database and test fixtures were isolated from NexaFilm's actual databases.
+
+**Phase 3 raw HTTP/1.1 checkpoint exit: PASS — local full test suite and type checking verified.**
+
+**Phase 3 — AWS S3 provider-edge proof readiness: BLOCKED by an explicit Organizations SCP (read-only investigation, 2026-12-02).**
+
+- STS identity verification succeeded for the connected personal AWS account (account suffix `0159`); the active assumed role is `AccountFullAccessRole`.
+- `DescribeOrganization` confirms the account is in an AWS Organization with all features enabled.
+- IAM inspection confirms the role has AWS-managed `AdministratorAccess`, no inline role policies and no permissions boundary. IAM policy simulation nevertheless returns **explicitDeny** for `cloudformation:CreateStack` and `s3:CreateBucket`.
+- A direct CloudTrail denial response explicitly identifies an **explicit deny in a service control policy**, with policy ID `p-emxegzdk`, as the blocker for `cloudtrail:LookupEvents`. This establishes an Organizations SCP restriction, not a missing AdministratorAccess attachment.
+- The connected role cannot inspect the policy or its attachment path: `organizations:ListParents` and `organizations:ListPoliciesForTarget` both return AccessDeniedException. The SCP document and whether the deny is inherited from an OU/root therefore remain unverified.
+- Follow-up read-only identity check confirms the connected member account ends in `0159`, while the Organization management account ends in `0817`; the user is not connected as the management-account principal. A bounded administrator request has been prepared at [docs/PHASE_3_AWS_SCP_ADMIN_REQUEST.md](./PHASE_3_AWS_SCP_ADMIN_REQUEST.md).
+- User confirmed access to the management account's registered contact mailbox. Read-only Gmail search found two AWS-origin messages dated 2026-12-02: `Welcome to AWS - Your Account with Free Plan is Ready` and `Customer verification failed`. Neither message includes account ID `0817` or Organization ID `o-zhp3sy84cu`, so their precise account association remains unconfirmed. AWS official India account guidance says a failed verification must be corrected in account settings and the selected name must exactly match the accepted document; AWS sign-in guidance documents root-user password reset through `Forgot password?` when the root email is accessible. See [AWS India account verification](https://docs.aws.amazon.com/accounts/latest/reference/managing-accounts-india.html) and [AWS sign-in troubleshooting](https://docs.aws.amazon.com/signin/latest/userguide/troubleshooting-sign-in-issues.html).
+- **User-reported update (2026-12-05):** an AWS Support request has been submitted to resolve the incorrect customer-verification name shown as `Status Alcoholic` instead of the user's confirmed legal name. Ticket/reference number was not provided. Keep the customer-verification correction waiting on AWS Support; do not resubmit the incorrect name. This support request is separate from the Organizations SCP denial and does not by itself authorize stack or bucket creation.
+- No resources were created; no IAM/SCP policy was changed; no stack/bucket was deployed; no paid resources, secrets, uploads or byte-transfer capabilities were enabled.
+
+**Readiness decision: AWS proof deployment NO-GO.** The organization management-account administrator must inspect SCP `p-emxegzdk` and, if appropriate, provide a separately authorized isolated proof account or a narrowly scoped approved exception. Do not attempt to bypass the SCP or use a different principal to evade the organization control.
+
+**Phase 3 — non-AWS local Worker + R2 simulation: PASS (2026-12-05).** The test-only fixture under `tests/fixtures/cloudflare-r2-local` passed TypeScript and 21 proof checks using `wrangler dev --local` with Miniflare's local R2 binding. Exact 64 MiB Content-Length and chunked requests, actual-byte counting, streaming SHA-256, exact manifest/ETag binding, 4 GiB/64-part plan and final remainder, owner/part/expiry/replay rules, concurrent same-part rejection, +1/−1 byte failures, disconnect abort and no whole-request buffering were verified. The local emulator's ETag is treated as opaque; this does not prove deployed R2 ETag format.
+
+No Cloudflare account, R2 subscription, remote bucket, public Worker, app upload route, database, production resource or creator byte-transfer capability was created or enabled. Local Wrangler/Workerd processes and `.wrangler/proof-state` were cleaned up. Remote public-edge and real R2 provider persistence remain unproven.
+
+**Next single task:** resolve a supported, least-privilege Cloudflare connector access path for the remaining billing and R2 metadata reads. On 2026-12-06, the owner attempted ChatGPT connector reauthorization for only **Billing Read** (`billing:read`) and **Workers R2 Storage Metadata Read**; the consent UI returned **“Requested scopes are not allowed for connector”**. This is a connector scope-allowlist limitation at the reauthorization step; the requested scopes cannot currently be granted through this connector flow. Do not retry the same scope request, approve a broad scope bundle, or grant Billing Write, Workers R2 Storage Write, R2 object-data access, or Administrator permissions. Existing read-only `whoami` and `GET /accounts` checks succeeded, and the previously verified Workers script read remains available; Billing subscription/usage reads are still blocked by missing Billing Read, while R2 bucket/metrics reads previously returned Cloudflare error 10042 because R2 was not enabled. Next, identify a supported connector configuration/allowlist fix or another documented, secure read-only integration path before requesting any new credentials. Do not create or paste API tokens in chat. Once the path supports the two read-only permissions, retry subscription/billing and R2 metadata GETs separately. The user approved adding a payment method, activating one R2 subscription and one month of Workers Paid, with a USD $15 pre-tax operational budget on 2026-12-05; those actions remain unexecuted and must be completed by the owner directly in Cloudflare’s secure Dashboard. Bucket creation, proof Worker deployment, remote binding, route changes and 8 MiB byte transfer remain separately NOT APPROVED. Payment credentials must never be shared in chat. Existing R2 bucket inventory/free-tier headroom and full account-level workload isolation remain unverified. Details: `docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md`. AWS customer-verification support remains awaiting response, and the Organization SCP restriction remains independently unresolved. AWS S3 provider-edge proof and creator uploads remain NO-GO.
+## Phase 4 — Secure playback and viewer engagement
+**Status: NOT STARTED**
+
+- Short-lived playback grants and private HLS delivery.
+- Authorization rechecked for public, unlisted and private videos.
+- Views, watch progress, likes, comments, channel subscriptions, playlists and Watch Later.
+- Comment controls, blocking/muting and creator moderation tools.
+- Privacy settings and user data export/deletion workflows.
+
+**Acceptance:** no direct source-media URLs; unauthorized grants fail closed; engagement ownership and uniqueness tests pass; deletion rules tested.
+
+## Phase 5 — Trust, safety, copyright and moderation
+**Status: NOT STARTED — design begins before open uploads**
+
+- Community guidelines and prohibited-content policy.
+- Video reporting with reason codes and escalation.
+- Copyright complaint, counter-notice/appeal, claimant verification and takedown workflow.
+- Human moderator queue, reviewer separation where appropriate, decision reasons and immutable audit log.
+- Age-safety policy, repeat-infringer handling, account enforcement, privacy requests and transparency reporting.
+- Abuse rate limits and anti-spam protections for comments, likes and subscriptions.
+
+**Acceptance:** policy/legal review, documented response processes, appeal path, restricted evidence storage and independent audit verification before public uploads.
+
+## Phase 6 — Discovery and recommendations
+**Status: NOT STARTED**
+
+- Search indexing and ranking.
+- Topic/category taxonomy, creator/channel discovery.
+- Home feed ranking with freshness, relevance and user controls.
+- Shorts feed and session controls.
+- Explainable recommendation signals, abuse resistance and privacy-preserving analytics.
+
+**Acceptance:** relevance and latency baselines, no private/unlisted leakage, safe fallback when ranking services are unavailable.
+
+## Phase 7 — Creator analytics and monetization
+**Status: NOT STARTED — no payment provider selected**
+
+- Creator analytics: views, watch time, returning viewers and channel growth.
+- Eligibility and policy checks for monetization.
+- Ad/sponsorship inventory and transparent reporting.
+- Revenue ledger, tax/KYC requirements and payout workflow after legal/finance review.
+- Fraud detection and dispute handling.
+
+**Acceptance:** separate owner approval, provider comparison, financial reconciliation, tax/legal review, abuse testing; never enable from a code PASS alone.
+
+## Phase 8 — Live streaming and expansion
+**Status: NOT STARTED**
+
+- Live stream scheduling, stream keys, ingest protection, moderation and replay.
+- Captions, translations, creator collaboration and community posts.
+- Native mobile clients and broader localization.
+- Scaling, observability, disaster recovery and load testing.
+
+**Acceptance:** separate architecture and cost review; safety controls and operational exercises before launch.
+
+## Phase 0.1 — Repository reset and first video-community shell
+**Implementation: PASS — PR #20 review approved; merge pending.**
+
+- Replaced the application source tree with creator-video platform routes, a fresh Prisma schema and a new migration baseline.
+- Retained generic account identity, authentication, email, rate limiting, audit, localization and backup-key foundations.
+- Added an original dark/lime responsive discovery shell, sample-only feed, search/category controls, creator-studio/shorts/following placeholders, and a sample watch detail state.
+- The sample feed is visual scaffolding only: no media is streamed and no real creator metrics are claimed.
+- Validation on commit `e9ea4407fdb892fb60b1247899bac0a9bf361d58`: Prisma validate, Prisma generate, fresh migration deploy/status on disposable PostgreSQL, unit/security/email tests, TypeScript and Next.js build all PASS. GitHub Actions run [#46186358688](https://github.com/Prakash7920/movieshub/actions/runs/46186358688). Vercel Preview deployment READY at [movieshub-796fekenf-nexa-cead.vercel.app](https://movieshub-796fekenf-nexa-cead.vercel.app) for the same commit.
+- No existing database was modified, no provider was selected, and no uploads, playback, payments or publication were enabled.
+
+## Phase 1.1 — Responsive viewer discovery and channel experience
+**Implementation + Preview responsive/accessibility QA: PASS — verified 2026-11-29 (Asia/Kolkata).**
+
+- Refined the original dark/lime design system, focus states, mobile header/search, bottom navigation and channel-page visual surfaces.
+- Search renders sample-only results and a clear empty state, with topic filters.
+- Every sample creator card links to a dedicated channel page. All six sample channel routes return HTTP 200; an unknown channel returns HTTP 404.
+- Shared navigation and viewer discovery copy support English and Tamil. The desktop navigation label now consistently says “Following”.
+- Added automated tests for creator/channel mapping, exact handle lookup, search terms, and combined topic filtering.
+- GitHub Actions run [#46186950652](https://github.com/Prakash7920/movieshub/actions/runs/46186950652) on application commit `f2bff63e0c969e06d5825ee9c44fe1b5ffd19b88`: Prisma validate/generate, disposable PostgreSQL migration deploy/status, unit tests, TypeScript and Next.js build all PASS.
+- Vercel Preview deployment [READY](https://movieshub-cb3sf4u3m-nexa-cead.vercel.app) for that application commit (deployment `dpl_2m1bSfcX8gc8MNg8AF3vKjJpnGT6`). HTTP smoke checks: home 200, search 200, all six channel pages 200, unknown channel 404, and no-results search 200 with the expected empty state.
+- No Production environment, existing database, media provider, upload, playback, payment or publication capability was activated.
+
+**QA evidence — Preview commit `780a01a92ee314d53b535508ef2ff95dad78e738`:**
+
+- Vercel Preview deployment [READY](https://movieshub-beace3ckn-nexa-cead.vercel.app) (`dpl_ADztzr1MhHXVqbxUcXRyHqLhL44m`) on branch `rebuild/youtube-style-video-platform`.
+- Captured viewport screenshots at 390px, 768px, 1024px and 1440px. Each returned HTTP 200 and had `document.documentElement.scrollWidth === window.innerWidth`; no horizontal overflow.
+- Axe accessibility scan: **0 violations at all four viewports**.
+- At 390px, mobile search was visible (360×42 CSS px). Enter activated the Tamil filter; Space activated Technology. Tab and Shift+Tab moved forward and backward as expected; focused controls showed a visible 2px solid outline.
+- Playwright ARIA snapshot exposed the page heading, named video discovery controls, sample video links and labelled mobile navigation. A manual NVDA/VoiceOver session was not performed; this is recorded as a limitation rather than claimed as a device-level test.
+- GitHub Actions run [#46191480239](https://github.com/Prakash7920/movieshub/actions/runs/46191480239) on the same commit: Prisma schema validation, Prisma Client generation, disposable PostgreSQL migration deployment/status, unit tests, TypeScript and Next.js build all **PASS**.
+- No Production changes were made. PR #20 remains open and unmerged.
+
+**Phase 1.1 exit: PASS.**
+
+## Phase 1.2 — Video detail and truthful watch states
+**Status: PASS — accessible, sample-only video detail/watch-state task complete.**
+
+Scope: `/videos/[videoId]` communicates sample/unavailable playback without implying live media. Public playback remains blocked until the secure media plane is separately implemented and approved.
+
+The detail UI, status message, creator-channel link, category/duration metadata and English/Tamil copy were present in commits `2be6092` and `f051fc5`. The route resolves only known sample IDs; unknown IDs call Next.js `notFound()`.
+
+**Defect fixed in this checkpoint:** the 215px mobile minimum height combined with the 16:9 aspect ratio forced a 382px player frame at 390px. The mobile rule now removes that minimum height while preserving the aspect ratio.
+
+**Acceptance evidence — local app runtime of branch HEAD `f051fc5` plus the mobile CSS correction:**
+- Valid `/videos/sample-02`: HTTP 200; title, category, duration, creator/channel link, sample views, publication label, description and sample-only notice all present.
+- Truthful state says “Playback is not available yet” and “No video is being streamed”; no video/audio/iframe element or playback button is rendered.
+- `/videos/not-a-video`: HTTP 404. Existing unit/data tests reject unknown and path-traversal IDs.
+- `tests/discovery-ui.test.ts` covers known ID lookup, unknown IDs and required metadata across every sample.
+- Detail route at 390px, 768px, 1024px and 1440px: HTTP 200, no horizontal overflow, required fields present, no media controls and zero Axe violations at each width.
+- `npm test`: 20 passed, 0 failed. `npm run typecheck`: PASS. `npm run build`: PASS.
+- Standalone `npm run lint` is unavailable because the branch has no ESLint 9 flat config (`eslint.config.js`, `.mjs` or `.cjs`). This is a tooling limitation, not a clean lint pass.
+- Automated Axe/browser accessibility checks were run; manual TalkBack/NVDA/VoiceOver spoken-output testing was not performed.
+- No uploads, public playback, provider integration, payments, Production or database changes. PR #20 remains open and unmerged.
+
+**Phase 1.2 exit: PASS.**
+
+A dedicated video-platform database is not yet provisioned. Do not connect this branch to an existing database; provision a separate empty database only in a future, separately scoped checkpoint.

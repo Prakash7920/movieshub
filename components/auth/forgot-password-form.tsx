@@ -44,7 +44,7 @@ export function ForgotPasswordForm() {
       </div>
       {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      <Button type="submit" disabled={loading} className="w-full bg-red-600 hover:bg-red-500">
+      <Button type="submit" disabled={loading} className="w-full bg-lime-300 text-[#10150b] hover:bg-lime-200">
         {loading ? "Sending..." : "Send reset link"}
       </Button>
     </form>

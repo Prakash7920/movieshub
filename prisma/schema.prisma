@@ -13,97 +13,167 @@ enum Role {
   ADMIN
   SUPERADMIN
 }
+
 enum AuthProvider {
   CREDENTIALS
   GOOGLE
-  GITHUB
 }
-enum PlanType {
-  FREE
-  PREMIUM
-}
-enum BillingCycle {
-  MONTHLY
-  YEARLY
-}
-enum SubscriptionStatus {
+
+enum ChannelStatus {
   ACTIVE
-  CANCELLED
-  PAST_DUE
-  TRIALING
-  EXPIRED
+  SUSPENDED
+  CLOSED
 }
-enum PaymentStatus {
-  PENDING
-  PAID
-  FAILED
-  REFUNDED
-  CANCELLED
+
+enum VideoVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
 }
-enum MovieType {
-  FREE
-  PREMIUM
-}
-enum ContentStatus {
+
+enum VideoStatus {
   DRAFT
-  PUBLISHED
-  UNPUBLISHED
-  ARCHIVED
+  PROCESSING
+  READY
+  FAILED
+  BLOCKED
+  REMOVED
 }
-enum AdType {
-  BANNER
-  VIDEO
-  POPUP
+
+enum VideoFormat {
+  STANDARD
+  SHORT
 }
-enum LicenseStatus {
-  ACTIVE
+
+enum AssetStatus {
+  QUARANTINED
+  SCANNING
+  TRANSCODING
+  READY
+  FAILED
+  REMOVED
+}
+
+enum CommentStatus {
+  VISIBLE
+  HELD
+  REMOVED
+}
+
+enum PlaylistVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+enum PlaylistSystemType {
+  NONE
+  WATCH_LATER
+  LIKED_VIDEOS
+}
+
+enum VideoReportReason {
+  SPAM
+  HARASSMENT
+  COPYRIGHT
+  HATE
+  VIOLENCE
+  SEXUAL_CONTENT
+  MISINFORMATION
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  ACTIONED
+  DISMISSED
+}
+
+enum ModerationCaseStatus {
+  OPEN
+  REVIEWING
+  ACTIONED
+  DISMISSED
+}
+
+enum CopyrightClaimStatus {
+  OPEN
+  NEEDS_INFORMATION
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum UploadIntentState {
+  RESERVED
+  ISSUED
+  RECEIVED
+  VERIFYING
+  QUEUED
+  COMPLETED
+  CANCELLED
   EXPIRED
-  PENDING
+  REJECTED
+  FAILED
+}
+
+enum UploadPartStatus {
+  PLANNED
+  OBSERVED
+  VERIFIED
   REJECTED
 }
 
-model User {
-  id               String          @id @default(cuid())
-  email            String          @unique
-  username         String?         @unique
-  name             String?
-  avatarUrl        String?
-  passwordHash     String?
-  passwordChangedAt DateTime?
-  role             Role            @default(USER)
-  provider         AuthProvider    @default(CREDENTIALS)
-  isEmailVerified  Boolean         @default(false)
-  isBanned          Boolean         @default(false)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-
-  profiles         Profile[]
-  watchlists       Watchlist[]
-  watchHistory     WatchHistory[]
-  subscriptions    Subscription[]
-  payments         Payment[]
-  reviews          Review[]
-  reports          Report[]
-  recommendations Recommendation[]
-  adminUser        AdminUser?
-  passwordResetTokens PasswordResetToken[]
-
-  @@index([email])
-  @@index([role])
-  @@index([createdAt])
+enum UploadQuotaReservationState {
+  RESERVED
+  COMMITTED
+  RELEASED
 }
 
-model PasswordResetToken {
-  id        String   @id @default(cuid())
-  userId    String
-  tokenHash String   @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+enum OutboxEventState {
+  PENDING
+  CLAIMED
+  PUBLISHED
+  DEAD
+}
 
-  @@index([userId, createdAt])
-  @@index([expiresAt])
+model User {
+  id                String     @id @default(cuid())
+  email             String     @unique
+  username          String?    @unique
+  name              String?
+  avatarUrl         String?
+  passwordHash      String?
+  passwordChangedAt DateTime?
+  role              Role       @default(USER)
+  provider          AuthProvider @default(CREDENTIALS)
+  isEmailVerified   Boolean    @default(false)
+  isBanned          Boolean    @default(false)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  profiles                  Profile[]
+  passwordResetTokens       PasswordResetToken[]
+  emailVerificationTokens   EmailVerificationToken[]
+  revokedSessionTokens      RevokedSessionToken[]
+  channel                   Channel?
+  videoLikes                VideoLike[]
+  comments                  Comment[]
+  channelSubscriptions      ChannelSubscription[]
+  playlists                 Playlist[]
+  videoViews                VideoView[]
+  videoReports              VideoReport[]
+  assignedModerationCases   ModerationCase[] @relation("ModerationAssignee")
+  decidedModerationCases    ModerationCase[] @relation("ModerationDecider")
+  reviewedCopyrightClaims  CopyrightClaim[] @relation("CopyrightReviewer")
+  uploadIntents            UploadIntent[]
+  uploadQuotaReservations  UploadQuotaReservation[]
+  uploadQuotaWindows       UploadQuotaWindow[]
+  uploadAccountUsage       UploadAccountUsage?
+
+  @@index([role])
+  @@index([createdAt])
 }
 
 model Profile {
@@ -115,244 +185,447 @@ model Profile {
   themePreference    String?  @default("dark")
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
-model Category {
-  id String @id @default(cuid())
-  name String
-  slug String @unique
-  description String?
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  movies MovieCategory[]
-  @@index([slug])
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }
 
-model Genre {
-  id String @id @default(cuid())
-  name String
-  slug String @unique
-  description String?
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  movies MovieGenre[]
-  @@index([slug])
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }
 
-model Movie {
-  id String @id @default(cuid())
-  titleEn String
-  titleTa String
-  slug String @unique
-  descriptionEn String
-  descriptionTa String
-  posterUrl String
-  backdropUrl String
-  trailerUrl String?
-  videoUrl String?
-  language String @default("ta")
-  audioLanguages String[]
-  subtitleLanguages String[]
-  releaseYear Int
-  runtimeMinutes Int
-  ageRating String
-  rating Float @default(0)
-  movieType MovieType @default(PREMIUM)
-  isFeatured Boolean @default(false)
-  isPublished Boolean @default(true)
-  contentStatus ContentStatus @default(PUBLISHED)
-  allowedCountries String[]
-  downloadPermission Boolean @default(false)
-  licenseOwner String?
-  licenseStartDate DateTime?
-  licenseExpiryDate DateTime?
-  watchCount Int @default(0)
+model RateLimitBucket {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  count     Int      @default(0)
+  expiresAt DateTime
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  categories MovieCategory[]
-  genres MovieGenre[]
-  watchlists Watchlist[]
-  watchHistory WatchHistory[]
-  reviews Review[]
-  reports Report[]
-  recommendations Recommendation[]
-  license License?
-  @@index([slug])
-  @@index([contentStatus])
-  @@index([movieType])
-  @@index([isFeatured])
-  @@index([watchCount])
-  @@index([releaseYear])
-  @@index([rating])
+
+  @@index([expiresAt])
 }
 
-model MovieCategory {
-  movieId String
-  categoryId String
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  @@id([movieId, categoryId])
-  @@index([movieId])
-  @@index([categoryId])
-}
-model MovieGenre {
-  movieId String
-  genreId String
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
-  @@id([movieId, genreId])
-  @@index([movieId])
-  @@index([genreId])
-}
-model Watchlist {
-  id String @id @default(cuid())
-  userId String
-  movieId String
+model RevokedSessionToken {
+  id        String   @id @default(cuid())
+  tokenId   String   @unique
+  userId    String
+  expiresAt DateTime
   createdAt DateTime @default(now())
+
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  @@unique([userId, movieId])
+
   @@index([userId])
-  @@index([movieId])
+  @@index([expiresAt])
 }
-model WatchHistory {
-  id String @id @default(cuid())
-  userId String
-  movieId String
-  progress Int @default(0)
-  lastWatchedAt DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  @@unique([userId, movieId])
-  @@index([userId])
-  @@index([movieId])
-  @@index([lastWatchedAt])
+
+model Channel {
+  id                String        @id @default(cuid())
+  ownerUserId       String        @unique
+  handle            String        @unique @db.VarChar(48)
+  name              String        @db.VarChar(100)
+  description       String?       @db.VarChar(2000)
+  avatarStorageKey  String?       @db.VarChar(512)
+  bannerStorageKey  String?       @db.VarChar(512)
+  status            ChannelStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  owner         User                  @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  videos        Video[]
+  subscribers   ChannelSubscription[]
+  playlists     Playlist[]
+  uploadIntents UploadIntent[]
+
+  @@unique([id, ownerUserId])
+  @@index([status, createdAt])
 }
-model Subscription {
-  id String @id @default(cuid())
-  userId String
-  plan PlanType
-  billingCycle BillingCycle
-  status SubscriptionStatus @default(ACTIVE)
-  startDate DateTime @default(now())
-  endDate DateTime?
-  price Float
-  isAutoRenew Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  payments Payment[]
-  @@index([userId])
-  @@index([status])
-  @@index([plan])
+
+model Video {
+  id                  String          @id @default(cuid())
+  channelId           String
+  title               String          @db.VarChar(120)
+  description         String          @db.VarChar(5000)
+  visibility          VideoVisibility @default(PRIVATE)
+  status              VideoStatus     @default(DRAFT)
+  format              VideoFormat     @default(STANDARD)
+  originalLanguage    String          @default("ta") @db.VarChar(12)
+  category            String?         @db.VarChar(48)
+  tags                String[]        @default([])
+  thumbnailStorageKey String?         @db.VarChar(512)
+  durationSeconds     Int?
+  commentsEnabled     Boolean         @default(true)
+  publishedAt         DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  channel       Channel        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  asset         VideoAsset?
+  likes         VideoLike[]
+  comments      Comment[]
+  playlistItems PlaylistItem[]
+  views         VideoView[]
+  reports       VideoReport[]
+  moderationCases ModerationCase[]
+  copyrightClaims CopyrightClaim[]
+  uploadIntents UploadIntent[]
+
+  @@index([channelId, status, publishedAt])
+  @@index([visibility, status, publishedAt])
+  @@index([format, publishedAt])
+  @@unique([id, channelId])
+  @@index([category, publishedAt])
 }
-model Payment {
-  id String @id @default(cuid())
-  userId String
-  subscriptionId String?
-  amount Float
-  currency String @default("INR")
-  provider String @default("razorpay")
-  status PaymentStatus @default(PENDING)
-  paymentMethod String?
-  transactionId String?
-  metadata Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
-  @@index([userId])
-  @@index([status])
-  @@index([transactionId])
+
+model VideoAsset {
+  id                  String     @id @default(cuid())
+  videoId             String     @unique
+  storageObjectKey    String     @db.VarChar(512)
+  providerAssetRef    String?    @db.VarChar(512)
+  playbackManifestRef String?    @db.VarChar(512)
+  sourceSha256        String     @db.Char(64)
+  fileSizeBytes       BigInt
+  mimeType            String     @db.VarChar(127)
+  durationSeconds     Int?
+  widthPixels         Int?
+  heightPixels        Int?
+  status              AssetStatus @default(QUARANTINED)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
 }
-model Advertisement {
-  id String @id @default(cuid())
-  title String
-  type AdType
-  mediaUrl String?
-  content String?
-  redirectUrl String?
-  isActive Boolean @default(true)
-  startDate DateTime?
-  endDate DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([isActive])
-  @@index([type])
+
+model ChannelSubscription {
+  id             String   @id @default(cuid())
+  userId         String
+  channelId      String
+  createdAt      DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@index([channelId, createdAt])
 }
-model License {
-  id String @id @default(cuid())
-  movieId String @unique
-  owner String
-  status LicenseStatus @default(ACTIVE)
-  startDate DateTime
-  expiryDate DateTime
-  allowedCountries String[]
-  downloadAllowed Boolean @default(false)
-  notes String?
+
+model VideoLike {
+  id        String   @id @default(cuid())
+  userId    String
+  videoId   String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  @@index([status])
-  @@index([expiryDate])
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([videoId, createdAt])
 }
-model Review {
-  id String @id @default(cuid())
-  userId String
-  movieId String
-  rating Float
-  comment String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  @@unique([userId, movieId])
-  @@index([movieId])
-  @@index([rating])
+
+model Comment {
+  id        String        @id @default(cuid())
+  userId    String
+  videoId   String
+  parentId  String?
+  body      String        @db.VarChar(3000)
+  status    CommentStatus @default(VISIBLE)
+  editedAt  DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video    Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentReplies")
+
+  @@index([videoId, status, createdAt])
+  @@index([userId, createdAt])
+  @@index([parentId, createdAt])
 }
-model Report {
-  id String @id @default(cuid())
-  userId String
-  movieId String?
-  type String
-  description String
-  status String @default("OPEN")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie? @relation(fields: [movieId], references: [id], onDelete: SetNull)
-  @@index([userId])
-  @@index([status])
+
+model Playlist {
+  id          String             @id @default(cuid())
+  userId      String
+  channelId   String?
+  title       String             @db.VarChar(120)
+  description String?            @db.VarChar(1000)
+  visibility  PlaylistVisibility @default(PRIVATE)
+  systemType  PlaylistSystemType @default(NONE)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel?       @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  items   PlaylistItem[]
+
+  @@index([userId, updatedAt])
+  @@index([channelId, visibility])
 }
-model Recommendation {
-  id String @id @default(cuid())
-  userId String
-  movieId String
-  score Float @default(0)
-  reason String?
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
-  @@index([userId])
-  @@index([score])
+
+model PlaylistItem {
+  id         String   @id @default(cuid())
+  playlistId String
+  videoId    String
+  position   Int
+  addedAt    DateTime @default(now())
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  video    Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, videoId])
+  @@unique([playlistId, position])
+  @@index([videoId])
 }
-model AdminUser {
-  id String @id @default(cuid())
-  userId String @unique
-  createdAt DateTime @default(now())
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@index([userId])
+
+model VideoView {
+  id             String   @id @default(cuid())
+  videoId        String
+  userId         String?
+  viewSessionKey String?  @db.VarChar(128)
+  watchSeconds   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([videoId, createdAt])
+  @@index([userId, createdAt])
 }
-model Session {
-  id String @id @default(cuid())
-  sessionToken String @unique
-  userId String?
-  expires DateTime
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  @@index([sessionToken])
+
+model VideoReport {
+  id               String            @id @default(cuid())
+  videoId          String
+  reporterUserId   String
+  reason           VideoReportReason
+  details          String?           @db.VarChar(2000)
+  status           ReportStatus       @default(OPEN)
+  moderationCaseId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  video          Video          @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  reporter       User           @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+  moderationCase ModerationCase? @relation(fields: [moderationCaseId], references: [id], onDelete: SetNull)
+
+  @@index([videoId, status, createdAt])
+  @@index([reporterUserId, createdAt])
+  @@index([moderationCaseId])
+}
+
+model ModerationCase {
+  id                  String               @id @default(cuid())
+  videoId             String
+  status              ModerationCaseStatus @default(OPEN)
+  assignedToUserId    String?
+  decidedByUserId     String?
+  decisionReason      String?              @db.VarChar(2000)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  resolvedAt          DateTime?
+
+  video       Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  assignedTo  User?  @relation("ModerationAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  decidedBy   User?  @relation("ModerationDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  reports     VideoReport[]
+
+  @@index([status, createdAt])
+  @@index([assignedToUserId, status])
+  @@index([videoId])
+}
+
+model CopyrightClaim {
+  id                String               @id @default(cuid())
+  videoId           String
+  claimantName      String               @db.VarChar(160)
+  claimantEmail     String               @db.VarChar(254)
+  evidenceReference String?              @db.VarChar(512)
+  evidenceSha256    String?              @db.Char(64)
+  status            CopyrightClaimStatus @default(OPEN)
+  responseReason    String?              @db.VarChar(2000)
+  reviewedByUserId  String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  resolvedAt        DateTime?
+
+  video      Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("CopyrightReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([videoId, createdAt])
+}
+
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  actorUserId  String?
+  actorEmail   String
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([actorUserId, createdAt])
+  @@index([resourceType, resourceId, createdAt])
+  @@index([action, createdAt])
+}
+
+model UploadIntent {
+  id                    String            @id @default(cuid())
+  ownerUserId           String
+  channelId             String
+  videoId               String
+  idempotencyKeyHash    String            @db.Char(64)
+  requestFingerprint    String            @db.Char(64)
+  storageObjectKey      String            @unique @db.VarChar(512)
+  declaredBytes         BigInt
+  declaredMimeType      String            @db.VarChar(127)
+  displayFilename       String            @db.VarChar(255)
+  policyVersion         String            @db.VarChar(64)
+  state                 UploadIntentState @default(RESERVED)
+  providerUploadId      String?           @unique @db.VarChar(512)
+  expectedPartCount     Int
+  verifiedBytes         BigInt?
+  sourceSha256          String?           @db.Char(64)
+  objectVersion         String?           @db.VarChar(512)
+  expiresAt             DateTime
+  capabilityExpiresAt   DateTime?
+  attemptCount          Int               @default(0)
+  failureCode           String?           @db.VarChar(64)
+  receivedAt            DateTime?
+  verifiedAt            DateTime?
+  queuedAt              DateTime?
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  owner       User                    @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  channel     Channel                 @relation(fields: [channelId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
+  video       Video                   @relation(fields: [videoId, channelId], references: [id, channelId], onDelete: Restrict)
+  parts       UploadPartPlan[]
+  reservation UploadQuotaReservation?
+
+  @@unique([ownerUserId, idempotencyKeyHash])
+  @@unique([id, ownerUserId])
+  @@index([state, expiresAt])
+  @@index([ownerUserId, createdAt])
+  @@index([channelId, state])
+  @@index([videoId, createdAt])
+}
+
+model UploadPartPlan {
+  id               String           @id @default(cuid())
+  uploadIntentId   String
+  partNumber       Int
+  expectedBytes    BigInt
+  expectedChecksum String?          @db.Char(64)
+  observedBytes    BigInt?
+  observedChecksum String?          @db.Char(64)
+  providerEtag     String?          @db.VarChar(512)
+  status           UploadPartStatus @default(PLANNED)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  uploadIntent UploadIntent @relation(fields: [uploadIntentId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadIntentId, partNumber])
+  @@index([uploadIntentId, status])
+}
+
+model UploadQuotaWindow {
+  id            String   @id @default(cuid())
+  ownerUserId   String
+  windowStart   DateTime
+  windowEnd     DateTime
+  maxBytes      BigInt
+  reservedBytes BigInt   @default(0)
+  committedBytes BigInt  @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  owner        User                      @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  reservations UploadQuotaReservation[]
+
+  @@unique([ownerUserId, windowStart])
+  @@unique([id, ownerUserId])
+  @@index([ownerUserId, windowEnd])
+}
+
+model UploadQuotaReservation {
+  id            String                       @id @default(cuid())
+  uploadIntentId String
+  ownerUserId   String
+  quotaWindowId String
+  reservedBytes BigInt
+  verifiedBytes BigInt?
+  state         UploadQuotaReservationState  @default(RESERVED)
+  committedAt   DateTime?
+  releasedAt    DateTime?
+  createdAt     DateTime                     @default(now())
+
+  uploadIntent UploadIntent      @relation(fields: [uploadIntentId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
+  owner        User              @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  quotaWindow  UploadQuotaWindow @relation(fields: [quotaWindowId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
+
+  @@unique([uploadIntentId, ownerUserId])
+  @@index([ownerUserId, state])
+  @@index([quotaWindowId, state])
+}
+
+model UploadAccountUsage {
+  id                 String   @id @default(cuid())
+  ownerUserId        String   @unique
+  activeIntentCount  Int      @default(0)
+  activeTransferCount Int     @default(0)
+  updatedAt          DateTime @updatedAt
+
+  owner User @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+}
+
+model OutboxEvent {
+  id            String          @id @default(cuid())
+  aggregateType String          @db.VarChar(64)
+  aggregateId   String          @db.VarChar(128)
+  eventType     String          @db.VarChar(100)
+  eventVersion  Int             @default(1)
+  dedupeKey     String          @unique @db.Char(64)
+  payload       Json
+  state         OutboxEventState @default(PENDING)
+  attemptCount  Int             @default(0)
+  availableAt   DateTime        @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?         @db.VarChar(128)
+  publishedAt   DateTime?
+  lastErrorCode String?         @db.VarChar(128)
+  createdAt     DateTime        @default(now())
+
+  @@unique([aggregateType, aggregateId, eventType, eventVersion])
+  @@index([state, availableAt])
+  @@index([state, lockedAt])
 }
