@@ -212,7 +212,8 @@ async function run() {
     assert.equal((await readStatus(ownerIntent.intentId)).uploadPartCalls, 0);
 
     // Expired capability cannot open a storage operation.
-    const expiredIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024, ttlSeconds: -1 });
+    const expiredIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024, ttlSeconds: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 1100));
     const expired = await fetch(BASE + "/__proof__/intents/" + expiredIntent.intentId + "/parts/1", {
       method: "PUT",
       headers: { authorization: "Bearer " + expiredIntent.parts[0].token },
@@ -261,6 +262,26 @@ async function run() {
     });
     assert.equal(replay.status, 409);
     assert.equal((await readStatus(exactIntent.intentId)).uploadPartCalls, 1);
+
+    // Concurrent replay of a capability is rejected while the first part is in flight.
+    const concurrentIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024 });
+    const firstUpload = httpPutStream({
+      intentId: concurrentIntent.intentId,
+      token: concurrentIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024,
+    });
+    await waitForStatus(concurrentIntent.intentId, (status) => status.uploadPartCalls === 1);
+    const concurrentReplay = await fetch(BASE + "/__proof__/intents/" + concurrentIntent.intentId + "/parts/1", {
+      method: "PUT",
+      headers: { authorization: "Bearer " + concurrentIntent.parts[0].token },
+      body: new Uint8Array([0x5a]),
+    });
+    assert.equal(concurrentReplay.status, 409);
+    const firstUploadResult = await firstUpload;
+    assert.equal(firstUploadResult.status, 201, firstUploadResult.text);
+    const concurrentStatus = await readStatus(concurrentIntent.intentId);
+    assert.equal(concurrentStatus.uploadPartCalls, 1);
+    assert.deepEqual(concurrentStatus.uploadedParts, [1]);
 
     // Client-supplied ETag cannot replace the provider-issued part checksum.
     const badEtagManifest = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
@@ -340,6 +361,7 @@ async function run() {
         "completion manifest rejected substituted ETag",
         "completed object HEAD size matched reservation",
         "replayed part capability rejected",
+        "concurrent same-part capability replay rejected while original write is in flight",
         "64 MiB + 1 byte rejected and multipart aborted once",
         "64 MiB - 1 byte rejected and multipart aborted once",
         "client disconnect aborted multipart once",
