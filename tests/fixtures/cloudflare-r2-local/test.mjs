@@ -247,7 +247,7 @@ async function run() {
     assert.ok(exact.data.maximumObservedChunkBytes <= CHUNK_BYTES);
     assert.ok(typeof exact.data.etag === "string" && exact.data.etag.length > 0, "Miniflare must return a provider-issued opaque ETag");
     assert.equal(exact.data.sha256, exact.sentSha256, "Worker-computed streaming SHA-256 should match sent payload");
-    assert.equal(exact.data.sha256, exactIntent.parts[0].expectedSha256);
+    assert.equal(exact.data.sha256, sha256Repeated(PART_BYTES));
     const beforeComplete = await readStatus(exactIntent.intentId);
     assert.equal(beforeComplete.state, "RESERVED");
     assert.equal(beforeComplete.objectExists, false);
