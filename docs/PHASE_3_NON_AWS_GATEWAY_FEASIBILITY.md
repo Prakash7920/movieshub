@@ -1,9 +1,9 @@
 # NexaFilm Phase 3 — Non-AWS streaming gateway feasibility
 
 **Review date:** 2026-12-05 (Asia/Kolkata)  
-**Status:** Feasibility review PASS; local runtime proof NOT YET RUN  
+**Status:** Feasibility review PASS; local Worker + R2 simulation proof PASS; remote edge/provider proof NOT RUN  
 **Candidate:** Cloudflare Workers + R2 multipart, with the Worker acting as the trusted upload gateway  
-**Decision:** Candidate for a test-only local proof. Not selected for production and not approved for account activation, billing, deployment or real uploads.
+**Decision:** The Worker-side stream contract passes against Wrangler/Miniflare local R2 simulation. This candidate is still not selected for production and is not approved for account activation, R2 subscription/billing, remote bucket binding, Worker deployment or real creator uploads.
 
 ## Why this review exists
 
@@ -51,22 +51,51 @@ Railway documents that request bodies must finish uploading within 5 minutes. A 
 
 Free/Pro Worker ingress is limited to 100 MB and Business to 200 MB. Enterprise can raise the limit up to 5 GB, but this would add an Enterprise plan dependency for a single request. Use bounded 64 MiB parts instead as the candidate path; still require live edge proof before production.
 
-## Local-only proof plan (the next checkpoint)
+## Local Worker + R2 simulation proof — PASS (2026-12-05)
 
-Use a separate test-only Cloudflare Worker project or fixture with `wrangler dev` and local R2 simulation. Cloudflare documents that the default `wrangler dev` R2 binding uses local simulation and stores data under `.wrangler/state`; it does not affect a production bucket. Do not configure `remote: true`.
+**Exact source commit:** `c25ad4824e4cdffe1a8bc94d4258c11b0ccb474a`  
+**Environment:** isolated Vercel Sandbox `nexafilm-r2-local-proof-retry-20261205` (sin1), Node.js v24.23.0, npm 11.21.3, Wrangler 4.171.0, TypeScript 5.9.3, `@cloudflare/workers-types` 5.20261203.1 and `@noble/hashes` 2.4.0.  
+**Commands:** `npm run typecheck` PASS; `npm test` PASS (exit code 0; 21 proof checks).
 
-The local proof must include:
-- Exact 64 MiB part: accepted exactly once with the returned checksum/ETag and size equal to 64 MiB.
-- 64 MiB + 1 byte: rejected by FixedLengthStream/byte counter; no successful part record; no object completion; multipart abort occurs once.
-- 64 MiB − 1 byte: incomplete part rejected; no completion; abort occurs once.
-- Missing Content-Length / chunked stream: actual bytes remain authoritative; fixed-length enforcement still applies.
-- Smaller/larger forged Content-Length, wrong part number, unissued part, wrong intent, wrong owner, wrong video/draft, expired session and altered token: rejected before opening a sink/part write.
-- Replayed session nonce or completed/aborted session: rejected; no second quota reservation or release.
-- Disconnect, cancellation, timeout and concurrent parts: no over-cap data, no duplicate quota settlement, and all failed work is aborted.
-- Completion requires the exact server-issued part list and part checksums; verify final R2 object size equals the UploadIntent's reserved bytes. An incomplete upload cannot become visible as a completed object.
-- Bounded memory: test with streamed fixtures and assert no whole-part or whole-video buffering.
+The fixture is isolated at `tests/fixtures/cloudflare-r2-local`; it is not imported by `app/` and does not modify the existing NexaFilm UploadIntent APIs or database. Wrangler's startup output explicitly reported the R2 binding as **local**. The configuration has no account ID, no remote R2 binding, and no public Worker route. Tests use loopback-only requests to `wrangler dev --local`.
 
-**Local PASS means only application logic works with the local R2 simulation.** It does not approve a public Worker route or R2 production account, and it does not prove the public Cloudflare edge has accepted the policy. A separate, explicitly approved, small synthetic remote proof would still be required before enabling any creator upload bytes.
+**Verified behaviors (21 checks):**
+
+1. Owner/intent-bound capability rejected before R2 part write when used against another owner's intent.
+2. Capability bound to its issued part number.
+3. Expired capability rejected before R2 part write.
+4. Forged/mismatched Content-Length rejected before storage write.
+5. Exact Content-Length accepted with actual-byte counting.
+6. A metadata-only 4 GiB plan accepted as 64 × 64 MiB parts; no 4 GiB payload was transferred.
+7. A 4 GiB − 1 byte plan accepted with 63 full parts and an exact 64 MiB − 1 byte final part.
+8. Part-plan total mismatch rejected before multipart creation.
+9. Exact 64 MiB chunked body without Content-Length accepted.
+10. Local R2 provider-returned ETag preserved as an opaque value and bound to the completion manifest.
+11. Streaming SHA-256 computed inside the Worker matches an independent hash of the test payload.
+12. Completion manifest with substituted SHA-256 rejected.
+13. Completion manifest with substituted ETag rejected.
+14. Completed local R2 object's HEAD size equals the reserved size.
+15. Replayed one-time part capability rejected.
+16. Concurrent reuse of the same part capability rejected while the first part write is in flight.
+17. 64 MiB + 1 byte rejected; multipart aborted once; no completed object.
+18. 64 MiB − 1 byte rejected; multipart aborted once; no completed object.
+19. Client disconnect during streaming aborts multipart once; no completed object.
+20. Worker source contains no whole-request buffering calls (`arrayBuffer`, `blob`, `text`).
+21. Wrangler config contains no remote R2 binding.
+
+**Important emulator limitation:** Miniflare's local R2 `etag` is treated as opaque; this test does not claim it matches deployed R2's ETag encoding or proves an R2 MD5 checksum. Integrity in this local proof is provided by the Worker's streaming SHA-256 and exact manifest binding. Remote R2 behavior still requires separate validation.
+
+**Cleanup:** the test finalizer deletes completed synthetic objects and aborts remaining multipart uploads. The Wrangler/Workerd process group was confirmed stopped; the local `.wrangler/proof-state` directory was removed; no tracked or untracked source changes remained in the isolated sandbox checkout.
+
+**What this PASS proves:** the Worker code enforces the server-reserved byte length in the local streaming path, binds one-time part capabilities, computes and checks a streaming SHA-256, validates the exact server-issued part manifest, and cleans up incomplete local multipart operations under the covered tests.
+
+**What this PASS does not prove:** public Cloudflare edge ingress termination, remote R2 multipart persistence/ETag semantics, production plan/request enforcement, real network disconnect behavior at the Cloudflare edge, browser/mobile interoperability, durable multi-instance intent locking, live quota settlement, production IAM/account controls, or cost under real traffic. The in-memory intent state is test scaffolding only. No creator upload capability may be issued on this evidence alone.
+
+## Remote proof remains gated — not started
+
+A future remote proof must use a separate isolated Cloudflare account/project and a tiny synthetic object (starting with an 8 MiB part), with a documented spend ceiling, teardown time and explicit approval before adding an R2 subscription, creating a remote bucket, enabling remote binding, or deploying any Worker. Acceptance must cover provider-side object/part state and edge behavior that local simulation cannot establish.
+
+**Next single task:** prepare a separate remote Cloudflare proof approval and cost/decommission plan for one small synthetic R2 multipart test. Specify the exact Cloudflare account/zone, R2 subscription requirement, plan/request-size constraints, region/data location, 8 MiB test object, allowed test operations, spend ceiling, log retention and teardown steps. This is documentation/approval planning only: do not activate billing, create a remote bucket, configure remote bindings, deploy a Worker or transfer real media until the user explicitly approves that separate checkpoint.
 
 ## Official references reviewed on 2026-12-05
 
