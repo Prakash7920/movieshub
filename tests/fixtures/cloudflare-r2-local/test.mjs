@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import http from "node:http";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PORT = 8787;
+const BASE = "http://127.0.0.1:" + PORT;
+const ADMIN = "local-proof-admin-token-never-use-in-production";
+const PART_BYTES = 64 * 1024 * 1024;
+const CHUNK_BYTES = 256 * 1024;
+const createdIntentIds = [];
+let wrangler;
+let wranglerOutput = "";
+
+function adminHeaders(extra = {}) { return Object.assign({ "x-proof-admin": ADMIN }, extra); }
+
+async function adminRequest(method, pathname, body) {
+  const response = await fetch(BASE + pathname, {
+    method,
+    headers: adminHeaders(body === undefined ? {} : { "content-type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* retain raw text */ }
+  return { status: response.status, data, text };
+}
+
+async function createIntent(options = {}) {
+  const ownerId = options.ownerId || "creator-a";
+  const intentId = options.intentId || ("intent-" + Math.random().toString(36).slice(2, 10));
+  const expectedBytes = options.expectedBytes || PART_BYTES;
+  const ttlSeconds = options.ttlSeconds === undefined ? 300 : options.ttlSeconds;
+  const response = await adminRequest("POST", "/__proof__/intents", {
+    ownerId,
+    intentId,
+    expectedTotalBytes: expectedBytes,
+    parts: [{ partNumber: 1, expectedBytes }],
+    ttlSeconds,
+  });
+  assert.equal(response.status, 201, response.text);
+  createdIntentIds.push(intentId);
+  return response.data;
+}
+
+async function readStatus(intentId) {
+  const response = await adminRequest("GET", "/__proof__/intents/" + intentId + "/status");
+  assert.equal(response.status, 200, response.text);
+  return response.data;
+}
+
+function httpPutStream(options) {
+  const intentId = options.intentId;
+  const token = options.token;
+  const bytesToSend = options.bytesToSend;
+  const contentLength = options.contentLength;
+  const abortAfterBytes = options.abortAfterBytes === undefined ? null : options.abortAfterBytes;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let responseReceived = false;
+    let bodyBytesSent = 0;
+    const hash = createHash("md5");
+    const headers = { authorization: "Bearer " + token };
+    if (contentLength !== undefined) headers["content-length"] = String(contentLength);
+
+    const request = http.request({
+      hostname: "127.0.0.1",
+      port: PORT,
+      path: "/__proof__/intents/" + intentId + "/parts/1",
+      method: "PUT",
+      headers,
+    }, (response) => {
+      responseReceived = true;
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+      response.on("end", () => {
+        if (settled) return;
+        settled = true;
+        const text = Buffer.concat(chunks).toString("utf8");
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { /* retain raw text */ }
+        resolve({
+          status: response.statusCode ?? 0,
+          data,
+          text,
+          bodyBytesSent,
+          expectedMd5: bytesToSend === PART_BYTES ? hash.digest("hex") : null,
+        });
+      });
+    });
+
+    request.on("error", (error) => {
+      if (settled || responseReceived) return;
+      settled = true;
+      if (abortAfterBytes !== null) {
+        resolve({ status: 0, data: null, text: error.message, bodyBytesSent, aborted: true });
+      } else {
+        reject(error);
+      }
+    });
+
+    const sendBody = async () => {
+      let remaining = bytesToSend;
+      while (remaining > 0) {
+        const length = Math.min(CHUNK_BYTES, remaining);
+        const chunk = Buffer.alloc(length, 0x5a);
+        hash.update(chunk);
+        bodyBytesSent += length;
+        remaining -= length;
+        if (!request.write(chunk)) await once(request, "drain");
+        if (abortAfterBytes !== null && bodyBytesSent >= abortAfterBytes) {
+          request.destroy(new Error("intentional client disconnect for proof"));
+          return;
+        }
+      }
+      request.end();
+    };
+    void sendBody().catch(reject);
+  });
+}
+
+async function waitForStatus(intentId, predicate, timeoutMs = 8000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    const status = await readStatus(intentId);
+    if (predicate(status)) return status;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.fail("Timed out waiting for intent state: " + intentId);
+}
+
+async function waitForServer() {
+  let lastError = "";
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    try {
+      const response = await fetch(BASE + "/__proof__/health");
+      if (response.ok) {
+        const data = await response.json();
+        assert.equal(data.status, "local-only");
+        assert.equal(data.r2Binding, "Miniflare simulation");
+        return;
+      }
+    } catch (error) { lastError = String(error); }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("Wrangler local Worker did not become ready: " + lastError + "\n" + wranglerOutput);
+}
+
+async function run() {
+  const config = await readFile(path.join(HERE, "wrangler.toml"), "utf8");
+  const workerSource = await readFile(path.join(HERE, "src/index.ts"), "utf8");
+  assert.equal(/remote\s*=\s*true/i.test(config), false, "R2 binding must never be remote");
+  for (const forbidden of [".arrayBuffer(", ".blob(", ".text(", "request.arrayBuffer(", "request.blob(", "request.text("]) {
+    assert.equal(workerSource.includes(forbidden), false, "Worker must not buffer request data using " + forbidden);
+  }
+  assert.match(workerSource, /new FixedLengthStream\(/);
+  assert.match(workerSource, /pipeThrough\(meter\)/);
+  assert.match(workerSource, /\.uploadPart\(/);
+
+  wrangler = spawn("npx", [
+    "wrangler", "dev", "--local", "--port", String(PORT),
+    "--persist-to", ".wrangler/proof-state",
+  ], {
+    cwd: HERE,
+    env: Object.assign({}, process.env, { CI: "1", WRANGLER_SEND_METRICS: "false", NO_UPDATE_NOTIFIER: "1" }),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  wrangler.stdout.on("data", (chunk) => { wranglerOutput += chunk.toString(); });
+  wrangler.stderr.on("data", (chunk) => { wranglerOutput += chunk.toString(); });
+  await waitForServer();
+
+  try {
+    // Wrong owner/intent token is rejected before the R2 uploadPart call.
+    const ownerIntent = await createIntent({ ownerId: "creator-a", expectedBytes: 8 * 1024 * 1024 });
+    const otherOwnerIntent = await createIntent({ ownerId: "creator-b", expectedBytes: 8 * 1024 * 1024 });
+    const wrongOwner = await fetch(BASE + "/__proof__/intents/" + ownerIntent.intentId + "/parts/1", {
+      method: "PUT",
+      headers: { authorization: "Bearer " + otherOwnerIntent.parts[0].token },
+      body: new Uint8Array([1]),
+    });
+    assert.equal(wrongOwner.status, 403);
+    assert.equal((await readStatus(ownerIntent.intentId)).uploadPartCalls, 0);
+
+    // A capability is bound to one server-issued part number.
+    const wrongPart = await fetch(BASE + "/__proof__/intents/" + ownerIntent.intentId + "/parts/2", {
+      method: "PUT",
+      headers: { authorization: "Bearer " + ownerIntent.parts[0].token },
+      body: new Uint8Array([1]),
+    });
+    assert.equal(wrongPart.status, 403);
+    assert.equal((await readStatus(ownerIntent.intentId)).uploadPartCalls, 0);
+
+    // Expired capability cannot open a storage operation.
+    const expiredIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024, ttlSeconds: -1 });
+    const expired = await fetch(BASE + "/__proof__/intents/" + expiredIntent.intentId + "/parts/1", {
+      method: "PUT",
+      headers: { authorization: "Bearer " + expiredIntent.parts[0].token },
+      body: new Uint8Array([1]),
+    });
+    assert.equal(expired.status, 410);
+    assert.equal((await readStatus(expiredIntent.intentId)).uploadPartCalls, 0);
+
+    // Declared length is an admission hint and may not widen or shrink the reservation.
+    const lengthIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024 });
+    const wrongLength = await httpPutStream({
+      intentId: lengthIntent.intentId,
+      token: lengthIntent.parts[0].token,
+      bytesToSend: 1,
+      contentLength: 1,
+    });
+    assert.equal(wrongLength.status, 413, wrongLength.text);
+    const lengthStatus = await readStatus(lengthIntent.intentId);
+    assert.equal(lengthStatus.uploadPartCalls, 0);
+    assert.equal(lengthStatus.bytesSeenByPart["1"], undefined);
+    assert.equal(lengthStatus.abortCalls, 0);
+
+    // Exact 64 MiB request without Content-Length; Node sends chunked transfer.
+    const exactIntent = await createIntent();
+    const exact = await httpPutStream({
+      intentId: exactIntent.intentId,
+      token: exactIntent.parts[0].token,
+      bytesToSend: PART_BYTES,
+    });
+    assert.equal(exact.status, 201, exact.text);
+    assert.equal(exact.data.bytesAccepted, PART_BYTES);
+    assert.ok(exact.data.maximumObservedChunkBytes <= CHUNK_BYTES);
+    assert.equal(exact.data.etag.replaceAll('"', ""), exact.expectedMd5, "R2 part ETag should match MD5 of sent bytes");
+    const beforeComplete = await readStatus(exactIntent.intentId);
+    assert.equal(beforeComplete.state, "RESERVED");
+    assert.equal(beforeComplete.objectExists, false);
+    assert.deepEqual(beforeComplete.uploadedParts, [1]);
+
+    // Replaying the same successful one-part capability fails closed.
+    const replay = await httpPutStream({
+      intentId: exactIntent.intentId,
+      token: exactIntent.parts[0].token,
+      bytesToSend: 1,
+    });
+    assert.equal(replay.status, 409);
+    assert.equal((await readStatus(exactIntent.intentId)).uploadPartCalls, 1);
+
+    // Client-supplied ETag cannot replace the provider-issued part checksum.
+    const badManifest = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
+      parts: [{ partNumber: 1, etag: "not-the-r2-etag" }],
+    });
+    assert.equal(badManifest.status, 409);
+    assert.equal((await readStatus(exactIntent.intentId)).completeCalls, 0);
+    const completed = await adminRequest("POST", "/__proof__/intents/" + exactIntent.intentId + "/complete", {
+      parts: [{ partNumber: 1, etag: exact.data.etag }],
+    });
+    assert.equal(completed.status, 200, completed.text);
+    assert.equal(completed.data.objectSize, PART_BYTES);
+    assert.equal(completed.data.verifiedPartCount, 1);
+    assert.equal(completed.data.manifestVerified, true);
+    const completeStatus = await readStatus(exactIntent.intentId);
+    assert.equal(completeStatus.state, "COMPLETE");
+    assert.equal(completeStatus.objectExists, true);
+    assert.equal(completeStatus.objectSize, PART_BYTES);
+
+    // One byte over the fixed length must fail, never complete, and abort once.
+    const overflowIntent = await createIntent();
+    const overflow = await httpPutStream({
+      intentId: overflowIntent.intentId,
+      token: overflowIntent.parts[0].token,
+      bytesToSend: PART_BYTES + 1,
+    });
+    assert.equal(overflow.status, 413, overflow.text);
+    assert.equal(overflow.data.bytesSeen, PART_BYTES + 1);
+    const overflowStatus = await waitForStatus(overflowIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(overflowStatus.abortCalls, 1);
+    assert.deepEqual(overflowStatus.uploadedParts, []);
+    assert.equal(overflowStatus.objectExists, false);
+
+    // One byte under the fixed length must fail, never complete, and abort once.
+    const underflowIntent = await createIntent();
+    const underflow = await httpPutStream({
+      intentId: underflowIntent.intentId,
+      token: underflowIntent.parts[0].token,
+      bytesToSend: PART_BYTES - 1,
+    });
+    assert.equal(underflow.status, 413, underflow.text);
+    assert.equal(underflow.data.bytesSeen, PART_BYTES - 1);
+    const underflowStatus = await waitForStatus(underflowIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(underflowStatus.abortCalls, 1);
+    assert.deepEqual(underflowStatus.uploadedParts, []);
+    assert.equal(underflowStatus.objectExists, false);
+
+    // A client disconnect during a stream triggers one multipart abort.
+    const disconnectIntent = await createIntent();
+    const disconnect = await httpPutStream({
+      intentId: disconnectIntent.intentId,
+      token: disconnectIntent.parts[0].token,
+      bytesToSend: PART_BYTES,
+      abortAfterBytes: 8 * 1024 * 1024,
+    });
+    assert.equal(disconnect.aborted, true);
+    const disconnectStatus = await waitForStatus(disconnectIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(disconnectStatus.abortCalls, 1);
+    assert.deepEqual(disconnectStatus.uploadedParts, []);
+    assert.equal(disconnectStatus.objectExists, false);
+
+    console.log(JSON.stringify({
+      status: "PASS",
+      tests: [
+        "wrong owner/intent token rejected before R2 part write",
+        "capability bound to one part number",
+        "expired part capability rejected",
+        "forged Content-Length rejected before R2 part write",
+        "exact 64 MiB chunked stream accepted",
+        "R2 part ETag matched streamed MD5",
+        "completion manifest rejected substituted ETag",
+        "completed object HEAD size matched reservation",
+        "replayed part capability rejected",
+        "64 MiB + 1 byte rejected and multipart aborted once",
+        "64 MiB - 1 byte rejected and multipart aborted once",
+        "client disconnect aborted multipart once",
+        "Worker source contains no whole-request buffering calls",
+        "Wrangler config contains no remote R2 binding",
+      ],
+      partBytes: PART_BYTES,
+      chunkBytes: CHUNK_BYTES,
+      createdIntents: createdIntentIds.length,
+    }, null, 2));
+  } finally {
+    for (const intentId of createdIntentIds) {
+      try { await adminRequest("DELETE", "/__proof__/intents/" + intentId); } catch { /* best-effort local cleanup */ }
+    }
+    if (wrangler && !wrangler.killed) {
+      wrangler.kill("SIGTERM");
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 3000);
+        wrangler.once("close", () => { clearTimeout(timer); resolve(); });
+      });
+    }
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  console.error(wranglerOutput);
+  process.exitCode = 1;
+});
