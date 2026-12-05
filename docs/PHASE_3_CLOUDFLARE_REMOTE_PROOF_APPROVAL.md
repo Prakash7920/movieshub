@@ -118,6 +118,20 @@ No Workers or R2 billable-usage panel/row is visible in this screenshot. The cap
 
 **Next read-only step:** inspect the Subscriptions tab by scrolling below the already-visible Workers Free entry and capture the rest of the subscribed-products list to determine whether an R2 subscription row exists. Do not click Upgrade, Add R2 subscription or any billing action.
 
+### Billing → Subscriptions lower-page screenshot received (2026-12-05)
+
+The user supplied a further screenshot of **Billing → Subscriptions → Subscribed** after scrolling below the Workers Paid offer. The visible lower-page state shows:
+
+- The subscribed-products table contains **Compute → Workers Free — Active** as the only visible subscribed product row.
+- No R2 subscription row appears in the displayed subscribed-products list.
+- The Payment method section states **No payment method on file** and offers an **Add** action.
+- The Workers Paid offer remains a separate **$5/month plus usage** upgrade card; the screenshot does not show Workers Paid as subscribed.
+- No payment method has been added and no subscription/upgrade button has been pressed.
+
+**Conclusion from the combined screenshots:** Workers Free is active; R2 is not listed as an active subscription in the visible subscribed-products list; Workers Paid is not shown as active; and no payment method is on file. This is strong account-dashboard evidence that R2 remote proof is not currently enabled. It does not establish the full historical invoices, account-level non-Workers products or R2 usage from an earlier period.
+
+**Execution gate:** adding a payment method and activating an R2 subscription are billable account changes. Workers Paid would be a recurring $5/month subscription plus any applicable usage. The previously proposed USD $15 pre-tax operational budget remains a stop/go budget, not a guaranteed invoice cap because R2 is outside Workers spending limits. The account owner must separately and explicitly approve (a) adding a payment method, (b) one R2 subscription activation, and (c) one month of Workers Paid up to the stated budget before any of those actions. Do not infer approval from the user sharing screenshots or saying "start" to the read-only verification task.
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
@@ -263,12 +277,12 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 - [x] Account ID and configured `workers.dev` subdomain identified from owner-provided dashboard screenshot; full Account ID intentionally not copied into this repository.
 - [ ] Account owner confirms the existing `movieshub` Worker belongs to NexaFilm and confirms no unrelated Workers or account workloads.
 - [x] R2 checkout screenshot recorded: subscription button still pending; page shows $0.00 due now and $0.00 + additional usage monthly, with Standard free-tier allowances/rates. No subscription activation inferred or performed.
-- [x] Billing → Subscriptions screenshot confirms Workers Free is Active; Workers Paid is presented as a $5/month + usage upgrade, not active in the visible subscription list.
+- [x] Billing → Subscriptions screenshots show Workers Free Active; Workers Paid is an unselected $5/month + usage offer; the lower-page subscribed-products list shows no R2 subscription row; Payment method says `No payment method on file`.
 - [x] Billable Usage screenshots captured for Current Month / Daily and Current Month / Month to date; visible Spectrum panel says `No data` in both views. Data refreshes daily and is estimated. No Workers/R2 billable panel is visible in the captures; this is not proof of zero Workers/R2 usage or charges.
-- [ ] Inspect the remaining Subscribed-products list below the visible Workers Free row for an R2 subscription entry. R2 bucket/object inventory and R2 free-tier headroom remain unverified.
+- [x] Lower-page Subscribed-products screenshot captured; no R2 subscription row is displayed. Payment method is absent. R2 bucket/object inventory and R2 free-tier headroom remain unverified because R2 is not activated.
 - [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
-- [ ] R2 subscription checkout and payment terms reviewed by account owner.
-- [ ] Workers Paid $5/month subscription and cancellation timing approved.
+- [ ] Account owner explicitly approves adding a payment method and activating the R2 subscription after reviewing checkout terms.
+- [ ] Account owner explicitly approves one month of Workers Paid at $5/month plus usage, including the cancellation timing.
 - [ ] USD $15 pre-tax operational budget accepted, including the limitation that this is not a guaranteed invoice cap.
 - [ ] APAC location hint/default jurisdiction and synthetic-only data use accepted.
 - [ ] 8 MiB exact / +1 / −1 test scope, 20 Class A / 10 Class B operation ceiling, log retention and decommission steps accepted.
