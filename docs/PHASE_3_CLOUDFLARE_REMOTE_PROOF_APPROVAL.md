@@ -149,6 +149,31 @@ The user has **not** separately approved creation of the remote R2 bucket, deplo
 
 Official Cloudflare instructions require a primary payment method to purchase Cloudflare products: Billing → Subscriptions → Payment methods → Add Payment Method → enter details / complete issuer 3-D Secure if required → review details → Confirm. See [Create billing profile](https://developers.cloudflare.com/billing/get-started/create-billing-profile/). Cloudflare's R2 setup requires an R2 subscription, and subscription activation requires an existing billing profile/payment method. See [R2 Get started](https://developers.cloudflare.com/r2/get-started/).
 
+### Cloudflare connector scope check (2026-12-06)
+
+The Cloudflare connector session was tested again after the ChatGPT UI displayed an intermittent "Your Cloudflare connection has expired" card.
+
+**Successful calls:**
+- `whoami` returned the connected Cloudflare profile.
+- `GET /accounts` returned the user's one Cloudflare account.
+- `GET /accounts/{account_id}/workers/scripts` succeeded and returned the existing `movieshub` Worker.
+- `GET /accounts/{account_id}/workers/subdomain` succeeded and returned the configured subdomain.
+
+**Blocked read calls:**
+- `GET /accounts/{account_id}/subscriptions` returned HTTP 403, Cloudflare error 10000: Authentication error. The connector explicitly stated this connection was not granted a scope accepted by the endpoint and requested **Billing Read** (`billing:read`) or Billing Write. Only **Billing Read** is needed for this project; do not grant Billing Write.
+- `GET /accounts/{account_id}/billing/usage` returned HTTP 403, error 10000: Authentication error, requesting **Billing Read** (`billing:read`). Only this read scope is needed.
+- `GET /accounts/{account_id}/billing/spend-policies` returned HTTP 403, error 10000: Authentication error, requesting Billing Read or Billing Write. Only Billing Read is needed for inspection; no write scope is requested.
+- `GET /accounts/{account_id}/r2/buckets` and `GET /accounts/{account_id}/r2/metrics` returned HTTP 403, Cloudflare error **10042: "Please enable R2 through the Cloudflare Dashboard."** The R2 product is not yet enabled for this account. OpenAPI metadata for List Buckets lists **Workers R2 Storage Metadata Read** as an accepted read-only API token permission. This is the least-privilege permission required for the bucket inventory read after R2 is enabled. Do not grant R2 Storage Write or R2 Object Read/Write for the metadata inventory step.
+- The ChatGPT UI continued to show a "Reconnect Cloudflare" card even while the connector's basic identity/account-list and Workers read requests succeeded. Treat this as a partial authorization/UI state, not proof that every Cloudflare API permission is available.
+
+**Least-privilege reauthorization request:** when the user taps the Reconnect card in ChatGPT, authorize only:
+1. **Billing Read** (`billing:read`).
+2. **Workers R2 Storage Metadata Read** (the R2 bucket metadata/list permission).
+
+Do not request Billing Write, Workers R2 Storage Write, Workers R2 Storage Read, account-wide administrator permissions, or any unrelated scopes. If the OAuth consent screen does not expose these scopes individually, stop and capture the actual options rather than accepting a broad permission bundle by default.
+
+This reauthorization is for read-only visibility only. It does not activate R2, add a payment method, upgrade Workers, create a bucket, deploy a Worker, or authorize byte transfer.
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
