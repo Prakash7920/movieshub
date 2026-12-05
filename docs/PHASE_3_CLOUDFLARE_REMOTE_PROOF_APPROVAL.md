@@ -80,6 +80,20 @@ This is consistent with Cloudflare's current getting-started instructions: selec
 
 Because the R2 product page is currently gating access behind subscription checkout, the R2 bucket inventory and R2 usage meter cannot be established from the supplied screenshots. The next read-only check is to open **Manage Account → Billing → Subscriptions** (scroll the left navigation drawer down if needed, or use dashboard Quick search for Billing) and inspect existing subscriptions / billable usage without editing anything. This does not activate R2.
 
+### Billing → Subscriptions screenshot received (2026-12-05)
+
+The user supplied the Cloudflare mobile **Billing → Subscriptions** screen. The visible evidence shows:
+
+- The **Subscribed** tab is selected.
+- Under Product → Compute, **Workers Free** is listed with status **Active**.
+- A separate card offers **Upgrade to Workers Paid** for **$5/month plus usage**; the Upgrade action is visible but has not been selected.
+- The screen's visible portion does not show an R2 subscription row. Do not infer from this cropped viewport alone that no R2 subscription exists; the complete product list may continue below the fold.
+- The screenshot does not establish monthly billable usage, R2 operations/storage consumed, payment method details or invoice history.
+
+Interpretation: current visible subscription evidence supports **Workers Free Active**. Workers Paid upgrade is not shown as active and must not be activated during this checkpoint. R2 subscription status remains **unverified** until the full subscribed-products list is inspected or R2 status is otherwise confirmed.
+
+**Next read-only step:** inspect the **Billable usage** tab and the lower portion of the Subscriptions list (scroll below the visible Workers Free row) to check for an R2 product/subscription entry. Do not tap Upgrade, activate R2, add a payment method or change spend limits. Capture the current billing-period usage only; avoid sharing full payment-card details or sensitive billing identifiers.
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
@@ -225,7 +239,8 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 - [x] Account ID and configured `workers.dev` subdomain identified from owner-provided dashboard screenshot; full Account ID intentionally not copied into this repository.
 - [ ] Account owner confirms the existing `movieshub` Worker belongs to NexaFilm and confirms no unrelated Workers or account workloads.
 - [x] R2 checkout screenshot recorded: subscription button still pending; page shows $0.00 due now and $0.00 + additional usage monthly, with Standard free-tier allowances/rates. No subscription activation inferred or performed.
-- [ ] Read-only R2 Overview/Billing inspection confirms existing bucket/object inventory, billable usage, current subscription list and free-tier headroom.
+- [x] Billing → Subscriptions screenshot confirms Workers Free is Active; Workers Paid is presented as a $5/month + usage upgrade, not active in the visible subscription list.
+- [ ] Inspect the full Subscribed-products list below the visible Workers Free row for an R2 subscription entry; inspect Billable usage for current-period Workers/R2 metering and charges. R2 bucket/object inventory and R2 free-tier headroom remain unverified.
 - [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
 - [ ] R2 subscription checkout and payment terms reviewed by account owner.
 - [ ] Workers Paid $5/month subscription and cancellation timing approved.
