@@ -27,8 +27,9 @@ The current local fixture remains local-only. A future remote proof must use a s
 
 | Item | Proposed target | Current state / approval blocker |
 |---|---|---|
-| Cloudflare account | Dedicated account labelled **NexaFilm Remote Proof Sandbox**; no existing application traffic or unrelated R2 usage | **Account ID not available in project context. Must be identified and confirmed by the account owner before execution.** |
-| Account isolation | One account used only for this test; unused R2 free-tier allowance; no other Workers or R2 workloads | Must be verified read-only before billing activation |
+| Cloudflare account | Existing user-owned account shown in screenshot; full Account ID was supplied by the owner and is intentionally not duplicated in this repository | **Account ID identified from user screenshot (2026-12-05); not yet confirmed as an isolated proof-only account.** |
+| Workers account state | Screenshot shows one Workers application, `movieshub`, marked **No active routes**; account subdomain is configured; Usage panel showed 0 / 100,000 requests today and 0 / 200,000 Observability events today | Snapshot only. It does not establish R2 subscription, bucket inventory, R2 usage, billing state or whether there are other account-level services. |
+| Account isolation | Existing account already contains a `movieshub` Worker; it is not a pristine proof-only account by default | Account owner must confirm that all existing resources are NexaFilm-related and accept account-wide plan/limit impact. Verify R2 Overview, subscriptions, buckets and billable usage read-only before execution. Use a separate account if unrelated resources or R2 usage are present. |
 | Cloudflare zone | **None / N/A** | Use a temporary `workers.dev` subdomain only. No owned domain, DNS change, custom domain or zone route is required by this plan. |
 | Worker | `nexafilm-r2-remote-proof` | Not created |
 | Worker URL | Account's `workers.dev` subdomain | Subdomain availability/activation must be verified; stop if Cloudflare requires adding a real zone |
@@ -40,6 +41,18 @@ The current local fixture remains local-only. A future remote proof must use a s
 Cloudflare documents that `workers.dev` can expose a Worker without onboarding a custom domain; it is treated as a Free website. The route is therefore the smallest candidate for this isolated proof. If the account does not already permit a `workers.dev` route, do not attach a NexaFilm domain as a workaround. See [Workers routes and domains](https://developers.cloudflare.com/workers/configuration/routing/) and [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
 
 Cloudflare R2 must be enabled by completing the dashboard checkout flow for an R2 subscription. The included R2 free monthly allowance does not remove this activation step. The account owner must review the checkout page and billing terms before approving it. See [R2 — Get started](https://developers.cloudflare.com/r2/get-started/).
+
+### Screenshot evidence received (2026-12-05)
+
+The user supplied a Cloudflare dashboard screenshot showing:
+- Account ID and the account's `workers.dev` subdomain in Account details. The exact identifier is intentionally kept out of tracked repository documentation.
+- Workers application list: **1–1 of 1**, with the existing Worker named `movieshub`, marked **No active routes**.
+- Usage panel at the time of capture: **0 / 100,000 Requests today** and **0 / 200,000 Observability events today**.
+- The page showed an **Upgrade** control.
+
+This is evidence that the account ID and a `workers.dev` subdomain have been identified, and that the visible Workers list contained one inactive-route application at capture time. It is **not** evidence that R2 is already subscribed, that no R2 buckets or billable use exist, that all other account products are empty, or that the account is dedicated to this proof. The counters are a "Today" snapshot, not a cost cap or a monthly R2 meter.
+
+The account owner must next inspect **Storage & databases → R2 → Overview** without clicking checkout, and inspect Billing → Subscriptions / Billable Usage read-only. Confirm whether R2 is activated, whether any buckets/objects or billable R2 usage exist, and whether the Workers plan is Free or Paid. Also confirm that the existing `movieshub` Worker is NexaFilm-related and that the account has no unrelated workloads. Workers Paid and Workers spending limits are account-wide; a spending limit can affect every Worker on the account and does not cover R2. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Cloudflare spending limits](https://developers.cloudflare.com/billing/manage/spend-management/).
 
 ## 3. Plan and request-size constraints
 
@@ -183,9 +196,10 @@ Cloudflare cancellation guidance: [Cancel subscriptions](https://developers.clou
 
 Execution remains **NO-GO** until the account owner explicitly approves this exact scope.
 
-- [ ] Dedicated Cloudflare account verified; account display name and Account ID recorded: **TBD**
-- [ ] Account owner confirmed no unrelated Workers/R2 usage and unused R2 free-tier headroom.
-- [ ] `workers.dev` route/subdomain available; zone confirmed **N/A**.
+- [x] Account ID and configured `workers.dev` subdomain identified from owner-provided dashboard screenshot; full Account ID intentionally not copied into this repository.
+- [ ] Account owner confirms the existing `movieshub` Worker belongs to NexaFilm and confirms no unrelated Workers or account workloads.
+- [ ] Read-only R2 Overview and Billing inspection confirms R2 subscription state, bucket/object inventory, billable usage and available free-tier headroom.
+- [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
 - [ ] R2 subscription checkout and payment terms reviewed by account owner.
 - [ ] Workers Paid $5/month subscription and cancellation timing approved.
 - [ ] USD $15 pre-tax operational budget accepted, including the limitation that this is not a guaranteed invoice cap.
