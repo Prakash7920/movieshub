@@ -136,7 +136,7 @@ Do not change Prisma schema/database, configure provider secrets, create a bucke
 
 **Local HTTP ingress harness — PASS:** the test-only loopback HTTP suite is implemented and CI-verified in commit `a7a99f099ecb715a510c8eafcef6e3590cc3e3cd` (CI #46926002331 SUCCESS). It validates local Node request-stream behavior only; it does not establish browser, public ingress, reverse-proxy or provider-edge enforcement.
 
-**Next single task:** add raw HTTP/1.1 framing and early-rejection tests to the loopback harness, including `Expect: 100-continue`, conflicting Content-Length/Transfer-Encoding, duplicate Content-Length and truncated chunked bodies. AWS deployment remains deferred because the connected personal AWS account is blocked by an explicit Organizations SCP denial. Do not enable upload capabilities or byte transfer from local test results.
+**Next single task:** evaluate the AWS-independent Cloudflare Worker + R2 candidate using a test-only local `wrangler dev` runtime and local R2 simulation. The bounded 64 MiB part design avoids the documented 100 MB Free/Pro Worker request cap for a single 4 GiB request; it does not prove public edge enforcement. Follow the exact acceptance contract in `docs/PHASE_3_NON_AWS_GATEWAY_FEASIBILITY.md`. Do not activate a Cloudflare account/billing, use remote R2, deploy a Worker, create a bucket, or issue upload capabilities from local test results. AWS remains paused pending the user's AWS Support response on the customer-verification mismatch and separate Organization SCP authorization.
 
 ## 7. Official references reviewed (2026-12-02)
 
