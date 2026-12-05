@@ -1,0 +1,28 @@
+# NexaFilm Phase 3 — Cloudflare Worker + local R2 proof fixture
+
+This fixture is test-only. It runs a Worker with Wrangler and Miniflare's local R2 simulation. It is not imported by the NexaFilm app and is not a production upload endpoint.
+
+## Safety boundaries
+
+- No Cloudflare account login, account ID, remote R2 binding, real bucket, Worker deployment, paid plan, database or app secret is needed.
+- The Wrangler R2 binding intentionally omits remote=true; wrangler dev --local uses Miniflare local state.
+- The hard-coded admin and signing tokens are explicitly local fixture values and must never be reused in any real environment.
+- The Worker exposes only /__proof__/* fixture routes. PROOF_LOCAL_ONLY must equal 1 or all routes return 404.
+- The in-memory intent/session map is test scaffolding. It is not durable and is not a proposed production state store.
+- The fixture streams Request.body through a byte counter and FixedLengthStream into R2 multipart uploadPart; it never buffers the full request body.
+
+## Run
+
+```sh
+npm install
+npm run typecheck
+npm test
+```
+
+npm test starts wrangler dev --local, uses a loopback-only HTTP client, runs synthetic tests, deletes test objects/aborts open multipart uploads and stops Wrangler. Local R2 state is stored under .wrangler/proof-state and is ignored from source control.
+
+## What a pass proves
+
+The test proves the Worker-side stream-to-local-R2 path respects the reserved part size, binds one-time signed local test capabilities to owner/intent/upload/part/expiry, rejects replay and altered manifests, aborts overrun/underrun/disconnect cases once, and verifies the completed local R2 object size and part ETag. It also performs a source-level check that the Worker does not call whole-body buffering methods.
+
+It does not prove public Cloudflare edge ingress termination, real R2 behavior, production plan enforcement, browser/mobile compatibility, or data-plane/provider persistence under remote Cloudflare infrastructure. A remote synthetic proof would require separate explicit approval and is outside this task.
