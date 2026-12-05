@@ -61,6 +61,20 @@ async function createIntent(options = {}) {
   return response.data;
 }
 
+async function createPlanIntent(options) {
+  const intentId = options.intentId || ("intent-plan-" + Math.random().toString(36).slice(2, 10));
+  const response = await adminRequest("POST", "/__proof__/intents", {
+    ownerId: options.ownerId || "creator-plan",
+    intentId,
+    expectedTotalBytes: options.expectedTotalBytes,
+    parts: options.parts,
+    ttlSeconds: 300,
+  });
+  assert.equal(response.status, 201, response.text);
+  createdIntentIds.push(intentId);
+  return response.data;
+}
+
 async function readStatus(intentId) {
   const response = await adminRequest("GET", "/__proof__/intents/" + intentId + "/status");
   assert.equal(response.status, 200, response.text);
@@ -191,6 +205,44 @@ async function run() {
   await waitForServer();
 
   try {
+    // The 4 GiB maximum is represented by 64 fixed 64 MiB parts; no source bytes are sent.
+    const fullSizeParts = Array.from({ length: 64 }, (_, index) => ({
+      partNumber: index + 1,
+      expectedBytes: PART_BYTES,
+      expectedSha256: sha256Repeated(PART_BYTES, index),
+    }));
+    const fullSizePlan = await createPlanIntent({
+      expectedTotalBytes: 4 * 1024 * 1024 * 1024,
+      parts: fullSizeParts,
+    });
+    assert.equal(fullSizePlan.parts.length, 64);
+    assert.equal(fullSizePlan.parts.reduce((sum, part) => sum + part.expectedBytes, 0), 4 * 1024 * 1024 * 1024);
+    assert.equal(fullSizePlan.parts[63].expectedBytes, PART_BYTES);
+
+    // A one-byte-smaller source reserves 63 full parts and a 64 MiB - 1 byte final remainder.
+    const remainderParts = Array.from({ length: 64 }, (_, index) => ({
+      partNumber: index + 1,
+      expectedBytes: index === 63 ? PART_BYTES - 1 : PART_BYTES,
+      expectedSha256: sha256Repeated(index === 63 ? PART_BYTES - 1 : PART_BYTES, index),
+    }));
+    const remainderPlan = await createPlanIntent({
+      expectedTotalBytes: 4 * 1024 * 1024 * 1024 - 1,
+      parts: remainderParts,
+    });
+    assert.equal(remainderPlan.parts.length, 64);
+    assert.equal(remainderPlan.parts[63].expectedBytes, PART_BYTES - 1);
+    assert.equal(remainderPlan.parts.reduce((sum, part) => sum + part.expectedBytes, 0), 4 * 1024 * 1024 * 1024 - 1);
+
+    // The server rejects a plan whose declared total differs from its part lengths.
+    const invalidTotal = await adminRequest("POST", "/__proof__/intents", {
+      ownerId: "creator-plan",
+      intentId: "intent-invalid-plan",
+      expectedTotalBytes: 4 * 1024 * 1024 * 1024 - 2,
+      parts: remainderParts,
+      ttlSeconds: 300,
+    });
+    assert.equal(invalidTotal.status, 400);
+
     // Wrong owner/intent token is rejected before the R2 uploadPart call.
     const ownerIntent = await createIntent({ ownerId: "creator-a", expectedBytes: 8 * 1024 * 1024 });
     const otherOwnerIntent = await createIntent({ ownerId: "creator-b", expectedBytes: 8 * 1024 * 1024 });
@@ -235,6 +287,18 @@ async function run() {
     assert.equal(lengthStatus.uploadPartCalls, 0);
     assert.equal(lengthStatus.bytesSeenByPart["1"], undefined);
     assert.equal(lengthStatus.abortCalls, 0);
+
+    // Exact declared Content-Length is admitted and independently metered.
+    const fixedLengthIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024 });
+    const fixedLengthUpload = await httpPutStream({
+      intentId: fixedLengthIntent.intentId,
+      token: fixedLengthIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024,
+      contentLength: 8 * 1024 * 1024,
+    });
+    assert.equal(fixedLengthUpload.status, 201, fixedLengthUpload.text);
+    assert.equal(fixedLengthUpload.data.bytesAccepted, 8 * 1024 * 1024);
+    assert.equal(fixedLengthUpload.data.sha256, sha256Repeated(8 * 1024 * 1024));
 
     // Exact 64 MiB request without Content-Length; Node sends chunked transfer.
     const exactIntent = await createIntent();
@@ -354,6 +418,10 @@ async function run() {
         "capability bound to one part number",
         "expired part capability rejected",
         "forged Content-Length rejected before R2 part write",
+        "exact Content-Length admitted with actual-byte metering",
+        "4 GiB plan admitted as 64 exact 64 MiB parts without transferring source bytes",
+        "4 GiB - 1 byte plan admitted with exact final-part remainder",
+        "part-plan total mismatch rejected before multipart creation",
         "exact 64 MiB chunked stream accepted",
         "R2 provider ETag retained as opaque and bound to completion manifest",
         "Worker-computed streaming SHA-256 matched sent bytes",
