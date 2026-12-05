@@ -91,11 +91,20 @@ The fixture is isolated at `tests/fixtures/cloudflare-r2-local`; it is not impor
 
 **What this PASS does not prove:** public Cloudflare edge ingress termination, remote R2 multipart persistence/ETag semantics, production plan/request enforcement, real network disconnect behavior at the Cloudflare edge, browser/mobile interoperability, durable multi-instance intent locking, live quota settlement, production IAM/account controls, or cost under real traffic. The in-memory intent state is test scaffolding only. No creator upload capability may be issued on this evidence alone.
 
-## Remote proof remains gated — not started
+## Remote Cloudflare proof approval and cost/decommission plan — PREPARED (2026-12-05)
 
-A future remote proof must use a separate isolated Cloudflare account/project and a tiny synthetic object (starting with an 8 MiB part), with a documented spend ceiling, teardown time and explicit approval before adding an R2 subscription, creating a remote bucket, enabling remote binding, or deploying any Worker. Acceptance must cover provider-side object/part state and edge behavior that local simulation cannot establish.
+The documentation-only approval plan is recorded in [docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md](./PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md).
 
-**Next single task:** prepare a separate remote Cloudflare proof approval and cost/decommission plan for one small synthetic R2 multipart test. Specify the exact Cloudflare account/zone, R2 subscription requirement, plan/request-size constraints, region/data location, 8 MiB test object, allowed test operations, spend ceiling, log retention and teardown steps. This is documentation/approval planning only: do not activate billing, create a remote bucket, configure remote bindings, deploy a Worker or transfer real media until the user explicitly approves that separate checkpoint.
+- Proposed target: a dedicated isolated Cloudflare account labelled `NexaFilm Remote Proof Sandbox`; the exact Account ID is **not available and remains a mandatory approval blocker**. A Cloudflare zone is not required by this plan: use only a temporary `workers.dev` route, with no custom domain, DNS record or zone change.
+- R2 requires a subscription checkout. The proposal is one private Standard bucket, a best-effort `apac` location hint (not an India residency guarantee), and one 8 MiB synthetic multipart success plus one-byte-over and one-byte-under failure attempts.
+- The proposal budgets no more than 20 Class A and 10 Class B R2 operations, 20 Worker invocations and 24 MiB of total synthetic request bytes. Creator data, NexaFilm identity/database integration and public upload paths are excluded.
+- Workers Paid starts at $5/month and is proposed for one billing period to avoid the Free plan's 10 ms CPU limit. The proposed operational budget is USD $15 before tax/conversion. R2 free monthly allowance is expected to cover the isolated test, but the USD $15 figure is **not a guaranteed invoice cap**: Cloudflare does not currently apply Workers spending limits to R2, and spend limits are not a guaranteed maximum invoice.
+- Persistent Worker Logs/Traces and R2 Data Access Logs are to remain disabled; sanitized local evidence retention is 30 days. Cloudflare account Audit Logs have provider-managed 18-month retention.
+- Teardown includes aborting multipart sessions, deleting the synthetic object/bucket and Worker/route, revoking temporary credentials, and cancelling/downgrading paid subscriptions before renewal.
+
+**Decision: PLAN PREPARED; REMOTE EXECUTION NOT APPROVED / NO-GO.** The exact Cloudflare Account ID, unused R2 allowance, `workers.dev` availability, billing terms and all approval items must be verified and explicitly approved by the account owner before any account or billing action. Do not activate R2 billing, create a bucket, add a remote binding, deploy a Worker, change a zone, connect NexaFilm or transfer real media. AWS customer-verification support remains awaiting response; the Organization SCP restriction remains independently unresolved. AWS S3 provider-edge proof and creator uploads remain NO-GO.
+
+**Next single task:** obtain explicit approval of the exact remote Cloudflare plan after the account owner identifies the dedicated Cloudflare Account ID and accepts the USD $15 pre-tax operational budget, recurring-plan timing and non-guaranteed R2 invoice-cap limitation. No provider resources may be created before that approval.
 
 ## Official references reviewed on 2026-12-05
 
