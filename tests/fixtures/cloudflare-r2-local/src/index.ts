@@ -27,6 +27,7 @@ interface ProofIntent {
   partPlan: PartPlan[];
   uploadedParts: Map<number, R2UploadedPart>;
   usedPartNumbers: Set<number>;
+  inFlightPartNumbers: Set<number>;
   bytesSeenByPart: Map<number, number>;
   maxChunkBytesByPart: Map<number, number>;
   sha256ByPart: Map<number, string>;
@@ -120,7 +121,7 @@ async function createIntent(request: Request, env: Env): Promise<Response> {
       typeof intentId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(intentId) ||
       !Number.isSafeInteger(expectedTotalBytes) || (expectedTotalBytes as number) <= 0 ||
       (expectedTotalBytes as number) > MAX_SOURCE_BYTES || !Array.isArray(rawParts) ||
-      rawParts.length < 1 || rawParts.length > 64 || !Number.isInteger(ttlSeconds) || (ttlSeconds as number) > 3600) {
+      rawParts.length < 1 || rawParts.length > 64 || !Number.isInteger(ttlSeconds) || (ttlSeconds as number) < 1 || (ttlSeconds as number) > 3600) {
     return json({ error: "INVALID_INTENT_PLAN" }, 400);
   }
   if (intents.has(intentId)) return json({ error: "INTENT_ALREADY_EXISTS" }, 409);
@@ -144,7 +145,7 @@ async function createIntent(request: Request, env: Env): Promise<Response> {
   const intent: ProofIntent = {
     ownerId, intentId, key, uploadId: multipart.uploadId,
     expectedTotalBytes: expectedTotalBytes as number, expiresAt, partPlan,
-    uploadedParts: new Map(), usedPartNumbers: new Set(), bytesSeenByPart: new Map(),
+    uploadedParts: new Map(), usedPartNumbers: new Set(), inFlightPartNumbers: new Set(), bytesSeenByPart: new Map(),
     maxChunkBytesByPart: new Map(), sha256ByPart: new Map(), uploadPartCalls: 0, abortCalls: 0,
     abortCalled: false, completeCalls: 0, state: "RESERVED",
   };
@@ -176,7 +177,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   }
   if (intent.state !== "RESERVED") return json({ error: "INTENT_NOT_ACTIVE" }, 409);
   if (intent.expiresAt <= Date.now()) { await abortIntent(intent, env); return json({ error: "UPLOAD_INTENT_EXPIRED" }, 410); }
-  if (intent.usedPartNumbers.has(partNumber) || intent.uploadedParts.has(partNumber)) return json({ error: "PART_CAPABILITY_REPLAYED" }, 409);
+  if (intent.usedPartNumbers.has(partNumber) || intent.uploadedParts.has(partNumber) || intent.inFlightPartNumbers.has(partNumber)) return json({ error: "PART_CAPABILITY_REPLAYED_OR_IN_FLIGHT" }, 409);
   if (request.body === null) return json({ error: "MISSING_BODY" }, 400);
   const plan = intent.partPlan.find((part) => part.partNumber === partNumber);
   if (!plan) return json({ error: "PART_NOT_ISSUED" }, 403);
@@ -199,25 +200,30 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   });
   const fixed = new FixedLengthStream(plan.expectedBytes);
   const multipart = env.BUCKET.resumeMultipartUpload(intent.key, intent.uploadId);
+  intent.inFlightPartNumbers.add(partNumber);
   intent.uploadPartCalls += 1;
-  const pipePromise = request.body.pipeThrough(meter).pipeTo(fixed.writable);
-  const uploadPromise = multipart.uploadPart(partNumber, fixed.readable);
-  const outcomes = await Promise.allSettled([uploadPromise, pipePromise]);
-  intent.bytesSeenByPart.set(partNumber, bytesSeen);
-  intent.maxChunkBytesByPart.set(partNumber, maxChunkBytes);
-  const actualSha256 = toHex(hasher.digest());
-  intent.sha256ByPart.set(partNumber, actualSha256);
-  const uploadOutcome = outcomes[0];
-  const pipeOutcome = outcomes[1];
-  if (uploadOutcome.status !== "fulfilled" || pipeOutcome.status !== "fulfilled" || bytesSeen !== plan.expectedBytes || actualSha256 !== plan.expectedSha256) {
-    await abortIntent(intent, env);
-    return json({ error: "ACTUAL_PART_LENGTH_MISMATCH", expectedBytes: plan.expectedBytes,
-      bytesSeen, maximumObservedChunkBytes: maxChunkBytes, actualSha256, expectedSha256: plan.expectedSha256, uploadAborted: true }, 413);
+  try {
+    const pipePromise = request.body.pipeThrough(meter).pipeTo(fixed.writable);
+    const uploadPromise = multipart.uploadPart(partNumber, fixed.readable);
+    const outcomes = await Promise.allSettled([uploadPromise, pipePromise]);
+    intent.bytesSeenByPart.set(partNumber, bytesSeen);
+    intent.maxChunkBytesByPart.set(partNumber, maxChunkBytes);
+    const actualSha256 = toHex(hasher.digest());
+    intent.sha256ByPart.set(partNumber, actualSha256);
+    const uploadOutcome = outcomes[0];
+    const pipeOutcome = outcomes[1];
+    if (uploadOutcome.status !== "fulfilled" || pipeOutcome.status !== "fulfilled" || bytesSeen !== plan.expectedBytes || actualSha256 !== plan.expectedSha256) {
+      await abortIntent(intent, env);
+      return json({ error: "ACTUAL_PART_LENGTH_MISMATCH", expectedBytes: plan.expectedBytes,
+        bytesSeen, maximumObservedChunkBytes: maxChunkBytes, actualSha256, expectedSha256: plan.expectedSha256, uploadAborted: true }, 413);
+    }
+    intent.usedPartNumbers.add(partNumber);
+    intent.uploadedParts.set(partNumber, uploadOutcome.value);
+    return json({ partNumber: uploadOutcome.value.partNumber, etag: uploadOutcome.value.etag,
+      bytesAccepted: bytesSeen, sha256: actualSha256, maximumObservedChunkBytes: maxChunkBytes }, 201);
+  } finally {
+    intent.inFlightPartNumbers.delete(partNumber);
   }
-  intent.usedPartNumbers.add(partNumber);
-  intent.uploadedParts.set(partNumber, uploadOutcome.value);
-  return json({ partNumber: uploadOutcome.value.partNumber, etag: uploadOutcome.value.etag,
-    bytesAccepted: bytesSeen, sha256: actualSha256, maximumObservedChunkBytes: maxChunkBytes }, 201);
 }
 
 async function completeIntent(request: Request, intentId: string, env: Env): Promise<Response> {
