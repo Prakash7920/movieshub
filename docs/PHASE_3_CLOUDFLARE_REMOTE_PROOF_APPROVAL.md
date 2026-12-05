@@ -132,6 +132,23 @@ The user supplied a further screenshot of **Billing → Subscriptions → Subscr
 
 **Execution gate:** adding a payment method and activating an R2 subscription are billable account changes. Workers Paid would be a recurring $5/month subscription plus any applicable usage. The previously proposed USD $15 pre-tax operational budget remains a stop/go budget, not a guaranteed invoice cap because R2 is outside Workers spending limits. The account owner must separately and explicitly approve (a) adding a payment method, (b) one R2 subscription activation, and (c) one month of Workers Paid up to the stated budget before any of those actions. Do not infer approval from the user sharing screenshots or saying "start" to the read-only verification task.
 
+### Explicit spending approval received from account owner (2026-12-05)
+
+The user explicitly approved the exact four-item spending scope requested in the conversation:
+
+1. Add one primary payment method to the Cloudflare billing profile.
+2. Activate one R2 subscription for the remote proof account.
+3. Activate Workers Paid for one month at the displayed **$5/month plus usage** price.
+4. Accept a **USD $15 pre-tax operational budget**, understanding it is **not a guaranteed invoice cap** because R2 usage is not covered by Workers spending limits.
+
+This records approval in principle for those billing actions only. It does **not** mean any of them has been executed. The Cloudflare dashboard still showed no payment method on file, Workers Free Active, no R2 subscription row in the visible subscribed-products list, and a Workers Paid upgrade offer. No billing/account action has been performed by the assistant.
+
+The user has **not** separately approved creation of the remote R2 bucket, deployment of the proof Worker, enabling a remote R2 binding, creating public routes, transferring synthetic bytes or running the 8 MiB provider proof. Those remain separately gated. Do not conflate billing approval with infrastructure/deployment approval.
+
+**Execution responsibility:** payment credentials and any 3-D Secure confirmation must be entered by the account owner directly in Cloudflare's secure dashboard. Do not ask the user to post card number, expiry, CVV, bank OTP, PayPal password or other payment credentials in chat. The assistant has no connected Cloudflare billing-control action in this session and must not claim to have added a payment method or activated subscriptions.
+
+Official Cloudflare instructions require a primary payment method to purchase Cloudflare products: Billing → Subscriptions → Payment methods → Add Payment Method → enter details / complete issuer 3-D Secure if required → review details → Confirm. See [Create billing profile](https://developers.cloudflare.com/billing/get-started/create-billing-profile/). Cloudflare's R2 setup requires an R2 subscription, and subscription activation requires an existing billing profile/payment method. See [R2 Get started](https://developers.cloudflare.com/r2/get-started/).
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
@@ -281,9 +298,9 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 - [x] Billable Usage screenshots captured for Current Month / Daily and Current Month / Month to date; visible Spectrum panel says `No data` in both views. Data refreshes daily and is estimated. No Workers/R2 billable panel is visible in the captures; this is not proof of zero Workers/R2 usage or charges.
 - [x] Lower-page Subscribed-products screenshot captured; no R2 subscription row is displayed. Payment method is absent. R2 bucket/object inventory and R2 free-tier headroom remain unverified because R2 is not activated.
 - [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
-- [ ] Account owner explicitly approves adding a payment method and activating the R2 subscription after reviewing checkout terms.
-- [ ] Account owner explicitly approves one month of Workers Paid at $5/month plus usage, including the cancellation timing.
-- [ ] USD $15 pre-tax operational budget accepted, including the limitation that this is not a guaranteed invoice cap.
+- [x] Account owner explicitly approved adding one primary payment method and activating one R2 subscription (2026-12-05); actions remain unexecuted pending secure dashboard entry.
+- [x] Account owner explicitly approved one month of Workers Paid at $5/month plus usage (2026-12-05); activation remains unexecuted pending payment method and user-side billing workflow.
+- [x] Account owner accepted the USD $15 pre-tax operational budget (2026-12-05), understanding it is not a guaranteed invoice cap.
 - [ ] APAC location hint/default jurisdiction and synthetic-only data use accepted.
 - [ ] 8 MiB exact / +1 / −1 test scope, 20 Class A / 10 Class B operation ceiling, log retention and decommission steps accepted.
 - [ ] Explicit approval to create the one bucket and deploy the one temporary Worker received.
