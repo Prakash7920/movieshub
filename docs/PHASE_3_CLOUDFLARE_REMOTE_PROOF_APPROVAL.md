@@ -94,6 +94,22 @@ Interpretation: current visible subscription evidence supports **Workers Free Ac
 
 **Next read-only step:** inspect the **Billable usage** tab and the lower portion of the Subscriptions list (scroll below the visible Workers Free row) to check for an R2 product/subscription entry. Do not tap Upgrade, activate R2, add a payment method or change spend limits. Capture the current billing-period usage only; avoid sharing full payment-card details or sensitive billing identifiers.
 
+### Billing → Billable usage screenshot received (2026-12-05)
+
+The user supplied the Cloudflare **Billing → Billable usage** screen. The visible evidence shows:
+
+- The **Billable usage** tab is selected.
+- Period selector: **Current Month**.
+- Granularity: **Daily** selected; **Month to date** is available but not selected.
+- The page warns that data is refreshed daily and is for estimation only; monthly calendar views may not align with the actual billing period; the display includes only product activity that would be reflected on the bill.
+- The visible **Spectrum** product panel says **No data**.
+- A billable-usage notification configuration prompt is displayed; no notification rule is shown as configured in this screenshot.
+- No Workers or R2 product usage chart/row is visible in the captured portion.
+
+Interpretation: this screenshot proves only that the visible Spectrum panel has no data for the selected Current Month/Daily view. It does **not** prove that Workers or R2 usage is zero, that no billable charges exist elsewhere on the page, or that R2 is subscribed/unsubscribed. The page itself states that figures refresh daily and are estimates. Workers/R2 usage and billable amounts remain unverified until their own product panels/rows are visible and the relevant date range is confirmed.
+
+**Next read-only step:** scroll further down on the same Billable usage page and capture the Workers and R2 product sections (or any indication that no further product sections exist). Do not configure notifications, change spend limits, download billing data, upgrade Workers, activate R2 or alter payment settings. After the billable-usage product list is reviewed, inspect the remaining Subscriptions list to the bottom for any R2 row.
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
@@ -240,7 +256,8 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 - [ ] Account owner confirms the existing `movieshub` Worker belongs to NexaFilm and confirms no unrelated Workers or account workloads.
 - [x] R2 checkout screenshot recorded: subscription button still pending; page shows $0.00 due now and $0.00 + additional usage monthly, with Standard free-tier allowances/rates. No subscription activation inferred or performed.
 - [x] Billing → Subscriptions screenshot confirms Workers Free is Active; Workers Paid is presented as a $5/month + usage upgrade, not active in the visible subscription list.
-- [ ] Inspect the full Subscribed-products list below the visible Workers Free row for an R2 subscription entry; inspect Billable usage for current-period Workers/R2 metering and charges. R2 bucket/object inventory and R2 free-tier headroom remain unverified.
+- [x] Billable Usage screenshot captured for Current Month / Daily; visible Spectrum panel says `No data`. The screen says data refreshes daily and figures are estimates. This is not account-wide proof of zero Workers/R2 usage.
+- [ ] Scroll further down the Billable Usage page and inspect Workers/R2 product panels or establish that no further panels exist; then inspect the rest of the Subscribed-products list for an R2 subscription row. R2 bucket/object inventory and R2 free-tier headroom remain unverified.
 - [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
 - [ ] R2 subscription checkout and payment terms reviewed by account owner.
 - [ ] Workers Paid $5/month subscription and cancellation timing approved.
