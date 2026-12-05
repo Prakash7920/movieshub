@@ -54,6 +54,24 @@ This is evidence that the account ID and a `workers.dev` subdomain have been ide
 
 The account owner must next inspect **Storage & databases → R2 → Overview** without clicking checkout, and inspect Billing → Subscriptions / Billable Usage read-only. Confirm whether R2 is activated, whether any buckets/objects or billable R2 usage exist, and whether the Workers plan is Free or Paid. Also confirm that the existing `movieshub` Worker is NexaFilm-related and that the account has no unrelated workloads. Workers Paid and Workers spending limits are account-wide; a spending limit can affect every Worker on the account and does not cover R2. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Cloudflare spending limits](https://developers.cloudflare.com/billing/manage/spend-management/).
 
+### R2 checkout price screenshot received (2026-12-05)
+
+The user supplied the R2 subscription checkout/pricing screen. It displayed:
+
+- Standard storage: **10 GB-month included per month**, then **$0.015 per additional GB-month**.
+- Class A operations: **1 million included per month**, then **$4.50 per additional million**.
+- Class B operations: **10 million included per month**, then **$0.36 per additional million**.
+- The page explicitly says the displayed pricing applies to Standard storage only; other storage classes are billed separately.
+- **Total Due Now: $0.00**.
+- **Due Monthly: $0.00 + additional usage**, with applicable taxes/fees noted.
+- The page displays the button **"Add R2 subscription to my account"**.
+
+Interpretation: this is the subscription checkout offer, and the account owner has not confirmed pressing the add-subscription button. Record R2 as **not yet activated / checkout still pending**. The $0.00 amounts are the quote shown at screenshot time, not a guarantee that future usage, taxes or fees will be zero. The free-tier allowances are monthly and apply to Standard storage only. The screenshot does not show existing bucket/object inventory, R2 usage-to-date, other storage classes, account billing history, or subscription list. Those remain unverified.
+
+**Safety decision:** do not press **Add R2 subscription to my account** until the account owner separately approves subscription activation after seeing the current account's billing and R2 inventory. Next, return to R2 Overview without completing checkout and inspect the account's existing bucket/usage state if the dashboard allows read-only access. Then inspect Billing → Subscriptions / Billable Usage without changing anything.
+
+Official current Cloudflare documentation reviewed on 2026-12-05 confirms the R2 subscription checkout prerequisite and monthly Standard free-tier allowances/rates: [R2 Get started](https://developers.cloudflare.com/r2/get-started/), [R2 pricing](https://developers.cloudflare.com/r2/pricing/). Cloudflare's spending limits do not include R2 and do not guarantee a maximum invoice: [Spending limits and alerts](https://developers.cloudflare.com/billing/manage/spend-management/).
+
 ## 3. Plan and request-size constraints
 
 ### Worker ingress
@@ -198,7 +216,8 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 
 - [x] Account ID and configured `workers.dev` subdomain identified from owner-provided dashboard screenshot; full Account ID intentionally not copied into this repository.
 - [ ] Account owner confirms the existing `movieshub` Worker belongs to NexaFilm and confirms no unrelated Workers or account workloads.
-- [ ] Read-only R2 Overview and Billing inspection confirms R2 subscription state, bucket/object inventory, billable usage and available free-tier headroom.
+- [x] R2 checkout screenshot recorded: subscription button still pending; page shows $0.00 due now and $0.00 + additional usage monthly, with Standard free-tier allowances/rates. No subscription activation inferred or performed.
+- [ ] Read-only R2 Overview/Billing inspection confirms existing bucket/object inventory, billable usage, current subscription list and free-tier headroom.
 - [ ] `workers.dev` subdomain/route availability confirmed for the proof Worker; zone remains **N/A**.
 - [ ] R2 subscription checkout and payment terms reviewed by account owner.
 - [ ] Workers Paid $5/month subscription and cancellation timing approved.
