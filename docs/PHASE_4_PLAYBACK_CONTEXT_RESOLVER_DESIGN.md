@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-06 (Asia/Kolkata)  
 **Checkpoint:** Phase 4.3 — trusted playback-context resolver and data-dependency design  
-**Status:** DESIGN PASS — implementation NOT STARTED  
+**Status:** DESIGN PASS — implementation completed in Phase 4.5; see `docs/PHASE_4_PLAYBACK_CONTEXT_RESOLVER_IMPLEMENTATION.md`  
 **Branch:** `rebuild/youtube-style-video-platform`  
 **Scope:** Repository inspection and design only; no schema, route, secret, provider or delivery changes
 
@@ -192,9 +192,9 @@ This signature is illustrative, not implemented. `viewerSession` must be created
 - a resolver-specific test matrix exists;
 - no code, schema, route, secret, provider, token, database or media delivery change is included.
 
-**Still NO-GO:** no trusted context resolver exists yet; the schema lacks the release-decision and share-credential records; no playback route or media provider is configured; no media is served.
+**Historical design boundary:** this document records the Phase 4.3 design-only state. Phase 4.4 later implemented release/share persistence, and Phase 4.5 implemented the trusted context resolver, reviewer-authority checks and share-secret verification. Current implementation/evidence is in `docs/PHASE_4_PLAYBACK_CONTEXT_RESOLVER_IMPLEMENTATION.md` and the canonical `docs/ROADMAP.md`.
 
-**Next single task after approval:** implement the persistence/data model for the two typed playback-release gates and hash-only unlisted share credentials, with migration design and isolated database tests only. Do not add the context loader, playback route, provider or real token delivery in that same task.
+**Still NO-GO:** no playback route or media provider is configured, no derived-rendition version binding exists, and no media is served. The resolver is a server-side context service only.
 
 ## 11. Repository sources reviewed
 
