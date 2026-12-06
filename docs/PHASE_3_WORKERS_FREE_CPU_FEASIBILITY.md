@@ -88,9 +88,9 @@ Separate stream wall-time p95: 35.55 ms, 317.15 ms and 2,154.65 ms respectively.
 
 No Workers Paid purchase is recommended or triggered by this result. The user deferred all additional purchases until final consolidated cost review. Keep Workers Free unchanged and keep remote deployment/creator uploads blocked.
 
-**Next engineering direction:** investigate whether byte metering and checksum work can be safely reduced or separated without weakening server-side integrity, exact byte-cap enforcement, abort semantics or the no-whole-body-buffering rule. Do that locally and document trade-offs before any further plan or provider decision.
+**Native optimization follow-up:** the local crypto.DigestStream prototype and baseline comparison are complete; see Section 8. It reduces local digest-path elapsed time by about 4–5×, but standard 8 MiB and 64 MiB parts remain above the internal 8 ms screen. Continue with the minimum valid 5 MiB non-final part and bounded chunk-size comparison before making any Workers Free compatibility claim.
 
-## 6. Exit decision
+## 7. Exit decision
 
 The result must be one of:
 - **LOCAL SCREENING PASS** — measured p95 is at or below 8 ms, with no claim of remote compatibility;
@@ -100,7 +100,7 @@ The result must be one of:
 Workers Paid purchase and remote proof remain deferred until the final consolidated cost review. Creator uploads and public playback remain NO-GO.
 
 
-## 7. Native streaming digest comparison — local optimization PASS, plan status still AT RISK (2026-12-06)
+## 8. Native streaming digest comparison — local optimization PASS, plan status still AT RISK (2026-12-06)
 
 The follow-on local-only prototype and comparison are recorded in `docs/PHASE_3_WORKERS_CPU_OPTIMIZATION_EVALUATION.md`. Workflow [#11](https://github.com/Prakash7920/movieshub/actions/runs/47664065976) passed fixture TypeScript and all 28 listed local proof/benchmark checks. Full application CI [#437](https://github.com/Prakash7920/movieshub/actions/runs/47664065974) also passed.
 
