@@ -360,7 +360,14 @@ No billing setting, subscription, Worker, route, bucket, binding, secret, applic
 
 **Acceptance:** no direct source-media URLs; unauthorized grants fail closed; engagement ownership and uniqueness tests pass; deletion rules tested.
 
-**Phase 4.2 exit: IMPLEMENTATION + TESTS PASS (policy library only).** Next single task: design the trusted playback-context resolver and the missing moderation/copyright release-decision and unlisted-share credential dependencies. Design only; no migration, real token, provider, API route or media delivery.
+**Phase 4.2 exit: IMPLEMENTATION + TESTS PASS (policy library only).**
+
+- **Phase 4.3 DESIGN PASS (2026-12-06):** trusted playback-context resolver and data dependencies documented in `docs/PHASE_4_PLAYBACK_CONTEXT_RESOLVER_DESIGN.md`.
+- The resolver will derive identity from the validated server session; reload current video, asset, channel and account state; independently require typed moderation and copyright `ALLOW` decisions from authorized reviewers; and verify unlisted share secrets against hash-only, video-bound, expiring and revocable records. Client-supplied owner/viewer IDs, reviewer-authorized flags and credential-valid booleans are prohibited.
+- Existing `ModerationCase`/`CopyrightClaim` statuses and `AdminAuditLog` do not currently provide typed playback-release authority; current roles have no explicit moderator/copyright capability; no share-credential model or immutable rendition-version reference exists. These dependencies are documented as not yet implemented.
+- **No code, Prisma schema/migration, database, permission, route, secret, provider, token, media byte or Production change was made.**
+
+**Phase 4.3 exit: DESIGN PASS.** Next single task: implement the persistence/data model for two typed playback-release gates and hash-only unlisted-share credentials, with migration design and isolated database tests only. Do not add the context loader, playback route, provider or real token delivery in that task.
 
 ## Phase 5 — Trust, safety, copyright and moderation
 **Status: NOT STARTED — design begins before open uploads**
