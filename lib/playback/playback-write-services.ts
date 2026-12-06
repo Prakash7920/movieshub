@@ -97,8 +97,8 @@ function accountEligible(user: { isBanned: boolean; isEmailVerified: boolean } |
 async function takeTransactionLock(tx: Prisma.TransactionClient, key: string): Promise<void> {
   // Parameterized PostgreSQL transaction-scoped advisory lock. Hash collisions can only
   // serialize unrelated writes; they cannot weaken authorization or split a decision chain.
-  await tx.$queryRawUnsafe<Array<{ pg_advisory_xact_lock: null }>>(
-    "SELECT pg_advisory_xact_lock(hashtext($1))",
+  await tx.$queryRawUnsafe<Array<{ locked: boolean }>>(
+    "SELECT pg_advisory_xact_lock(hashtext($1)) IS NULL AS locked",
     key,
   );
 }
