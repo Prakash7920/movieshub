@@ -6,6 +6,15 @@ interface Env {
   PROOF_SIGNING_SECRET: string;
 }
 
+type LocalHashMode = "baseline" | "native";
+type NativeDigestStreamLike = WritableStream<Uint8Array> & { readonly digest: Promise<ArrayBuffer> };
+type NativeDigestStreamConstructor = new (algorithm: string) => NativeDigestStreamLike;
+
+function getNativeDigestStreamConstructor(): NativeDigestStreamConstructor | null {
+  const candidate = (crypto as unknown as { DigestStream?: NativeDigestStreamConstructor }).DigestStream;
+  return typeof candidate === "function" ? candidate : null;
+}
+
 interface PartPlan { partNumber: number; expectedBytes: number; expectedSha256: string }
 interface SignedPartClaims {
   ownerId: string;
@@ -24,6 +33,8 @@ interface ProofIntent {
   uploadId: string;
   expectedTotalBytes: number;
   expiresAt: number;
+  hashMode: LocalHashMode;
+  simulateDigestFailureAfterBytes: number | null;
   partPlan: PartPlan[];
   uploadedParts: Map<number, R2UploadedPart>;
   usedPartNumbers: Set<number>;
@@ -112,11 +123,20 @@ async function abortIntent(intent: ProofIntent, env: Env): Promise<void> {
 
 async function createIntent(request: Request, env: Env): Promise<Response> {
   if (!adminAuthorized(request, env)) return json({ error: "FORBIDDEN" }, 403);
-  let body: { ownerId?: unknown; intentId?: unknown; expectedTotalBytes?: unknown; parts?: unknown; ttlSeconds?: unknown };
+  let body: { ownerId?: unknown; intentId?: unknown; expectedTotalBytes?: unknown; parts?: unknown; ttlSeconds?: unknown; hashMode?: unknown; simulateDigestFailureAfterBytes?: unknown };
   try { body = await request.json() as typeof body; }
   catch { return json({ error: "INVALID_JSON" }, 400); }
   const { ownerId, intentId, expectedTotalBytes, parts: rawParts } = body;
   const ttlSeconds = body.ttlSeconds ?? 300;
+  const hashMode = body.hashMode ?? "baseline";
+  const simulateDigestFailureAfterBytes = body.simulateDigestFailureAfterBytes ?? null;
+  if ((hashMode !== "baseline" && hashMode !== "native") ||
+      (simulateDigestFailureAfterBytes !== null &&
+        (!Number.isSafeInteger(simulateDigestFailureAfterBytes) ||
+          (simulateDigestFailureAfterBytes as number) < 1 ||
+          (simulateDigestFailureAfterBytes as number) >= (expectedTotalBytes as number)))) {
+    return json({ error: "INVALID_LOCAL_PROOF_OPTIONS" }, 400);
+  }
   if (typeof ownerId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(ownerId) ||
       typeof intentId !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(intentId) ||
       !Number.isSafeInteger(expectedTotalBytes) || (expectedTotalBytes as number) <= 0 ||
@@ -144,7 +164,8 @@ async function createIntent(request: Request, env: Env): Promise<Response> {
   const expiresAt = Date.now() + (ttlSeconds as number) * 1000;
   const intent: ProofIntent = {
     ownerId, intentId, key, uploadId: multipart.uploadId,
-    expectedTotalBytes: expectedTotalBytes as number, expiresAt, partPlan,
+    expectedTotalBytes: expectedTotalBytes as number, expiresAt, hashMode: hashMode as LocalHashMode,
+    simulateDigestFailureAfterBytes: simulateDigestFailureAfterBytes as number | null, partPlan,
     uploadedParts: new Map(), usedPartNumbers: new Set(), inFlightPartNumbers: new Set(), bytesSeenByPart: new Map(),
     maxChunkBytesByPart: new Map(), sha256ByPart: new Map(), uploadPartCalls: 0, abortCalls: 0,
     abortCalled: false, completeCalls: 0, state: "RESERVED",
@@ -189,23 +210,47 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
       receivedContentLength: declared.value, bytesSeen: 0, uploadPartCalls: intent.uploadPartCalls }, 413);
   }
 
+  const NativeDigestStream = getNativeDigestStreamConstructor();
+  if (intent.hashMode === "native" && !NativeDigestStream) {
+    return json({ error: "NATIVE_DIGEST_STREAM_UNAVAILABLE" }, 501);
+  }
+
   let bytesSeen = 0;
   let maxChunkBytes = 0;
-  let meterActiveMs = 0;
+  let byteCounterActiveMs = 0;
   let hashUpdateMs = 0;
+  let digestWriteElapsedMs = 0;
+  let meterTransformElapsedMs = 0;
   const digestInitStartedAt = performance.now();
-  const hasher = sha256.create();
+  const nativeDigest = intent.hashMode === "native" ? new NativeDigestStream!("SHA-256") : null;
+  const digestWriter = nativeDigest?.getWriter();
+  const hasher = intent.hashMode === "baseline" ? sha256.create() : null;
   const digestInitElapsedMs = performance.now() - digestInitStartedAt;
+
   const meter = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      const meterStartedAt = performance.now();
+    async transform(chunk, controller) {
+      const transformStartedAt = performance.now();
+      const counterStartedAt = performance.now();
       bytesSeen += chunk.byteLength;
       maxChunkBytes = Math.max(maxChunkBytes, chunk.byteLength);
-      const hashStartedAt = performance.now();
-      hasher.update(chunk);
-      hashUpdateMs += performance.now() - hashStartedAt;
+      byteCounterActiveMs += performance.now() - counterStartedAt;
+
+      if (intent.simulateDigestFailureAfterBytes !== null && bytesSeen > intent.simulateDigestFailureAfterBytes) {
+        throw new Error("SIMULATED_DIGEST_WRITER_FAILURE");
+      }
+
+      if (intent.hashMode === "native") {
+        const digestWriteStartedAt = performance.now();
+        await digestWriter!.write(chunk);
+        digestWriteElapsedMs += performance.now() - digestWriteStartedAt;
+      } else {
+        const hashStartedAt = performance.now();
+        hasher!.update(chunk);
+        hashUpdateMs += performance.now() - hashStartedAt;
+      }
+
       controller.enqueue(chunk);
-      meterActiveMs += performance.now() - meterStartedAt;
+      meterTransformElapsedMs += performance.now() - transformStartedAt;
     },
   });
   const fixed = new FixedLengthStream(plan.expectedBytes);
@@ -220,29 +265,72 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
     const streamElapsedMs = performance.now() - streamStartedAt;
     intent.bytesSeenByPart.set(partNumber, bytesSeen);
     intent.maxChunkBytesByPart.set(partNumber, maxChunkBytes);
-    const digestFinalizeStartedAt = performance.now();
-    const actualSha256 = toHex(hasher.digest());
-    const digestFinalizeElapsedMs = performance.now() - digestFinalizeStartedAt;
-    intent.sha256ByPart.set(partNumber, actualSha256);
+
     const uploadOutcome = outcomes[0];
     const pipeOutcome = outcomes[1];
-    if (uploadOutcome.status !== "fulfilled" || pipeOutcome.status !== "fulfilled" || bytesSeen !== plan.expectedBytes || actualSha256 !== plan.expectedSha256) {
+
+    if (pipeOutcome.status !== "fulfilled") {
+      await digestWriter?.abort(pipeOutcome.reason).catch(() => undefined);
       await abortIntent(intent, env);
-      return json({ error: "ACTUAL_PART_LENGTH_MISMATCH", expectedBytes: plan.expectedBytes,
-        bytesSeen, maximumObservedChunkBytes: maxChunkBytes, actualSha256, expectedSha256: plan.expectedSha256, uploadAborted: true }, 413);
+      const injectedDigestFailure = intent.simulateDigestFailureAfterBytes !== null &&
+        bytesSeen > intent.simulateDigestFailureAfterBytes;
+      return json({
+        error: injectedDigestFailure ? "DIGEST_STREAM_FAILED" : "ACTUAL_PART_LENGTH_MISMATCH",
+        expectedBytes: plan.expectedBytes,
+        bytesSeen,
+        maximumObservedChunkBytes: maxChunkBytes,
+        uploadAborted: true,
+      }, injectedDigestFailure ? 422 : 413);
     }
+
+    let actualSha256: string;
+    const digestFinalizeStartedAt = performance.now();
+    try {
+      if (nativeDigest && digestWriter) {
+        await digestWriter.close();
+        const digestBuffer = await nativeDigest.digest;
+        actualSha256 = toHex(new Uint8Array(digestBuffer));
+      } else {
+        actualSha256 = toHex(hasher!.digest());
+      }
+    } catch {
+      await digestWriter?.abort("digest finalization failed").catch(() => undefined);
+      await abortIntent(intent, env);
+      return json({ error: "DIGEST_STREAM_FAILED", bytesSeen, uploadAborted: true }, 422);
+    }
+    const digestFinalizeElapsedMs = performance.now() - digestFinalizeStartedAt;
+    intent.sha256ByPart.set(partNumber, actualSha256);
+
+    if (uploadOutcome.status !== "fulfilled") {
+      await abortIntent(intent, env);
+      return json({ error: "R2_PART_UPLOAD_FAILED", bytesSeen, uploadAborted: true }, 502);
+    }
+
+    if (bytesSeen !== plan.expectedBytes || actualSha256 !== plan.expectedSha256) {
+      await abortIntent(intent, env);
+      return json({ error: "ACTUAL_PART_LENGTH_OR_DIGEST_MISMATCH", expectedBytes: plan.expectedBytes,
+        bytesSeen, maximumObservedChunkBytes: maxChunkBytes, actualSha256,
+        expectedSha256: plan.expectedSha256, uploadAborted: true }, 413);
+    }
+
     intent.usedPartNumbers.add(partNumber);
     intent.uploadedParts.set(partNumber, uploadOutcome.value);
+    const localScreeningEstimateMs = tokenVerificationElapsedMs + digestInitElapsedMs +
+      byteCounterActiveMs + (intent.hashMode === "native" ? digestWriteElapsedMs : hashUpdateMs) + digestFinalizeElapsedMs;
     return json({ partNumber: uploadOutcome.value.partNumber, etag: uploadOutcome.value.etag,
-      bytesAccepted: bytesSeen, sha256: actualSha256, maximumObservedChunkBytes: maxChunkBytes,
+      bytesAccepted: bytesSeen, sha256: actualSha256, hashMode: intent.hashMode,
+      maximumObservedChunkBytes: maxChunkBytes,
       cpuBenchmark: {
+        hashMode: intent.hashMode,
         tokenVerificationElapsedMs,
         digestInitElapsedMs,
-        meterActiveMs,
+        byteCounterActiveMs,
         hashUpdateMs,
+        digestWriteElapsedMs,
+        meterTransformElapsedMs,
         digestFinalizeElapsedMs,
         streamElapsedMs,
-        localScreeningEstimateMs: tokenVerificationElapsedMs + digestInitElapsedMs + meterActiveMs + digestFinalizeElapsedMs,
+        localScreeningEstimateMs,
       } }, 201);
   } finally {
     intent.inFlightPartNumbers.delete(partNumber);
@@ -314,7 +402,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (env.PROOF_LOCAL_ONLY !== "1") return new Response("Not Found", { status: 404 });
     const url = new URL(request.url);
-    if (url.pathname === "/__proof__/health" && request.method === "GET") return json({ status: "local-only", r2Binding: "Miniflare simulation" });
+    if (url.pathname === "/__proof__/health" && request.method === "GET") return json({
+      status: "local-only",
+      r2Binding: "Miniflare simulation",
+      nativeDigestStreamAvailable: getNativeDigestStreamConstructor() !== null,
+    });
     if (url.pathname === "/__proof__/intents" && request.method === "POST") return createIntent(request, env);
     const intentId = getIntentId(url.pathname);
     if (!intentId) return json({ error: "NOT_FOUND" }, 404);
