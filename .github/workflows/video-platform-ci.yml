@@ -37,6 +37,7 @@ jobs:
       DEMO_MODE: "false"
       NEXAFILM_UPLOAD_DB_TESTS: "true"
       NEXAFILM_PLAYBACK_DB_TESTS: "true"
+      NEXAFILM_PLAYBACK_CONTEXT_DB_TESTS: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

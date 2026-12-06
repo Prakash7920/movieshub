@@ -1,13 +1,13 @@
-import {
-  Prisma,
-  PrismaClient,
-  type PlaybackAuthorizationContext,
-  type PlaybackReleaseDecision as PolicyReleaseDecision,
-} from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import type {
+  PlaybackAuthorizationContext,
+  PlaybackReleaseDecision as PolicyReleaseDecision,
+} from "./playback-authorization";
 import { getApiSession } from "@/lib/security/api-session";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { hashShareSecret, isWellFormedShareSecret } from "@/lib/security/share-secret";
-import { evaluatePlaybackAuthorization } from "./playback-authorization";
 
 type ApiSession = Awaited<ReturnType<typeof getApiSession>>;
 
@@ -364,6 +364,8 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
                 storageObjectKey: video.asset.storageObjectKey,
                 sourceSha256: video.asset.sourceSha256,
                 objectVersion: { not: null },
+                verifiedAt: { not: null },
+                completedAt: { not: null },
               },
               select: { id: true, objectVersion: true },
               take: 2,
@@ -420,10 +422,6 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
           copyrightRelease: copyrightRelease?.decision ?? null,
         };
 
-        // Keep the policy evaluator in the trusted server path; it still owns the final
-        // PUBLIC/UNLISTED/PRIVATE, READY, release and publication decision.
-        evaluatePlaybackAuthorization(context);
-
         return {
           ok: true as const,
           context,
@@ -448,7 +446,7 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
 }
 
 export const resolvePlaybackContext = createPlaybackContextResolver({
-  database: (await import("@/lib/prisma")).prisma,
+  database: prisma,
   getSession: getApiSession,
   consumeRateLimit,
 });
