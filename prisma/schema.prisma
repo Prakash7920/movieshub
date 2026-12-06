@@ -116,6 +116,11 @@ enum PlaybackReleaseDecision {
   REMOVE
 }
 
+enum PlaybackReviewerCapability {
+  MODERATION_RELEASE
+  COPYRIGHT_CLEARANCE
+}
+
 enum UploadIntentState {
   RESERVED
   ISSUED
@@ -184,6 +189,8 @@ model User {
   uploadAccountUsage       UploadAccountUsage?
   playbackReleaseDecisions VideoPlaybackReleaseDecision[] @relation("PlaybackDecisionActor")
   createdShareCredentials  VideoShareCredential[]          @relation("ShareCredentialCreator")
+  playbackReviewerAssignments PlaybackReviewerCapabilityAssignment[] @relation("PlaybackReviewerAssignee")
+  grantedPlaybackReviewerAssignments PlaybackReviewerCapabilityAssignment[] @relation("PlaybackReviewerGrantor")
 
   @@index([role])
   @@index([createdAt])
@@ -468,6 +475,7 @@ model ModerationCase {
   assignedTo  User?  @relation("ModerationAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
   decidedBy   User?  @relation("ModerationDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
   reports     VideoReport[]
+  playbackReviewerAssignments PlaybackReviewerCapabilityAssignment[]
 
   @@index([status, createdAt])
   @@index([assignedToUserId, status])
@@ -492,6 +500,7 @@ model CopyrightClaim {
   video      Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
   reviewedBy User? @relation("CopyrightReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
   playbackReleaseDecisions VideoPlaybackReleaseDecision[]
+  playbackReviewerAssignments PlaybackReviewerCapabilityAssignment[]
 
   @@index([status, createdAt])
   @@index([videoId, createdAt])
@@ -697,4 +706,27 @@ model VideoShareCredential {
 
   @@index([videoId, revokedAt, expiresAt])
   @@index([createdByUserId, createdAt])
+}
+
+
+model PlaybackReviewerCapabilityAssignment {
+  id                     String                       @id @default(cuid())
+  userId                 String
+  grantedByUserId        String
+  capability             PlaybackReviewerCapability
+  moderationCaseId       String?
+  copyrightClaimId       String?
+  authorityPolicyVersion String                       @db.VarChar(64)
+  assignedAt             DateTime                     @default(now())
+  expiresAt              DateTime?
+  revokedAt              DateTime?
+
+  user           User           @relation("PlaybackReviewerAssignee", fields: [userId], references: [id], onDelete: Restrict)
+  grantedBy      User           @relation("PlaybackReviewerGrantor", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+  moderationCase ModerationCase? @relation(fields: [moderationCaseId], references: [id], onDelete: Restrict)
+  copyrightClaim CopyrightClaim? @relation(fields: [copyrightClaimId], references: [id], onDelete: Restrict)
+
+  @@index([userId, capability, revokedAt, expiresAt])
+  @@index([moderationCaseId, revokedAt])
+  @@index([copyrightClaimId, revokedAt])
 }
