@@ -301,16 +301,16 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
     const digestFinalizeElapsedMs = performance.now() - digestFinalizeStartedAt;
     intent.sha256ByPart.set(partNumber, actualSha256);
 
-    if (uploadOutcome.status !== "fulfilled") {
-      await abortIntent(intent, env);
-      return json({ error: "R2_PART_UPLOAD_FAILED", bytesSeen, uploadAborted: true }, 502);
-    }
-
     if (bytesSeen !== plan.expectedBytes || actualSha256 !== plan.expectedSha256) {
       await abortIntent(intent, env);
       return json({ error: "ACTUAL_PART_LENGTH_OR_DIGEST_MISMATCH", expectedBytes: plan.expectedBytes,
         bytesSeen, maximumObservedChunkBytes: maxChunkBytes, actualSha256,
         expectedSha256: plan.expectedSha256, uploadAborted: true }, 413);
+    }
+
+    if (uploadOutcome.status !== "fulfilled") {
+      await abortIntent(intent, env);
+      return json({ error: "R2_PART_UPLOAD_FAILED", bytesSeen, uploadAborted: true }, 502);
     }
 
     intent.usedPartNumbers.add(partNumber);
