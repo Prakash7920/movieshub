@@ -39,7 +39,11 @@ export type PlaybackContextResolution =
         assetId: string | null;
         uploadIntentId: string | null;
         sourceVersionId: string | null;
+        sourceObjectKey: string | null;
         sourceObjectVersion: string | null;
+        sourceSha256: string | null;
+        sourceFileSizeBytes: string | null;
+        sourceMimeType: string | null;
         renditions: readonly Readonly<{
           id: string;
           profileKey: string;
@@ -358,7 +362,11 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
         let mappedAsset: PlaybackAuthorizationContext["asset"] = null;
         let uploadIntentId: string | null = null;
         let sourceVersionId: string | null = null;
+        let sourceObjectKey: string | null = null;
         let sourceObjectVersion: string | null = null;
+        let sourceSha256: string | null = null;
+        let sourceFileSizeBytes: string | null = null;
+        let sourceMimeType: string | null = null;
         const renditionRefs: Array<{
           id: string;
           profileKey: string;
@@ -434,8 +442,12 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
             }
 
             sourceVersionId = sourceVersion.id;
-            uploadIntentId = upload.id;
+            sourceObjectKey = sourceVersion.sourceObjectKey;
             sourceObjectVersion = sourceVersion.sourceObjectVersion;
+            sourceSha256 = sourceVersion.sourceSha256;
+            sourceFileSizeBytes = sourceVersion.sourceFileSizeBytes.toString();
+            sourceMimeType = sourceVersion.sourceMimeType;
+            uploadIntentId = upload.id;
 
             // Resolve only the newest immutable revision for each profile. Historical
             // revisions remain addressable for audit but are never selected implicitly.
@@ -533,7 +545,11 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
             assetId: video.asset?.id ?? null,
             uploadIntentId,
             sourceVersionId,
+            sourceObjectKey,
             sourceObjectVersion,
+            sourceSha256,
+            sourceFileSizeBytes,
+            sourceMimeType,
             renditions: renditionRefs,
             moderationDecisionId: moderationRelease?.decisionId ?? null,
             copyrightDecisionId: copyrightRelease?.decisionId ?? null,
