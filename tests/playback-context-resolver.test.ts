@@ -22,6 +22,7 @@ type FixtureOptions = {
   moderationAssignmentExpiresAt?: Date | null;
   copyrightAssignmentExpiresAt?: Date | null;
   createShareCredential?: boolean;
+  omitRenditionVersion?: boolean;
   shareExpiresAt?: Date | null;
 };
 
@@ -70,7 +71,7 @@ async function createFixture(options: FixtureOptions = {}) {
     },
   });
 
-  await prisma.videoAsset.create({
+  const asset = await prisma.videoAsset.create({
     data: {
       videoId,
       storageObjectKey,
@@ -82,7 +83,7 @@ async function createFixture(options: FixtureOptions = {}) {
   });
 
   if (!options.omitUploadIntent) {
-    await prisma.uploadIntent.create({
+    const uploadIntent = await prisma.uploadIntent.create({
       data: {
         ownerUserId: ownerId,
         channelId,
@@ -99,11 +100,44 @@ async function createFixture(options: FixtureOptions = {}) {
         sourceSha256: SHA256,
         objectVersion: "source-version-" + suffix,
         expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+        verifiedBytes: 1024n,
         verifiedAt: sourceCreatedAt,
         completedAt: sourceCreatedAt,
         createdAt: sourceCreatedAt,
       },
     });
+
+    const sourceVersion = await prisma.videoAssetSourceVersion.create({
+      data: {
+        assetId: asset.id,
+        videoId,
+        uploadIntentId: uploadIntent.id,
+        version: 1,
+        sourceObjectKey: storageObjectKey,
+        sourceObjectVersion: uploadIntent.objectVersion!,
+        sourceSha256: SHA256,
+        sourceFileSizeBytes: 1024n,
+        sourceMimeType: "video/mp4",
+      },
+    });
+
+    if (options.omitRenditionVersion !== true) {
+      await prisma.videoRenditionVersion.create({
+        data: {
+          assetId: asset.id,
+          videoId,
+          sourceVersionId: sourceVersion.id,
+          sourceSha256: SHA256,
+          profileKey: "hls-720p",
+          revision: 1,
+          storageObjectKey: "private/renditions/" + suffix + "/hls-720p.m3u8",
+          storageObjectVersion: "rendition-version-" + suffix,
+          sha256: "b".repeat(64),
+          fileSizeBytes: 512n,
+          mimeType: "application/vnd.apple.mpegurl",
+        },
+      });
+    }
   }
 
   const moderationCase = await prisma.moderationCase.create({
@@ -276,7 +310,12 @@ test("Phase 4.5 PostgreSQL resolver: trusted session, assignments, release chain
     assert.equal(result.context.moderationRelease?.reviewerAuthorized, true);
     assert.equal(result.context.copyrightRelease?.reviewerAuthorized, true);
     assert.equal(result.internalVersionRefs.uploadIntentId !== null, true);
+    assert.equal(result.internalVersionRefs.sourceVersionId !== null, true);
     assert.equal(result.internalVersionRefs.sourceObjectVersion?.startsWith("source-version-"), true);
+    assert.equal(result.internalVersionRefs.renditions.length, 1);
+    assert.equal(result.internalVersionRefs.renditions[0].profileKey, "hls-720p");
+    assert.equal(result.internalVersionRefs.renditions[0].revision, 1);
+    assert.equal(result.internalVersionRefs.renditions[0].storageObjectVersion.startsWith("rendition-version-"), true);
     assert.equal(evaluatePlaybackAuthorization(result.context).allowed, true);
   });
 
@@ -577,6 +616,14 @@ test("Phase 4.5 PostgreSQL resolver: trusted session, assignments, release chain
     assert.deepEqual(await makeResolver(null, f.now)({ videoId: f.videoId }), {
       ok: false,
       code: "ASSET_SOURCE_UNBOUND",
+    });
+  });
+
+  await t.test("READY asset without an immutable source-bound rendition version is rejected", async () => {
+    const f = await createFixture({ visibility: "PUBLIC", omitRenditionVersion: true });
+    assert.deepEqual(await makeResolver(null, f.now)({ videoId: f.videoId }), {
+      ok: false,
+      code: "RENDITION_NOT_BOUND",
     });
   });
 

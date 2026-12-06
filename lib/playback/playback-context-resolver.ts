@@ -24,6 +24,7 @@ export type PlaybackContextFailureCode =
   | "UNAUTHORIZED"
   | "VIDEO_NOT_FOUND"
   | "ASSET_SOURCE_UNBOUND"
+  | "RENDITION_NOT_BOUND"
   | "INVALID_SHARE_CREDENTIAL"
   | "RATE_LIMITED"
   | "CONTEXT_UNAVAILABLE";
@@ -36,7 +37,18 @@ export type PlaybackContextResolution =
       internalVersionRefs: Readonly<{
         assetId: string | null;
         uploadIntentId: string | null;
+        sourceVersionId: string | null;
         sourceObjectVersion: string | null;
+        renditions: readonly Readonly<{
+          id: string;
+          profileKey: string;
+          revision: number;
+          storageObjectKey: string;
+          storageObjectVersion: string;
+          sha256: string;
+          fileSizeBytes: bigint;
+          mimeType: string;
+        }>[];
         moderationDecisionId: string | null;
         copyrightDecisionId: string | null;
         shareCredentialId: string | null;
@@ -295,6 +307,8 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
                 videoId: true,
                 storageObjectKey: true,
                 sourceSha256: true,
+                fileSizeBytes: true,
+                mimeType: true,
                 status: true,
               },
             },
@@ -342,7 +356,18 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
 
         let mappedAsset: PlaybackAuthorizationContext["asset"] = null;
         let uploadIntentId: string | null = null;
+        let sourceVersionId: string | null = null;
         let sourceObjectVersion: string | null = null;
+        const renditionRefs: Array<{
+          id: string;
+          profileKey: string;
+          revision: number;
+          storageObjectKey: string;
+          storageObjectVersion: string;
+          sha256: string;
+          fileSizeBytes: bigint;
+          mimeType: string;
+        }> = [];
 
         if (video.asset) {
           mappedAsset = {
@@ -352,29 +377,107 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
             sourceSha256: video.asset.sourceSha256,
           };
 
-          if (
-            video.asset.status === "READY" &&
-            /^[a-f0-9]{64}$/.test(video.asset.sourceSha256) &&
-            video.asset.storageObjectKey.trim().length > 0
-          ) {
-            const acceptedUploads = await tx.uploadIntent.findMany({
-              where: {
-                videoId: video.id,
-                state: "COMPLETED",
-                storageObjectKey: video.asset.storageObjectKey,
-                sourceSha256: video.asset.sourceSha256,
-                objectVersion: { not: null },
-                verifiedAt: { not: null },
-                completedAt: { not: null },
-              },
-              select: { id: true, objectVersion: true },
-              take: 2,
-            });
-            if (acceptedUploads.length !== 1 || !acceptedUploads[0].objectVersion) {
+          if (video.asset.status === "READY") {
+            if (
+              !/^[a-f0-9]{64}$/.test(video.asset.sourceSha256) ||
+              video.asset.storageObjectKey.trim().length === 0
+            ) {
               return { ok: false as const, code: "ASSET_SOURCE_UNBOUND" as const };
             }
-            uploadIntentId = acceptedUploads[0].id;
-            sourceObjectVersion = acceptedUploads[0].objectVersion;
+
+            // Phase 4.8 is authoritative: the current mutable asset snapshot must match
+            // the latest immutable source version and its completed upload receipt exactly.
+            const sourceVersion = await tx.videoAssetSourceVersion.findFirst({
+              where: { assetId: video.asset.id, videoId: video.id },
+              orderBy: { version: "desc" },
+              include: {
+                uploadIntent: {
+                  select: {
+                    id: true,
+                    videoId: true,
+                    storageObjectKey: true,
+                    declaredBytes: true,
+                    declaredMimeType: true,
+                    state: true,
+                    verifiedBytes: true,
+                    sourceSha256: true,
+                    objectVersion: true,
+                    verifiedAt: true,
+                    completedAt: true,
+                  },
+                },
+              },
+            });
+
+            const upload = sourceVersion?.uploadIntent;
+            if (
+              !sourceVersion ||
+              !upload ||
+              upload.id !== sourceVersion.uploadIntentId ||
+              upload.state !== "COMPLETED" ||
+              upload.videoId !== video.id ||
+              upload.storageObjectKey !== sourceVersion.sourceObjectKey ||
+              upload.objectVersion !== sourceVersion.sourceObjectVersion ||
+              upload.sourceSha256 !== sourceVersion.sourceSha256 ||
+              upload.declaredBytes !== sourceVersion.sourceFileSizeBytes ||
+              upload.verifiedBytes !== sourceVersion.sourceFileSizeBytes ||
+              upload.declaredMimeType !== sourceVersion.sourceMimeType ||
+              upload.verifiedAt === null ||
+              upload.completedAt === null ||
+              sourceVersion.sourceObjectKey !== video.asset.storageObjectKey ||
+              sourceVersion.sourceSha256 !== video.asset.sourceSha256 ||
+              sourceVersion.sourceFileSizeBytes !== video.asset.fileSizeBytes ||
+              sourceVersion.sourceMimeType !== video.asset.mimeType
+            ) {
+              return { ok: false as const, code: "ASSET_SOURCE_UNBOUND" as const };
+            }
+
+            sourceVersionId = sourceVersion.id;
+            uploadIntentId = upload.id;
+            sourceObjectVersion = sourceVersion.sourceObjectVersion;
+
+            // Resolve only the newest immutable revision for each profile. Historical
+            // revisions remain addressable for audit but are never selected implicitly.
+            const renditionRows = await tx.videoRenditionVersion.findMany({
+              where: {
+                sourceVersionId: sourceVersion.id,
+                assetId: video.asset.id,
+                videoId: video.id,
+                sourceSha256: sourceVersion.sourceSha256,
+              },
+              orderBy: [{ profileKey: "asc" }, { revision: "desc" }],
+              select: {
+                id: true,
+                profileKey: true,
+                revision: true,
+                storageObjectKey: true,
+                storageObjectVersion: true,
+                sha256: true,
+                fileSizeBytes: true,
+                mimeType: true,
+              },
+            });
+
+            const seenProfiles = new Set<string>();
+            for (const rendition of renditionRows) {
+              if (seenProfiles.has(rendition.profileKey)) continue;
+              seenProfiles.add(rendition.profileKey);
+              if (
+                rendition.revision < 1 ||
+                rendition.storageObjectKey.trim().length === 0 ||
+                rendition.storageObjectVersion.trim().length === 0 ||
+                !/^[a-f0-9]{64}$/.test(rendition.sha256) ||
+                rendition.fileSizeBytes <= 0n ||
+                rendition.mimeType.trim().length === 0
+              ) {
+                return { ok: false as const, code: "RENDITION_NOT_BOUND" as const };
+              }
+              renditionRefs.push(rendition);
+            }
+
+            if (renditionRefs.length === 0) {
+              return { ok: false as const, code: "RENDITION_NOT_BOUND" as const };
+            }
           }
         }
 
@@ -428,7 +531,9 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
           internalVersionRefs: {
             assetId: video.asset?.id ?? null,
             uploadIntentId,
+            sourceVersionId,
             sourceObjectVersion,
+            renditions: renditionRefs,
             moderationDecisionId: moderationRelease?.decisionId ?? null,
             copyrightDecisionId: copyrightRelease?.decisionId ?? null,
             shareCredentialId,
