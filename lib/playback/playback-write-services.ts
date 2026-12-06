@@ -232,7 +232,7 @@ export function createPlaybackWriteServices(dependencies: Dependencies) {
 
         return { ok: true as const, value: { assignmentId: assignment.id, capability: scope.capability } };
       }, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         maxWait: 5000,
         timeout: 10000,
       });
@@ -295,7 +295,7 @@ export function createPlaybackWriteServices(dependencies: Dependencies) {
 
         return { ok: true as const, value: { assignmentId: assignment.id, revokedAt: now } };
       }, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         maxWait: 5000,
         timeout: 10000,
       });
@@ -350,7 +350,8 @@ export function createPlaybackWriteServices(dependencies: Dependencies) {
 
     try {
       return await database.$transaction(async (tx) => {
-        // All writes to one video/gate are serialized before calculating the next sequence/head.
+        // The transaction-scoped lock serializes writers; READ COMMITTED ensures the next statement
+        // sees the preceding writer's committed head after any lock wait.
         await takeTransactionLock(tx, "playback-release:" + input.videoId + ":" + input.gateType);
 
         const video = await tx.video.findUnique({
@@ -497,7 +498,7 @@ export function createPlaybackWriteServices(dependencies: Dependencies) {
           },
         };
       }, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
         maxWait: 5000,
         timeout: 10000,
       });
