@@ -343,12 +343,14 @@ No remote R2 bucket, public Worker deployment, app upload route, database, Produ
 No billing setting, subscription, Worker, route, bucket, binding, secret, application database, upload capability, media bytes or Production resource was created or changed during this read-only checkpoint. The remote 8 MiB provider proof and creator uploads remain **NO-GO**. See `docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md` Section 11 for the detailed evidence and scope limitations.
 
 ## Phase 4 — Secure playback and viewer engagement
-**Status: Phase 4.1 secure playback authorization design: PASS; playback implementation NOT STARTED.**
+**Status: Phase 4.1 design PASS; Phase 4.2 provider-independent policy implementation + tests PASS; real playback remains NO-GO.**
 
 - **Phase 4.1 DESIGN PASS (2026-12-06):** provider-neutral access-control design recorded in `docs/PHASE_4_PLAYBACK_AUTHORIZATION_DESIGN.md`.
-- The design defines PUBLIC / UNLISTED / PRIVATE grant policy, mandatory video/asset/channel/account/moderation checks, a high-entropy unlisted share credential (not `videoId` secrecy), short-lived asset-version-bound grants, private HLS child-resource authorization, cache isolation, revocation expectations and the required test matrix.
-- Current sample video detail remains placeholder-only; there is no playback-grant API, provider adapter, playback grant/share-token schema or actual media path. Moderation/copyright release decision must become machine-readable before playback grants can be enabled.
-- **No playback implementation, schema migration, provider selection, secret, token, URL, HLS delivery, media bytes, billing action or Production change was made.**
+- **Phase 4.2 IMPLEMENTATION + CI PASS (2026-12-06):** pure server-input authorization policy and fake-only delivery contract added in `lib/playback/`; test-only fake adapter in `tests/helpers/fake-playback-delivery-adapter.ts`; 19 focused denial/positive-path tests in `tests/playback-authorization.test.ts`, included in `npm test`. Implementation evidence: `docs/PHASE_4_PLAYBACK_AUTHORIZATION_IMPLEMENTATION.md`.
+- The policy denies unless video and asset are READY, channel ACTIVE, owner and signed-in viewer are eligible, publication rules pass, and separate explicit ALLOW moderation and copyright decisions are present with an authorized reviewer assertion. PRIVATE is owner-only; UNLISTED requires a server-validated share credential for non-owners. Grant request scope is one video/asset, HLS manifest/variant/segment/subtitle classes and at most five minutes.
+- **Verification:** GitHub Actions [#47670672024](https://github.com/Prakash7920/movieshub/actions/runs/47670672024) SUCCESS — Prisma validation/generation, disposable PostgreSQL migrations/status, full unit tests, TypeScript and Next.js production build all PASS. Vercel commit status SUCCESS for the same commit.
+- **Important gap:** the current Prisma schema does not yet persist machine-readable moderation/copyright release decisions or unlisted share credentials. The policy accepts trusted server-resolved context; there is no context loader, playback API, player, provider implementation, real token, HLS route or media path. The fake adapter is test-only. Current sample video detail remains placeholder-only.
+- **No schema migration, database change, provider, secret, real grant, source URL, HLS delivery, media bytes, billing action or Production change was made.**
 
 - Short-lived playback grants and private HLS delivery.
 - Authorization rechecked for public, unlisted and private videos.
@@ -358,7 +360,7 @@ No billing setting, subscription, Worker, route, bucket, binding, secret, applic
 
 **Acceptance:** no direct source-media URLs; unauthorized grants fail closed; engagement ownership and uniqueness tests pass; deletion rules tested.
 
-**Phase 4.1 exit: DESIGN PASS.** Next single task: implement a provider-independent playback authorization policy service with a fake delivery adapter and isolated denial-matrix tests; do not issue provider tokens or serve media bytes.
+**Phase 4.2 exit: IMPLEMENTATION + TESTS PASS (policy library only).** Next single task: design the trusted playback-context resolver and the missing moderation/copyright release-decision and unlisted-share credential dependencies. Design only; no migration, real token, provider, API route or media delivery.
 
 ## Phase 5 — Trust, safety, copyright and moderation
 **Status: NOT STARTED — design begins before open uploads**
