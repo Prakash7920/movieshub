@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-06 (Asia/Kolkata)  
 **Checkpoint:** No-cost local feasibility benchmark  
-**Status:** PLAN READY — benchmark implementation and measurements NOT YET RUN  
+**Status:** INSTRUMENTATION + BENCHMARK HARNESS IMPLEMENTED — CI execution pending; measurements NOT YET VERIFIED  
 **Scope:** Existing test-only Worker + local Miniflare R2 simulation only  
 **Purchase policy:** All additional purchases, including Workers Paid, are deferred until the final consolidated cost review.
 
@@ -32,14 +32,14 @@ Instrument and measure the existing hot path without changing its security behav
 3. `FixedLengthStream` enforcement and local multipart `uploadPart` path.
 4. Completion-manifest verification and final local object-size check.
 
-Use synthetic payload sizes of **1 MiB, 8 MiB and 64 MiB**. The 8 MiB size matches the previously proposed remote synthetic proof; 64 MiB represents the proposed production part size. Include exact-size success and existing overflow/underflow/disconnect cases, but do not broaden the fixture into a real upload feature.
+Implemented in the test-only Worker and fixture test runner on the rebuild branch. Use synthetic payload sizes of **1 MiB, 8 MiB and 64 MiB**. The 8 MiB size matches the previously proposed remote synthetic proof; 64 MiB represents the proposed production part size. The runner performs two warm-ups followed by ten measured exact-length uploads per size, verifies every response's actual bytes and SHA-256, and deletes the local multipart/object state after each iteration. The existing overflow/underflow/disconnect/replay and manifest checks still run first. No real upload feature or remote binding is introduced.
 
 For each success-path size, run at least two warm-up iterations followed by ten measured iterations. Record median (p50), p95 and maximum for:
 - synchronous CPU-heavy sections (hash updates and token/signature verification);
 - total handler wall time;
 - byte count and checksum result.
 
-Separate CPU-section timing from elapsed stream/wall time. Do not count waiting on local I/O as Worker CPU.
+Separate CPU-section timing from elapsed stream/wall time. The emitted `localScreeningEstimateMs` sums token-verification promise elapsed time, digest initialization/finalization, and active synchronous meter-transform section time. Token verification elapsed time may include async scheduling, so the sum is a conservative proxy rather than true CPU accounting; it may overstate active CPU and still omits Workerd/platform internals. `meterActiveMs` and `hashUpdateMs` are nested diagnostics and must not be added together. Stream and client wall time are reported separately. Do not count waiting on local I/O as Worker CPU.
 
 ## 4. Measurement interpretation
 
@@ -54,8 +54,9 @@ A future remote CPU confirmation would require a separately approved isolated de
 
 ## 5. Acceptance criteria
 
-- [ ] Instrumentation is test-only or safely gated and is absent from production routes.
-- [ ] No account, subscription, bucket, Worker deployment, binding, route, secret or database change.
+- [x] Instrumentation is confined to the explicitly local-only test fixture and is absent from NexaFilm production routes.
+- [x] No account, subscription, bucket, Worker deployment, binding, route, secret or database change was made.
+- [ ] Branch-scoped GitHub Actions workflow completes the fixture typecheck, all existing local proof checks and the CPU benchmark successfully.
 - [ ] Measurements cover 1 MiB, 8 MiB and 64 MiB synthetic cases with two warm-ups and ten measured runs each.
 - [ ] p50/p95/max CPU-section estimates and wall times are recorded separately.
 - [ ] Existing 21 local proof checks still pass; TypeScript and source checks pass.
