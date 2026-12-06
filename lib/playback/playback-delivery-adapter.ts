@@ -22,7 +22,7 @@ export type IssuedPlaybackGrant = Readonly<{
   /** Opaque server-side reference. This is not a URL, cookie or bearer token. */
   opaqueGrantReference: string;
   expiresAt: Date;
-  adapterKind: "fake" | "provider";
+  adapterKind: "fake";
 }>;
 
 export interface PlaybackDeliveryAdapter {
