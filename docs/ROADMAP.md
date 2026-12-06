@@ -343,7 +343,12 @@ No remote R2 bucket, public Worker deployment, app upload route, database, Produ
 No billing setting, subscription, Worker, route, bucket, binding, secret, application database, upload capability, media bytes or Production resource was created or changed during this read-only checkpoint. The remote 8 MiB provider proof and creator uploads remain **NO-GO**. See `docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md` Section 11 for the detailed evidence and scope limitations.
 
 ## Phase 4 — Secure playback and viewer engagement
-**Status: NOT STARTED**
+**Status: Phase 4.1 secure playback authorization design: PASS; playback implementation NOT STARTED.**
+
+- **Phase 4.1 DESIGN PASS (2026-12-06):** provider-neutral access-control design recorded in `docs/PHASE_4_PLAYBACK_AUTHORIZATION_DESIGN.md`.
+- The design defines PUBLIC / UNLISTED / PRIVATE grant policy, mandatory video/asset/channel/account/moderation checks, a high-entropy unlisted share credential (not `videoId` secrecy), short-lived asset-version-bound grants, private HLS child-resource authorization, cache isolation, revocation expectations and the required test matrix.
+- Current sample video detail remains placeholder-only; there is no playback-grant API, provider adapter, playback grant/share-token schema or actual media path. Moderation/copyright release decision must become machine-readable before playback grants can be enabled.
+- **No playback implementation, schema migration, provider selection, secret, token, URL, HLS delivery, media bytes, billing action or Production change was made.**
 
 - Short-lived playback grants and private HLS delivery.
 - Authorization rechecked for public, unlisted and private videos.
@@ -352,6 +357,8 @@ No billing setting, subscription, Worker, route, bucket, binding, secret, applic
 - Privacy settings and user data export/deletion workflows.
 
 **Acceptance:** no direct source-media URLs; unauthorized grants fail closed; engagement ownership and uniqueness tests pass; deletion rules tested.
+
+**Phase 4.1 exit: DESIGN PASS.** Next single task: implement a provider-independent playback authorization policy service with a fake delivery adapter and isolated denial-matrix tests; do not issue provider tokens or serve media bytes.
 
 ## Phase 5 — Trust, safety, copyright and moderation
 **Status: NOT STARTED — design begins before open uploads**
