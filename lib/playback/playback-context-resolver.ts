@@ -46,7 +46,7 @@ export type PlaybackContextResolution =
           storageObjectKey: string;
           storageObjectVersion: string;
           sha256: string;
-          fileSizeBytes: bigint;
+          fileSizeBytes: string;
           mimeType: string;
         }>[];
         moderationDecisionId: string | null;
@@ -365,7 +365,7 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
           storageObjectKey: string;
           storageObjectVersion: string;
           sha256: string;
-          fileSizeBytes: bigint;
+          fileSizeBytes: string;
           mimeType: string;
         }> = [];
 
@@ -472,7 +472,7 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
               ) {
                 return { ok: false as const, code: "RENDITION_NOT_BOUND" as const };
               }
-              renditionRefs.push(rendition);
+              renditionRefs.push({ ...rendition, fileSizeBytes: rendition.fileSizeBytes.toString() });
             }
 
             if (renditionRefs.length === 0) {
