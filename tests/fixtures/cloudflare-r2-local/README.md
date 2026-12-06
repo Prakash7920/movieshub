@@ -28,3 +28,12 @@ The same local-only test command compares the `@noble/hashes` JavaScript baselin
 The test proves the Worker-side stream-to-local-R2 path respects the reserved part size, binds one-time signed local test capabilities to owner/intent/upload/part/expiry, rejects replay (including concurrent in-flight replay) and altered manifests, computes SHA-256 while streaming, binds the provider-issued ETag and SHA-256 in the completion manifest, aborts overrun/underrun/disconnect cases once, and verifies the completed local R2 object size. Miniflare's local ETag is treated as an opaque emulator value; this fixture does not claim it matches deployed R2's ETag format. It also performs a source-level check that the Worker does not call whole-body buffering methods.
 
 The Worker uses an in-memory owner/intent map only for the local proof; durable state, authenticated creator identity, quota settlement and multi-instance concurrency are not implemented in this fixture. It does not prove public Cloudflare edge ingress termination, real R2 behavior, production plan enforcement, browser/mobile compatibility, or data-plane/provider persistence under remote Cloudflare infrastructure. A remote synthetic proof would require separate explicit approval and is outside this task.
+
+
+## 5 MiB non-final multipart chunk-size screen
+
+The local CPU suite creates a two-part multipart object for each benchmark configuration: a 5 MiB non-final first part and a 1 MiB final second part. The final object must complete at exactly 6 MiB, its manifest and object-size check must pass, and the local object is then deleted.
+
+The test-only /parts/:number/synthetic route is protected by both the local fixture admin token and the issued one-use part capability. It creates a synthetic ReadableStream inside Workerd at exactly 64 KiB, 256 KiB or 1 MiB per chunk, with highWaterMark 0. This bypasses the loopback HTTP/TCP bridge because that bridge coalesced the sender's 64 KiB/256 KiB/1 MiB writes into 4 KiB Worker chunks. The synthetic benchmark therefore isolates stream-chunk sizing in the Worker digest/byte-meter path; it does not prove actual HTTP ingress preserves the same chunk boundaries.
+
+The result on 2026-12-06 found 256 KiB to be the best balanced native local candidate. Actual local HTTP Request.body ingress still needs a bounded coalescing-transform test before drawing a conclusion about upload-path chunk sizes or Workers Free compatibility.
