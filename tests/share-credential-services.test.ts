@@ -192,10 +192,11 @@ test("Phase 4.7 PostgreSQL share credentials: owner-only create, one-time reveal
     assert.ok(audit);
     assert.equal(audit?.actorUserId, f.ownerId);
     const persisted = JSON.stringify({ oldRow, newRow, audit });
+    const auditText = JSON.stringify(audit);
     assert.equal(persisted.includes(first.value.secret), false);
     assert.equal(persisted.includes(rotated.value.secret), false);
-    assert.equal(persisted.includes(oldRow.tokenHash), false);
-    assert.equal(persisted.includes(newRow.tokenHash), false);
+    assert.equal(auditText.includes(oldRow.tokenHash), false);
+    assert.equal(auditText.includes(newRow.tokenHash), false);
 
     assert.deepEqual(await api.rotateShareCredential({
       actorUserId: f.ownerId,
