@@ -238,7 +238,7 @@ async function run() {
   }
   assert.match(workerSource, /new FixedLengthStream\(/);
   assert.match(workerSource, /pipeThrough\(meter\)/);
-  assert.match(workerSource, /pipeThrough\\(coalescer\\)/);
+  assert.match(workerSource, /pipeThrough\(coalescer\)/);
   assert.match(workerSource, /coalescingBufferPeakBytes/);
   assert.match(workerSource, /\.uploadPart\(/);
   assert.match(workerSource, /async transform\(chunk, controller\)/);
