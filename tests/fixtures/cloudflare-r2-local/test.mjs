@@ -205,6 +205,8 @@ async function run() {
   assert.match(workerSource, /new FixedLengthStream\(/);
   assert.match(workerSource, /pipeThrough\(meter\)/);
   assert.match(workerSource, /\.uploadPart\(/);
+  assert.match(workerSource, /async transform\(chunk, controller\)/);
+  assert.match(workerSource, /await digestWriter!\.write\(chunk\)/);
 
   wrangler = spawn(process.execPath, [
     path.join(HERE, "node_modules/wrangler/wrangler-dist/cli.js"),
@@ -338,6 +340,8 @@ async function run() {
     assert.equal(nativeExactUpload.status, 201, nativeExactUpload.text);
     assert.equal(nativeExactUpload.data.hashMode, "native");
     assert.equal(nativeExactUpload.data.sha256, nativeExactUpload.sentSha256);
+    assert.equal(nativeExactUpload.data.cpuBenchmark.maxActiveDigestWrites, 1,
+      "DigestStream writes must be serialized with a single in-flight write");
 
     // A native DigestStream write-path failure aborts exactly once and cannot complete.
     const digestFailureIntent = await createIntent({
@@ -601,6 +605,7 @@ async function run() {
         byteCounterActiveMs: stats(rows.map((row) => row.byteCounterActiveMs)),
         hashUpdateMs: stats(rows.map((row) => row.hashUpdateMs)),
         digestWriteElapsedMs: stats(rows.map((row) => row.digestWriteElapsedMs)),
+        maxActiveDigestWrites: stats(rows.map((row) => row.maxActiveDigestWrites)),
         meterTransformElapsedMs: stats(rows.map((row) => row.meterTransformElapsedMs)),
         digestInitElapsedMs: stats(rows.map((row) => row.digestInitElapsedMs)),
         digestFinalizeElapsedMs: stats(rows.map((row) => row.digestFinalizeElapsedMs)),
