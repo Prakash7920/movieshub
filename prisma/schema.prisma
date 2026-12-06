@@ -105,6 +105,17 @@ enum CopyrightClaimStatus {
   DISMISSED
 }
 
+enum PlaybackReleaseGateType {
+  MODERATION
+  COPYRIGHT
+}
+
+enum PlaybackReleaseDecision {
+  ALLOW
+  HOLD
+  REMOVE
+}
+
 enum UploadIntentState {
   RESERVED
   ISSUED
@@ -171,6 +182,8 @@ model User {
   uploadQuotaReservations  UploadQuotaReservation[]
   uploadQuotaWindows       UploadQuotaWindow[]
   uploadAccountUsage       UploadAccountUsage?
+  playbackReleaseDecisions VideoPlaybackReleaseDecision[] @relation("PlaybackDecisionActor")
+  createdShareCredentials  VideoShareCredential[]          @relation("ShareCredentialCreator")
 
   @@index([role])
   @@index([createdAt])
@@ -292,6 +305,8 @@ model Video {
   reports       VideoReport[]
   moderationCases ModerationCase[]
   copyrightClaims CopyrightClaim[]
+  playbackReleaseDecisions VideoPlaybackReleaseDecision[]
+  shareCredentials VideoShareCredential[]
   uploadIntents UploadIntent[]
 
   @@index([channelId, status, publishedAt])
@@ -457,6 +472,7 @@ model ModerationCase {
   @@index([status, createdAt])
   @@index([assignedToUserId, status])
   @@index([videoId])
+  playbackReleaseDecisions VideoPlaybackReleaseDecision[]
 }
 
 model CopyrightClaim {
@@ -475,6 +491,7 @@ model CopyrightClaim {
 
   video      Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
   reviewedBy User? @relation("CopyrightReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  playbackReleaseDecisions VideoPlaybackReleaseDecision[]
 
   @@index([status, createdAt])
   @@index([videoId, createdAt])
@@ -628,4 +645,56 @@ model OutboxEvent {
   @@unique([aggregateType, aggregateId, eventType, eventVersion])
   @@index([state, availableAt])
   @@index([state, lockedAt])
+}
+
+
+model VideoPlaybackReleaseDecision {
+  id                     String                    @id @default(cuid())
+  videoId                String
+  gateType               PlaybackReleaseGateType
+  decision               PlaybackReleaseDecision
+  sequence               Int
+  policyVersion          String                    @db.VarChar(64)
+  reasonCode             String                    @db.VarChar(64)
+  decidedByUserId        String
+  reviewerCapability     String                    @db.VarChar(96)
+  authorityPolicyVersion String                    @db.VarChar(64)
+  moderationCaseId       String?
+  copyrightClaimId       String?
+  supersedesDecisionId   String?                   @unique
+  evidenceReference      String?                   @db.VarChar(512)
+  evidenceSha256         String?                   @db.Char(64)
+  decidedAt              DateTime                  @default(now())
+
+  video              Video                          @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  decidedBy          User                           @relation("PlaybackDecisionActor", fields: [decidedByUserId], references: [id], onDelete: Restrict)
+  moderationCase     ModerationCase?                @relation(fields: [moderationCaseId], references: [id], onDelete: Restrict)
+  copyrightClaim     CopyrightClaim?                @relation(fields: [copyrightClaimId], references: [id], onDelete: Restrict)
+  supersedesDecision VideoPlaybackReleaseDecision?  @relation("PlaybackDecisionChain", fields: [supersedesDecisionId], references: [id], onDelete: Restrict)
+  supersededBy       VideoPlaybackReleaseDecision?  @relation("PlaybackDecisionChain")
+
+  @@unique([videoId, gateType, sequence])
+  @@index([videoId, gateType, decidedAt])
+  @@index([decidedByUserId, decidedAt])
+  @@index([moderationCaseId])
+  @@index([copyrightClaimId])
+}
+
+model VideoShareCredential {
+  id                     String   @id @default(cuid())
+  videoId                String
+  createdByUserId        String
+  tokenHash              String   @unique @db.Char(64)
+  supersedesCredentialId String?  @unique
+  createdAt              DateTime @default(now())
+  expiresAt              DateTime?
+  revokedAt              DateTime?
+
+  video                Video                 @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  createdBy            User                  @relation("ShareCredentialCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  supersedesCredential VideoShareCredential? @relation("ShareCredentialRotation", fields: [supersedesCredentialId], references: [id], onDelete: Restrict)
+  supersededBy         VideoShareCredential? @relation("ShareCredentialRotation")
+
+  @@index([videoId, revokedAt, expiresAt])
+  @@index([createdByUserId, createdAt])
 }

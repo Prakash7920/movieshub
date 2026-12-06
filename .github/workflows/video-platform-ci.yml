@@ -36,6 +36,7 @@ jobs:
       RATE_LIMIT_SECRET: ci-only-rate-limit-secret-value-with-more-than-32-characters
       DEMO_MODE: "false"
       NEXAFILM_UPLOAD_DB_TESTS: "true"
+      NEXAFILM_PLAYBACK_DB_TESTS: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

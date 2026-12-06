@@ -16,7 +16,7 @@
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate dev",
-    "test": "tsx --test tests/playback-authorization.test.ts tests/security-primitives.test.ts tests/resend-email.test.ts tests/discovery-ui.test.ts tests/channel-create.test.ts tests/channel-profile.test.ts tests/upload-intent-create.test.ts tests/draft-video-create.test.ts tests/upload-byte-cap-harness.test.ts tests/local-http-byte-cap.test.ts"
+    "test": "tsx --test tests/playback-authorization.test.ts tests/playback-persistence.test.ts tests/security-primitives.test.ts tests/resend-email.test.ts tests/discovery-ui.test.ts tests/channel-create.test.ts tests/channel-profile.test.ts tests/upload-intent-create.test.ts tests/draft-video-create.test.ts tests/upload-byte-cap-harness.test.ts tests/local-http-byte-cap.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",
