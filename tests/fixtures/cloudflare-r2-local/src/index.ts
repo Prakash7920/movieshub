@@ -165,7 +165,9 @@ async function createIntent(request: Request, env: Env): Promise<Response> {
 async function uploadPart(request: Request, intentId: string, partNumber: number, env: Env): Promise<Response> {
   const token = bearerToken(request);
   if (!token) return json({ error: "MISSING_PART_CAPABILITY" }, 401);
+  const tokenVerificationStartedAt = performance.now();
   const claims = await verifyPartToken(token, env);
+  const tokenVerificationElapsedMs = performance.now() - tokenVerificationStartedAt;
   if (!claims) return json({ error: "INVALID_PART_CAPABILITY" }, 403);
   if (claims.expiresAt <= Date.now()) return json({ error: "PART_CAPABILITY_EXPIRED" }, 410);
   if (claims.intentId !== intentId || claims.partNumber !== partNumber) return json({ error: "CAPABILITY_SCOPE_MISMATCH" }, 403);
@@ -189,13 +191,21 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
 
   let bytesSeen = 0;
   let maxChunkBytes = 0;
+  let meterActiveMs = 0;
+  let hashUpdateMs = 0;
+  const digestInitStartedAt = performance.now();
   const hasher = sha256.create();
+  const digestInitElapsedMs = performance.now() - digestInitStartedAt;
   const meter = new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
+      const meterStartedAt = performance.now();
       bytesSeen += chunk.byteLength;
       maxChunkBytes = Math.max(maxChunkBytes, chunk.byteLength);
+      const hashStartedAt = performance.now();
       hasher.update(chunk);
+      hashUpdateMs += performance.now() - hashStartedAt;
       controller.enqueue(chunk);
+      meterActiveMs += performance.now() - meterStartedAt;
     },
   });
   const fixed = new FixedLengthStream(plan.expectedBytes);
@@ -203,12 +213,16 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   intent.inFlightPartNumbers.add(partNumber);
   intent.uploadPartCalls += 1;
   try {
+    const streamStartedAt = performance.now();
     const pipePromise = request.body.pipeThrough(meter).pipeTo(fixed.writable);
     const uploadPromise = multipart.uploadPart(partNumber, fixed.readable);
     const outcomes = await Promise.allSettled([uploadPromise, pipePromise]);
+    const streamElapsedMs = performance.now() - streamStartedAt;
     intent.bytesSeenByPart.set(partNumber, bytesSeen);
     intent.maxChunkBytesByPart.set(partNumber, maxChunkBytes);
+    const digestFinalizeStartedAt = performance.now();
     const actualSha256 = toHex(hasher.digest());
+    const digestFinalizeElapsedMs = performance.now() - digestFinalizeStartedAt;
     intent.sha256ByPart.set(partNumber, actualSha256);
     const uploadOutcome = outcomes[0];
     const pipeOutcome = outcomes[1];
@@ -220,7 +234,16 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
     intent.usedPartNumbers.add(partNumber);
     intent.uploadedParts.set(partNumber, uploadOutcome.value);
     return json({ partNumber: uploadOutcome.value.partNumber, etag: uploadOutcome.value.etag,
-      bytesAccepted: bytesSeen, sha256: actualSha256, maximumObservedChunkBytes: maxChunkBytes }, 201);
+      bytesAccepted: bytesSeen, sha256: actualSha256, maximumObservedChunkBytes: maxChunkBytes,
+      cpuBenchmark: {
+        tokenVerificationElapsedMs,
+        digestInitElapsedMs,
+        meterActiveMs,
+        hashUpdateMs,
+        digestFinalizeElapsedMs,
+        streamElapsedMs,
+        localScreeningEstimateMs: tokenVerificationElapsedMs + digestInitElapsedMs + meterActiveMs + digestFinalizeElapsedMs,
+      } }, 201);
   } finally {
     intent.inFlightPartNumbers.delete(partNumber);
   }
