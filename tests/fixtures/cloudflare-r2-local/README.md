@@ -21,7 +21,7 @@ npm test
 
 npm test starts wrangler dev --local, uses a loopback-only HTTP client, runs synthetic tests, deletes test objects/aborts open multipart uploads and stops Wrangler. Local R2 state is stored under .wrangler/proof-state and is ignored from source control.
 
-The same local-only test command also runs the Workers Free CPU feasibility screen: two warm-ups plus ten measured uploads for each of 1 MiB, 8 MiB and 64 MiB. It emits a `CPU_BENCHMARK_REPORT=` JSON line with token-verification elapsed time, digest setup/finalization, active meter-transform time, stream wall time and client wall time. The screening estimate is deliberately labelled as a local proxy, not Cloudflare CPU telemetry. The benchmark uses only Miniflare's local R2 state and synthetic bytes; it does not contact a Cloudflare account or require paid Workers.
+The same local-only test command compares the `@noble/hashes` JavaScript baseline with native `crypto.DigestStream("SHA-256")`: two warm-ups plus ten measured uploads per mode for 1 MiB, 8 MiB and 64 MiB, with alternating mode order. It emits a `CPU_BENCHMARK_REPORT=` JSON line containing digest/byte-counter timings, maximum in-flight native digest writes, stream wall time and client wall time. The native implementation awaits one DigestStream writer operation inside an async TransformStream before forwarding each chunk; the test asserts no more than one digest write is in flight. These are local elapsed-time screening proxies, not Cloudflare CPU telemetry. The benchmark uses only Miniflare's local R2 state and synthetic bytes; it does not contact a Cloudflare account or require paid Workers.
 
 ## What a pass proves
 
