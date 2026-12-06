@@ -15,6 +15,7 @@ export type PlaybackReleaseDecision = Readonly<{
   decision: PlaybackReleaseDecisionValue;
   policyVersion: string;
   decidedByUserId: string;
+  reviewerAuthorized: boolean;
   decidedAt: Date;
 }>;
 
@@ -63,6 +64,7 @@ export type PlaybackDenialCode =
   | "VIDEO_NOT_FOUND"
   | "VIDEO_NOT_READY"
   | "VIDEO_NOT_PUBLISHED"
+  | "VIDEO_VISIBILITY_INVALID"
   | "ASSET_NOT_READY"
   | "ASSET_REFERENCE_INVALID"
   | "CHANNEL_NOT_ACTIVE"
@@ -91,6 +93,7 @@ function hasRelease(decision: PlaybackReleaseDecision | null, now: Date): boolea
     decision.policyVersion.trim().length > 0 &&
     typeof decision.decidedByUserId === "string" &&
     decision.decidedByUserId.trim().length > 0 &&
+    decision.reviewerAuthorized === true &&
     isValidDate(decision.decidedAt) &&
     decision.decidedAt.getTime() <= now.getTime(),
   );
@@ -114,6 +117,9 @@ export function evaluatePlaybackAuthorization(
 
   if (video.status !== "READY") {
     return { allowed: false, code: "VIDEO_NOT_READY" };
+  }
+  if (video.visibility !== "PUBLIC" && video.visibility !== "UNLISTED" && video.visibility !== "PRIVATE") {
+    return { allowed: false, code: "VIDEO_VISIBILITY_INVALID" };
   }
 
   if (!asset || asset.status !== "READY") {
@@ -222,7 +228,7 @@ export async function authorizePlayback(
     });
 
     if (
-      !grant.opaqueGrantReference ||
+      !/^[A-Za-z0-9._:-]{1,128}$/.test(grant.opaqueGrantReference) ||
       grant.adapterKind !== "fake" ||
       !(grant.expiresAt instanceof Date) ||
       !Number.isFinite(grant.expiresAt.getTime()) ||
