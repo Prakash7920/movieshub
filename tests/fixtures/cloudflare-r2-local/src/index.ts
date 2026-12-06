@@ -431,6 +431,44 @@ export default {
       if (!adminAuthorized(request, env)) return json({ error: "FORBIDDEN" }, 403);
       return cleanupIntent(intentId, env);
     }
+    // Local-only controlled-chunk harness: construct synthetic bounded input chunks
+    // inside Workerd so the host HTTP/TCP bridge cannot coalesce them into 4 KiB reads.
+    const syntheticPart = url.pathname.match(/^\/__proof__\/intents\/([a-zA-Z0-9_-]{1,80})\/parts\/(\d+)\/synthetic$/);
+    if (syntheticPart && request.method === "PUT") {
+      if (!adminAuthorized(request, env)) return json({ error: "FORBIDDEN" }, 403);
+      const intent = intents.get(syntheticPart[1]);
+      if (!intent) return json({ error: "INTENT_NOT_FOUND" }, 404);
+      const partNumber = Number(syntheticPart[2]);
+      const plan = intent.partPlan.find((item) => item.partNumber === partNumber);
+      if (!plan) return json({ error: "PART_NOT_ISSUED" }, 403);
+      const chunkBytes = Number(url.searchParams.get("chunkBytes"));
+      if (![64 * 1024, 256 * 1024, 1024 * 1024].includes(chunkBytes)) {
+        return json({ error: "INVALID_SYNTHETIC_CHUNK_SIZE" }, 400);
+      }
+      let remaining = plan.expectedBytes;
+      const syntheticBody = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (remaining <= 0) {
+            controller.close();
+            return;
+          }
+          const size = Math.min(chunkBytes, remaining);
+          const chunk = new Uint8Array(size);
+          chunk.fill(0x5a);
+          remaining -= size;
+          controller.enqueue(chunk);
+        },
+      }, { highWaterMark: 0 });
+      const headers = new Headers(request.headers);
+      headers.set("content-length", String(plan.expectedBytes));
+      const syntheticRequest = new Request(request.url, {
+        method: "PUT",
+        headers,
+        body: syntheticBody,
+      });
+      return uploadPart(syntheticRequest, syntheticPart[1], partNumber, env);
+    }
+
     const part = url.pathname.match(/^\/__proof__\/intents\/([a-zA-Z0-9_-]{1,80})\/parts\/(\d+)$/);
     if (part && request.method === "PUT") {
       const partNumber = Number(part[2]);
