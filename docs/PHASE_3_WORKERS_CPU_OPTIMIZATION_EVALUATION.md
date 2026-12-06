@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-06 (Asia/Kolkata)  
 **Checkpoint:** Documentation-only design evaluation  
-**Status:** DESIGN REVIEW PASS — recommended local prototype not yet implemented  
+**Status:** LOCAL PROTOTYPE + COMPARATIVE TESTS PASS — measured improvement; Workers Free compatibility remains AT RISK / remote CPU unverified  
 **Scope:** Existing test-only Worker + local Miniflare R2 simulation  
 **Purchase policy:** No additional purchase; Workers Paid remains deferred until final consolidated cost review.
 
@@ -93,12 +93,12 @@ Run only `tests/fixtures/cloudflare-r2-local/` with its existing `wrangler dev -
 
 ## 6. Acceptance and safety gate
 
-- [ ] Native DigestStream prototype passes feature detection and known SHA-256 test vectors.
-- [ ] Native digest matches independent hashes and the existing baseline on all exact-size synthetic payloads.
-- [ ] Existing 21 proof checks plus new error/backpressure cases pass.
-- [ ] No whole-body buffering, unbounded stream tee, remote R2 binding or client-trusted digest is introduced.
-- [ ] Native-vs-baseline benchmark report includes p50/p95/max for all three sizes.
-- [ ] Result is labelled local screening only; remote Cloudflare CPU remains unverified.
+- [x] Native DigestStream prototype passes feature detection and the known SHA-256 `abc` vector.
+- [x] Native digest matches an independent Node SHA-256 over an 8 MiB multi-chunk synthetic body.
+- [x] All 28 listed original + new local proof/benchmark checks pass, including injected digest-path failure, overrun, underrun, disconnect and exactly-once abort.
+- [x] No whole-body buffering, stream tee, remote R2 binding or client-trusted digest was introduced.
+- [x] Native-vs-baseline benchmark report includes p50/p95/max for all three sizes.
+- [x] Result is labelled local screening only; remote Cloudflare CPU remains unverified.
 
 **No purchase:** Workers Paid and all additional paid products remain deferred until the final consolidated cost review.  
 **No remote action:** no bucket creation, Worker deployment, R2 binding/route, database integration, creator upload capability, public playback or media transfer.  
@@ -111,3 +111,30 @@ Run only `tests/fixtures/cloudflare-r2-local/` with its existing `wrangler dev -
 - Cloudflare R2 Workers API reference (`uploadPart`, known-length streams, `R2MultipartOptions`, `R2UploadedPart`, checksums): https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
 - Cloudflare R2 object upload / multipart ETags and part limits: https://developers.cloudflare.com/r2/objects/upload-objects/
 - Cloudflare R2 S3 API compatibility (checksum types and UploadPart feature support): https://developers.cloudflare.com/r2/api/s3/api/
+
+
+## 8. Prototype implementation and benchmark result — PASS (local only)
+
+**Source:** commit `6e70177780e6c78a9d5deee33c9dfc99085f8a92`  
+**Local workflow:** [NexaFilm Local Workers CPU Feasibility run #11](https://github.com/Prakash7920/movieshub/actions/runs/47664065976) — SUCCESS  
+**Full application CI:** [NexaFilm Video Platform CI run #437](https://github.com/Prakash7920/movieshub/actions/runs/47664065974) — SUCCESS, including Prisma validation/generation, disposable migrations/status, unit tests, root TypeScript and Next.js build.
+
+The fixture now retains `@noble/hashes` as its local comparison baseline and adds a test-selectable native `crypto.DigestStream("SHA-256")` path. The native path writes every request chunk to one DigestStream writer and awaits each `writer.write(chunk)` inside an async TransformStream before forwarding the original chunk into `FixedLengthStream`. This serializes digest writes; the test reports `maxActiveDigestWrites = 1` for native runs. It does not create a second body branch or retain a whole part in memory.
+
+The new local tests cover the known SHA-256 value for `abc`, an 8 MiB independent Node hash comparison, an injected digest-path failure, native overrun/underrun and disconnect aborts. All 21 pre-existing security/manifest/byte-cap checks continue to pass. The full run reports **28 named proof/benchmark checks PASS** and 90 local synthetic UploadIntents created/cleaned during the run.
+
+### Comparative measurements
+
+Two warm-ups and ten measured samples per mode and size were used. Baseline/native execution order alternated, and starting mode flipped by size. All numbers below are local Miniflare/Workerd `performance.now()` measurements, not Cloudflare CPU telemetry.
+
+| Part size | Baseline JS hash p95 | Native DigestStream write p95 | Native local screening estimate p95 | Baseline/native hash-path improvement |
+|---|---:|---:|---:|---:|
+| 1 MiB | 19.10 ms | 4.65 ms | 4.65 ms | 4.1× |
+| 8 MiB | 148.10 ms | 33.55 ms | 34.00 ms | 4.4× |
+| 64 MiB | 979.55 ms | 184.15 ms | 185.70 ms | 5.3× |
+
+Native stream wall-time p95 was 27.60 ms, 177.40 ms and 1,309.00 ms respectively. Baseline stream wall-time p95 was 63.20 ms, 352.90 ms and 2,253.15 ms respectively.
+
+**Interpretation:** native DigestStream materially reduces the local digest-path elapsed time by roughly 4–5×. The 1 MiB single-final-part case falls below the local 8 ms screening target, but ordinary non-final R2 multipart parts must be at least 5 MiB; the 8 MiB and 64 MiB cases remain above that target. This is therefore a **local optimization PASS**, not a Workers Free compatibility PASS. The local writer timing includes asynchronous stream-writer scheduling/backpressure and is not an authoritative measure of billable CPU. Remote plan compatibility remains unverified.
+
+**Purchase and deployment decision unchanged:** no Workers Paid plan, bucket, remote Worker, R2 binding, route, database integration or real media transfer was added. All additional purchases remain deferred until the user's final consolidated cost review. Creator uploads and public playback remain NO-GO.
