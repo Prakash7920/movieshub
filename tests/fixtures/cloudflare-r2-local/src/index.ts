@@ -339,6 +339,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
         digestWriteElapsedMs,
         maxActiveDigestWrites,
         meterTransformElapsedMs,
+        observedChunkCount,
         digestFinalizeElapsedMs,
         streamElapsedMs,
         localScreeningEstimateMs,
