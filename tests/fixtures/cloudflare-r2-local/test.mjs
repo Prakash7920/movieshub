@@ -55,6 +55,10 @@ async function createIntent(options = {}) {
     expectedTotalBytes: expectedBytes,
     parts: [{ partNumber: 1, expectedBytes, expectedSha256 }],
     ttlSeconds,
+    hashMode: options.hashMode || "baseline",
+    ...(options.simulateDigestFailureAfterBytes === undefined
+      ? {}
+      : { simulateDigestFailureAfterBytes: options.simulateDigestFailureAfterBytes }),
   });
   assert.equal(response.status, 201, response.text);
   createdIntentIds.push(intentId);
@@ -87,6 +91,7 @@ function httpPutStream(options) {
   const bytesToSend = options.bytesToSend;
   const contentLength = options.contentLength;
   const abortAfterBytes = options.abortAfterBytes === undefined ? null : options.abortAfterBytes;
+  const fillByte = options.fillByte === undefined ? 0x5a : options.fillByte;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -136,7 +141,7 @@ function httpPutStream(options) {
       let remaining = bytesToSend;
       while (remaining > 0) {
         const length = Math.min(CHUNK_BYTES, remaining);
-        const chunk = Buffer.alloc(length, 0x5a);
+        const chunk = Buffer.alloc(length, fillByte);
         hash.update(chunk);
         bodyBytesSent += length;
         remaining -= length;
@@ -171,6 +176,8 @@ async function waitForServer() {
         const data = await response.json();
         assert.equal(data.status, "local-only");
         assert.equal(data.r2Binding, "Miniflare simulation");
+        assert.equal(data.nativeDigestStreamAvailable, true,
+          "Pinned local Workerd runtime must expose crypto.DigestStream");
         return;
       }
     } catch (error) { lastError = String(error); }
@@ -288,8 +295,122 @@ async function run() {
     assert.equal(lengthStatus.bytesSeenByPart["1"], undefined);
     assert.equal(lengthStatus.abortCalls, 0);
 
-    // Exact declared Content-Length is admitted and independently metered.
-    const fixedLengthIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024 });
+    // Native DigestStream is verified against a known SHA-256 vector ("abc").
+    const knownVectorSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    const knownVectorIntent = await createIntent({
+      expectedBytes: 3,
+      expectedSha256: knownVectorSha256,
+      hashMode: "native",
+    });
+    const knownVectorResponse = await fetch(BASE + "/__proof__/intents/" + knownVectorIntent.intentId + "/parts/1", {
+      method: "PUT",
+      headers: {
+        authorization: "Bearer " + knownVectorIntent.parts[0].token,
+        "content-length": "3",
+      },
+      body: new TextEncoder().encode("abc"),
+    });
+    const knownVectorResult = await knownVectorResponse.json();
+    assert.equal(knownVectorResponse.status, 201, JSON.stringify(knownVectorResult));
+    assert.equal(knownVectorResult.sha256, knownVectorSha256);
+    assert.equal(knownVectorResult.hashMode, "native");
+
+    // Native mode hashes a larger multi-chunk body and matches independent Node SHA-256.
+    const nativeExactIntent = await createIntent({
+      expectedBytes: 8 * 1024 * 1024,
+      hashMode: "native",
+    });
+    const nativeExactUpload = await httpPutStream({
+      intentId: nativeExactIntent.intentId,
+      token: nativeExactIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024,
+      contentLength: 8 * 1024 * 1024,
+    });
+    assert.equal(nativeExactUpload.status, 201, nativeExactUpload.text);
+    assert.equal(nativeExactUpload.data.hashMode, "native");
+    assert.equal(nativeExactUpload.data.sha256, nativeExactUpload.sentSha256);
+
+    // A native DigestStream write-path failure aborts exactly once and cannot complete.
+    const digestFailureIntent = await createIntent({
+      expectedBytes: 8 * 1024 * 1024,
+      hashMode: "native",
+      simulateDigestFailureAfterBytes: 1024 * 1024,
+    });
+    const digestFailure = await httpPutStream({
+      intentId: digestFailureIntent.intentId,
+      token: digestFailureIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024,
+      contentLength: 8 * 1024 * 1024,
+    });
+    assert.equal(digestFailure.status, 422, digestFailure.text);
+    const digestFailureStatus = await waitForStatus(
+      digestFailureIntent.intentId,
+      (status) => status.state === "ABORTED",
+    );
+    assert.equal(digestFailureStatus.abortCalls, 1);
+    assert.deepEqual(digestFailureStatus.uploadedParts, []);
+    assert.equal(digestFailureStatus.objectExists, false);
+
+    // Native digest mode must abort safely on an over-length stream.
+    const nativeOverflowIntent = await createIntent({
+      expectedBytes: 8 * 1024 * 1024,
+      hashMode: "native",
+    });
+    const nativeOverflow = await httpPutStream({
+      intentId: nativeOverflowIntent.intentId,
+      token: nativeOverflowIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024 + 1,
+    });
+    assert.equal(nativeOverflow.status, 413, nativeOverflow.text);
+    const nativeOverflowStatus = await waitForStatus(
+      nativeOverflowIntent.intentId,
+      (status) => status.state === "ABORTED",
+    );
+    assert.equal(nativeOverflowStatus.abortCalls, 1);
+    assert.deepEqual(nativeOverflowStatus.uploadedParts, []);
+    assert.equal(nativeOverflowStatus.objectExists, false);
+
+    // Native digest mode must abort safely on an under-length stream.
+    const nativeUnderflowIntent = await createIntent({
+      expectedBytes: 8 * 1024 * 1024,
+      hashMode: "native",
+    });
+    const nativeUnderflow = await httpPutStream({
+      intentId: nativeUnderflowIntent.intentId,
+      token: nativeUnderflowIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024 - 1,
+    });
+    assert.equal(nativeUnderflow.status, 413, nativeUnderflow.text);
+    const nativeUnderflowStatus = await waitForStatus(
+      nativeUnderflowIntent.intentId,
+      (status) => status.state === "ABORTED",
+    );
+    assert.equal(nativeUnderflowStatus.abortCalls, 1);
+    assert.deepEqual(nativeUnderflowStatus.uploadedParts, []);
+    assert.equal(nativeUnderflowStatus.objectExists, false);
+
+    // Native digest writer is aborted on client disconnect; no object may complete.
+    const nativeDisconnectIntent = await createIntent({
+      expectedBytes: 8 * 1024 * 1024,
+      hashMode: "native",
+    });
+    const nativeDisconnect = await httpPutStream({
+      intentId: nativeDisconnectIntent.intentId,
+      token: nativeDisconnectIntent.parts[0].token,
+      bytesToSend: 8 * 1024 * 1024,
+      abortAfterBytes: 1024 * 1024,
+    });
+    assert.equal(nativeDisconnect.aborted, true);
+    const nativeDisconnectStatus = await waitForStatus(
+      nativeDisconnectIntent.intentId,
+      (status) => status.state === "ABORTED",
+    );
+    assert.equal(nativeDisconnectStatus.abortCalls, 1);
+    assert.deepEqual(nativeDisconnectStatus.uploadedParts, []);
+    assert.equal(nativeDisconnectStatus.objectExists, false);
+
+    // Exact declared Content-Length is admitted and independently metered (JS baseline).
+    const fixedLengthIntent = await createIntent({ expectedBytes: 8 * 1024 * 1024, hashMode: "baseline" });
     const fixedLengthUpload = await httpPutStream({
       intentId: fixedLengthIntent.intentId,
       token: fixedLengthIntent.parts[0].token,
@@ -411,7 +532,9 @@ async function run() {
     assert.deepEqual(disconnectStatus.uploadedParts, []);
     assert.equal(disconnectStatus.objectExists, false);
 
-    // Local-only CPU feasibility screening: two warm-ups + ten measured uploads per size.
+    // Local-only comparative CPU screen: JS baseline vs native DigestStream.
+    // For each size, each mode receives two warm-ups and ten measured runs.
+    // Mode order alternates on every iteration and flips for successive sizes.
     const benchmarkSizes = [
       { label: "1 MiB", bytes: 1 * 1024 * 1024 },
       { label: "8 MiB", bytes: 8 * 1024 * 1024 },
@@ -431,10 +554,12 @@ async function run() {
       max: Number(Math.max(...values).toFixed(4)),
     });
 
-    for (const size of benchmarkSizes) {
-      const measured = [];
-      for (let iteration = 0; iteration < 12; iteration += 1) {
-        const intent = await createIntent({ expectedBytes: size.bytes });
+    for (let sizeIndex = 0; sizeIndex < benchmarkSizes.length; sizeIndex += 1) {
+      const size = benchmarkSizes[sizeIndex];
+      const measuredByMode = { baseline: [], native: [] };
+      for (let iteration = 0; iteration < 24; iteration += 1) {
+        const mode = ((iteration + sizeIndex) % 2 === 0) ? "baseline" : "native";
+        const intent = await createIntent({ expectedBytes: size.bytes, hashMode: mode });
         const clientStartedAt = performance.now();
         const upload = await httpPutStream({
           intentId: intent.intentId,
@@ -443,39 +568,49 @@ async function run() {
           contentLength: size.bytes,
         });
         const clientWallMs = performance.now() - clientStartedAt;
-        assert.equal(upload.status, 201, size.label + " CPU benchmark upload: " + upload.text);
+        assert.equal(upload.status, 201, size.label + " " + mode + " CPU benchmark upload: " + upload.text);
         assert.equal(upload.data.bytesAccepted, size.bytes);
         assert.equal(upload.data.sha256, upload.sentSha256);
-        assert.ok(upload.data.cpuBenchmark, "Worker must return local CPU screening timings");
+        assert.equal(upload.data.hashMode, mode);
+        assert.equal(upload.data.cpuBenchmark.hashMode, mode);
         assert.ok(upload.data.cpuBenchmark.localScreeningEstimateMs >= 0);
         const cleanup = await adminRequest("DELETE", "/__proof__/intents/" + intent.intentId);
         assert.equal(cleanup.status, 200, cleanup.text);
-        if (iteration >= 2) {
-          measured.push({
+        if (iteration >= 4) {
+          measuredByMode[mode].push({
             ...upload.data.cpuBenchmark,
             clientWallMs,
           });
         }
       }
+      const summarizeMode = (rows) => ({
+        iterations: rows.length,
+        localScreeningEstimateMs: stats(rows.map((row) => row.localScreeningEstimateMs)),
+        tokenVerificationElapsedMs: stats(rows.map((row) => row.tokenVerificationElapsedMs)),
+        byteCounterActiveMs: stats(rows.map((row) => row.byteCounterActiveMs)),
+        hashUpdateMs: stats(rows.map((row) => row.hashUpdateMs)),
+        digestWriteElapsedMs: stats(rows.map((row) => row.digestWriteElapsedMs)),
+        meterTransformElapsedMs: stats(rows.map((row) => row.meterTransformElapsedMs)),
+        digestInitElapsedMs: stats(rows.map((row) => row.digestInitElapsedMs)),
+        digestFinalizeElapsedMs: stats(rows.map((row) => row.digestFinalizeElapsedMs)),
+        streamElapsedMs: stats(rows.map((row) => row.streamElapsedMs)),
+        clientWallMs: stats(rows.map((row) => row.clientWallMs)),
+      });
+      assert.equal(measuredByMode.baseline.length, 10);
+      assert.equal(measuredByMode.native.length, 10);
       benchmarkGroups.push({
         size: size.label,
-        iterations: measured.length,
-        localScreeningEstimateMs: stats(measured.map((row) => row.localScreeningEstimateMs)),
-        tokenVerificationElapsedMs: stats(measured.map((row) => row.tokenVerificationElapsedMs)),
-        meterActiveMs: stats(measured.map((row) => row.meterActiveMs)),
-        hashUpdateMs: stats(measured.map((row) => row.hashUpdateMs)),
-        digestInitElapsedMs: stats(measured.map((row) => row.digestInitElapsedMs)),
-        digestFinalizeElapsedMs: stats(measured.map((row) => row.digestFinalizeElapsedMs)),
-        streamElapsedMs: stats(measured.map((row) => row.streamElapsedMs)),
-        clientWallMs: stats(measured.map((row) => row.clientWallMs)),
+        baseline: summarizeMode(measuredByMode.baseline),
+        native: summarizeMode(measuredByMode.native),
       });
     }
     const cpuBenchmarkReport = {
-      mode: "local-miniflare-screening-only",
-      warmupsPerSize: 2,
-      measuredIterationsPerSize: 10,
+      mode: "local-miniflare-baseline-vs-native-digeststream",
+      warmupsPerModePerSize: 2,
+      measuredIterationsPerModePerSize: 10,
+      order: "alternating baseline/native order; starting mode flips by size",
       thresholdsMs: { screeningTarget: 8, workersFreeDocumentedCpuLimit: 10 },
-      note: "Not Cloudflare CPU telemetry. Token verification is async elapsed time; meter timing is active synchronous JS section timing. Local results cannot certify remote Free-plan CPU compatibility.",
+      note: "Not Cloudflare CPU telemetry. The native digest write timing includes stream-writer scheduling/backpressure; it is a local comparative elapsed-time proxy, not pure CPU. No remote Cloudflare endpoint is used.",
       groups: benchmarkGroups,
     };
     console.log("CPU_BENCHMARK_REPORT=" + JSON.stringify(cpuBenchmarkReport));
@@ -504,6 +639,13 @@ async function run() {
         "client disconnect aborted multipart once",
         "Worker source contains no whole-request buffering calls",
         "Wrangler config contains no remote R2 binding",
+        "native crypto.DigestStream SHA-256 matches the known abc vector",
+        "native DigestStream SHA-256 matches independent Node hash for an 8 MiB multi-chunk body",
+        "simulated native digest writer failure aborts multipart exactly once",
+        "native DigestStream overrun aborts multipart exactly once",
+        "native DigestStream underrun aborts multipart exactly once",
+        "native DigestStream client disconnect aborts multipart exactly once",
+        "baseline and native DigestStream benchmarks each include two warm-ups and ten measured samples per size",
       ],
       partBytes: PART_BYTES,
       chunkBytes: CHUNK_BYTES,
