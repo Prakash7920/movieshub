@@ -1,7 +1,8 @@
 # NexaFilm Phase 4.9 — Version-Bound Playback Authorization
 
-**Status:** IN PROGRESS — Subtask 4.9.1 implementation prepared; CI verification pending
+**Status:** PASS — Subtask 4.9.1 immutable playback-context binding verified 2026-12-06
 **Branch:** `rebuild/youtube-style-video-platform`
+**Verified commit:** `e441d51e5495e75970ff124699b7f5ee1bc2dd48`
 **Scope:** consume Phase 4.8 immutable source/rendition lineage in the trusted playback context resolver.
 
 ## 1. Finding
@@ -38,4 +39,8 @@ The existing `NEXAFILM_PLAYBACK_CONTEXT_DB_TESTS=true` gate runs only in the Git
 
 ## 5. Verification
 
-This document is a scope and implementation record, not a PASS claim. CI/Prisma/PostgreSQL/TypeScript/Next build evidence will be recorded only after the exact commit completes those checks successfully.
+GitHub Actions push [#47684568651](https://github.com/Prakash7920/movieshub/actions/runs/47684568651): **SUCCESS**. Prisma schema validation and Client generation, fresh disposable PostgreSQL migration deploy/status, full suite (**164 passed, 0 failed**), TypeScript and Next.js production build all PASS.
+
+Vercel Preview status: **SUCCESS** — [deployment](https://vercel.com/nexa-cead/movieshub/CPyxWWeA4XHuUW9DGB1aUDAJ1pWa). PR #20 remains open and unmerged.
+
+This PASS closes Subtask 4.9.1 only. Phase 4.9 overall remains IN PROGRESS; real playback remains NO-GO.
