@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-06 (Asia/Kolkata)  
 **Checkpoint:** No-cost local feasibility benchmark  
-**Status:** BENCHMARK EXECUTED — LOCAL CPU SCREENING AT RISK; remote Cloudflare CPU NOT VERIFIED  
+**Status:** JS BASELINE AT RISK; native DigestStream improves local screening by 4–5×, but ordinary part sizes still exceed the 8 ms local target; remote Cloudflare CPU NOT VERIFIED  
 **Scope:** Existing test-only Worker + local Miniflare R2 simulation only  
 **Purchase policy:** All additional purchases, including Workers Paid, are deferred until the final consolidated cost review.
 
@@ -98,3 +98,22 @@ The result must be one of:
 - **BLOCKED** — local Workerd timing cannot provide an adequate CPU estimate.
 
 Workers Paid purchase and remote proof remain deferred until the final consolidated cost review. Creator uploads and public playback remain NO-GO.
+
+
+## 7. Native streaming digest comparison — local optimization PASS, plan status still AT RISK (2026-12-06)
+
+The follow-on local-only prototype and comparison are recorded in `docs/PHASE_3_WORKERS_CPU_OPTIMIZATION_EVALUATION.md`. Workflow [#11](https://github.com/Prakash7920/movieshub/actions/runs/47664065976) passed fixture TypeScript and all 28 listed local proof/benchmark checks. Full application CI [#437](https://github.com/Prakash7920/movieshub/actions/runs/47664065974) also passed.
+
+Native `crypto.DigestStream("SHA-256")` versus existing `@noble/hashes` baseline (p95, local Workerd elapsed-time proxies):
+
+| Part size | JS baseline hash update | Native DigestStream write | Native screening estimate |
+|---|---:|---:|---:|
+| 1 MiB | 19.10 ms | 4.65 ms | 4.65 ms |
+| 8 MiB | 148.10 ms | 33.55 ms | 34.00 ms |
+| 64 MiB | 979.55 ms | 184.15 ms | 185.70 ms |
+
+Native digest writes are serialized with maximum one in-flight writer operation, and the transform awaits each write. The known `abc` vector and independent 8 MiB Node SHA-256 match; all original byte-cap, ownership, replay, manifest, overflow, underflow, disconnect and abort checks remain PASS.
+
+**Decision:** native DigestStream is a successful local optimization (about 4–5× lower digest-path elapsed time), but ordinary non-final R2 parts must be at least 5 MiB and the 8 MiB and 64 MiB local results remain above the internal 8 ms target. Workers Free compatibility therefore remains **AT RISK / UNVERIFIED**, not PASS or a proven remote failure. The local timings include writer scheduling/backpressure and cannot be treated as Cloudflare CPU telemetry. No purchase, remote deployment or creator upload is authorized.
+
+**Next local investigation:** measure the minimum valid 5 MiB non-final part and compare bounded input chunk sizes (64 KiB, 256 KiB and 1 MiB) using native DigestStream. Preserve exact byte counting, a single in-flight digest write, independent SHA-256, FixedLengthStream, cancellation/abort, and no whole-body buffering. Keep all purchases deferred until the final consolidated cost review.
