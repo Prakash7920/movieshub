@@ -3,7 +3,7 @@ import {
   PLAYBACK_RESOURCE_SCOPES,
   type IssuedPlaybackGrant,
   type PlaybackDeliveryAdapter,
-} from "@/lib/playback/playback-delivery-adapter";
+} from "./playback-delivery-adapter";
 
 export type PlaybackVisibility = "PUBLIC" | "UNLISTED" | "PRIVATE";
 export type PlaybackVideoStatus = "DRAFT" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "REMOVED";
