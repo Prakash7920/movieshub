@@ -358,3 +358,18 @@ Execution remains **NO-GO** until the account owner explicitly approves this exa
 - [Audit Logs v2 retention](https://developers.cloudflare.com/fundamentals/account/account-security/audit-logs/)
 - [Cloudflare subscription cancellation](https://developers.cloudflare.com/billing/manage/cancel-subscription/)
 - [Cloudflare billing FAQ](https://developers.cloudflare.com/billing/understand/faq/)
+
+## 11. Read-only connector inventory follow-up — 2026-12-06
+
+The Cloudflare connector was used for read-only account inventory after the local ingress benchmark. These results supersede earlier screenshots in this document that predate R2 subscription activation.
+
+- The account-list request returned one account. The account identifier is deliberately omitted from this document.
+- The Worker scripts inventory returned the existing `movieshub` Worker. Its API response had `routes: null`; no active route was reported. This is an inventory result only; no Worker was created, modified or deployed.
+- The Workers subdomain read endpoint succeeded and confirmed that a subdomain is configured. The subdomain value is intentionally not reproduced here.
+- The R2 List Buckets endpoint succeeded with `buckets: []` and `total_count: 0`. The inventory therefore confirms that no R2 bucket currently exists in this account.
+- The subscriptions endpoint returned HTTP 403 / Cloudflare error 10000 because the connector does not have the accepted **Billing Read** (`billing:read`) scope. The ChatGPT reconnect screen separately displayed **“Requested scopes are not allowed for connector”**. Billing subscription state could not be independently verified through the API. Do not request Billing Write as a workaround.
+- Owner-supplied Cloudflare dashboard evidence dated 2026-12-06 records **R2 Paid — renews 2027-01-06** and **Workers Free — Active**. Treat this as screenshot evidence; the API subscription endpoint remains blocked. The user has deferred any remaining purchases, including Workers Paid, pending a consolidated cost review.
+
+**Checkpoint result:** Workers inventory, configured subdomain and empty R2 bucket inventory are **READ-ONLY PASS**. Billing subscription API verification is **BLOCKED** by the connector scope allow-list. Cloudflare feedback was submitted for the reconnect-scope failure (submission ID `4ae30087-6766-46e3-aa2e-ae38a0d8fd8b`).
+
+**Strict boundary:** no Billing Write scope, subscription change, spend-policy change, bucket creation, Worker deployment, route/domain change, secret, remote binding, object, upload, creator capability, database, or Production resource was created or modified. The remote 8 MiB provider proof remains **NOT APPROVED / NO-GO** until the separately required owner approvals and least-privilege prerequisites are satisfied.
