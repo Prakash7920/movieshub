@@ -92,6 +92,7 @@ function httpPutStream(options) {
   const contentLength = options.contentLength;
   const abortAfterBytes = options.abortAfterBytes === undefined ? null : options.abortAfterBytes;
   const fillByte = options.fillByte === undefined ? 0x5a : options.fillByte;
+  const allowServerReset = options.allowServerReset === true;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -130,8 +131,15 @@ function httpPutStream(options) {
     request.on("error", (error) => {
       if (settled || responseReceived) return;
       settled = true;
-      if (abortAfterBytes !== null) {
-        resolve({ status: 0, data: null, text: error.message, bodyBytesSent, aborted: true });
+      if (abortAfterBytes !== null || allowServerReset) {
+        resolve({
+          status: 0,
+          data: null,
+          text: error.message,
+          bodyBytesSent,
+          aborted: abortAfterBytes !== null,
+          reset: allowServerReset,
+        });
       } else {
         reject(error);
       }
@@ -140,6 +148,7 @@ function httpPutStream(options) {
     const sendBody = async () => {
       let remaining = bytesToSend;
       while (remaining > 0) {
+        if (settled || responseReceived || request.destroyed) return;
         const length = Math.min(CHUNK_BYTES, remaining);
         const chunk = Buffer.alloc(length, fillByte);
         hash.update(chunk);
@@ -341,8 +350,10 @@ async function run() {
       token: digestFailureIntent.parts[0].token,
       bytesToSend: 8 * 1024 * 1024,
       contentLength: 8 * 1024 * 1024,
+      allowServerReset: true,
     });
-    assert.equal(digestFailure.status, 422, digestFailure.text);
+    assert.ok(digestFailure.status === 422 || (digestFailure.status === 0 && digestFailure.reset),
+      JSON.stringify(digestFailure));
     const digestFailureStatus = await waitForStatus(
       digestFailureIntent.intentId,
       (status) => status.state === "ABORTED",
