@@ -138,3 +138,36 @@ Native stream wall-time p95 was 27.60 ms, 177.40 ms and 1,309.00 ms respectively
 **Interpretation:** native DigestStream materially reduces the local digest-path elapsed time by roughly 4–5×. The 1 MiB single-final-part case falls below the local 8 ms screening target, but ordinary non-final R2 multipart parts must be at least 5 MiB; the 8 MiB and 64 MiB cases remain above that target. This is therefore a **local optimization PASS**, not a Workers Free compatibility PASS. The local writer timing includes asynchronous stream-writer scheduling/backpressure and is not an authoritative measure of billable CPU. Remote plan compatibility remains unverified.
 
 **Purchase and deployment decision unchanged:** no Workers Paid plan, bucket, remote Worker, R2 binding, route, database integration or real media transfer was added. All additional purchases remain deferred until the user's final consolidated cost review. Creator uploads and public playback remain NO-GO.
+
+
+## 9. Minimum non-final multipart part and controlled chunk-size comparison — PASS (local only)
+
+**Local workflow:** [NexaFilm Local Workers CPU Feasibility run #19](https://github.com/Prakash7920/movieshub/actions/runs/47665589549) — SUCCESS  
+**Full application CI:** [NexaFilm Video Platform CI run #457](https://github.com/Prakash7920/movieshub/actions/runs/47665589577) — SUCCESS, including Prisma validation/generation, disposable migrations/status, unit tests, root TypeScript and Next.js build.  
+**Source revision:** a42233eabd38f4814215f0847f0f09d3fb39443e.
+
+Cloudflare's current R2 multipart documentation (last updated 2026-11-30) says every part except the final part must be at least 5 MiB. The local benchmark therefore creates a two-part multipart upload for every measurement: **part 1 = exactly 5 MiB non-final**, part 2 = **1 MiB final**. Each pair is uploaded, the completion manifest is verified, final object size is checked at 6 MiB, and the local object is deleted after the run. All four benchmark configurations successfully completed this two-part object.
+
+The first attempt used the loopback HTTP client to write 64 KiB/256 KiB/1 MiB payload blocks, but Workerd's local HTTP bridge delivered the body to the Worker as 4 KiB chunks in all cases. That first data set was rejected as an invalid chunk-size comparison. The final test instead uses a local-only admin-protected synthetic-stream route that constructs the bounded source ReadableStream inside Workerd with highWaterMark 0, then calls the same uploadPart pipeline. This isolates the effect of actual 64 KiB/256 KiB/1 MiB stream chunk boundaries on byte counting and native digest writes. It does not claim that network ingress will preserve those boundaries; a separate actual-ingress coalescing test remains required.
+
+### Benchmark methodology
+
+- Four configurations: JavaScript @noble/hashes baseline at 256 KiB; native crypto.DigestStream SHA-256 at 64 KiB, 256 KiB and 1 MiB.
+- Two warm-up completions and ten measured completions per configuration.
+- Configuration order alternated forward/reverse on each round.
+- 5 MiB part bytes were identical synthetic 0x5a data. The 1 MiB trailing final part was also synthetic and independently hashed.
+- The Worker asserted exact observed maximum chunk size and exact chunk count for the 5 MiB part; all native runs retained exactly one in-flight digest write.
+- Measurements are Workerd/Miniflare performance.now elapsed-time proxies, not Cloudflare CPU telemetry.
+
+| Configuration | Actual chunk count / max chunk | Digest p95 | Local screening p95 | Stream wall p95 | Client wall p95 |
+|---|---:|---:|---:|---:|---:|
+| JS baseline / 256 KiB | 20 / 256 KiB | 87.00 ms JS hash update | 97.10 ms | 157.20 ms | 164.93 ms |
+| Native / 64 KiB | 80 / 64 KiB | 6.55 ms | 6.55 ms | 71.75 ms | 79.22 ms |
+| Native / 256 KiB | 20 / 256 KiB | 5.00 ms | 5.00 ms | 74.55 ms | 81.87 ms |
+| Native / 1 MiB | 5 / 1 MiB | 4.55 ms | 5.55 ms | 123.75 ms | 134.99 ms |
+
+**Decision:** all three native controlled-chunk configurations completed the true 5 MiB non-final + 1 MiB final multipart object and passed SHA-256, byte-cap, manifest, ETag, abort and cleanup checks. All native digest/screening p95 values were below the internal 8 ms screen in this controlled local stream test. The 1 MiB chunk had the lowest digest p95 but materially higher stream/client wall time; 64 KiB had the highest digest p95 and most chunks. **256 KiB is the best balanced local candidate**: 5.00 ms screening p95 with 74.55 ms stream wall p95 and 20 exact chunks.
+
+This is a **controlled local stream-path PASS only**. The separate actual loopback HTTP test revealed 4 KiB Workerd input chunking, so the synthetic chunk-boundary result cannot be applied directly to real incoming requests. Cloudflare's authoritative per-invocation CPU time and deployed request-body chunking remain unverified; Workers Free compatibility stays **AT RISK / UNVERIFIED**. Do not enable upload or remote resources from this result.
+
+**Next engineering step:** test a bounded 256 KiB coalescing transform on the real local HTTP Request.body path (compare 64 KiB, 256 KiB and 1 MiB aggregation targets) while preserving backpressure, one in-flight DigestStream write, exact byte counting, FixedLengthStream, abort-on-overrun/underrun/disconnect and no whole-body buffering. Record maximum retained buffer size and observed input/output chunk counts separately. Do not deploy remotely or purchase Workers Paid.
