@@ -578,12 +578,19 @@ export function toPlaybackVersionBinding(
   if (!resolution.ok) return null;
   const refs = resolution.internalVersionRefs;
   if (
+    !refs.assetId ||
+    !resolution.context.asset ||
+    refs.assetId !== resolution.context.asset.id ||
     !refs.sourceVersionId ||
     !refs.sourceObjectKey ||
     !refs.sourceObjectVersion ||
     !refs.sourceSha256 ||
-    !resolution.context.asset ||
+    !/^[a-f0-9]{64}$/.test(refs.sourceSha256) ||
     refs.sourceSha256 !== resolution.context.asset.sourceSha256 ||
+    !refs.sourceFileSizeBytes ||
+    !/^[1-9][0-9]{0,19}$/.test(refs.sourceFileSizeBytes) ||
+    !refs.sourceMimeType ||
+    refs.sourceMimeType.trim().length === 0 ||
     refs.renditions.length === 0
   ) {
     return null;
