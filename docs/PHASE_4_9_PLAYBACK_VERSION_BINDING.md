@@ -1,8 +1,8 @@
 # NexaFilm Phase 4.9 — Version-Bound Playback Authorization
 
-**Status:** Subtasks 4.9.1 and 4.9.2 PASS — verified 2026-12-06
+**Status:** Subtasks 4.9.1, 4.9.2 and 4.9.3 PASS — verified 2026-12-07 (Asia/Kolkata)
 **Branch:** `rebuild/youtube-style-video-platform`
-**Latest verified contract commit:** `a76ec655663c9e3b15f62d7fc29934a5a9c44696`
+**Latest verified commit:** `37634d3b659d59cbc76166cdc51e9154821f50c8`
 
 ## 1. Subtask 4.9.1 — Immutable playback-context binding
 
@@ -49,15 +49,46 @@ On verified contract commit `a76ec655663c9e3b15f62d7fc29934a5a9c44696`:
 
 All database tests ran only against the fresh disposable PostgreSQL service created and destroyed by GitHub Actions. No persistent database migration or mutation was performed. PR #20 remains open and unmerged.
 
-## 4. Explicit security boundary
+## 4. Subtask 4.9.3 — Server-only authorization-to-grant orchestration
+
+Added `lib/playback/playback-grant-service.ts` with `createPlaybackGrantService({ resolveContext, delivery })`. The service is server-only orchestration and is not wired to an HTTP route.
+
+Execution order:
+
+1. Validate the playback request inputs. A supplied unlisted secret must be a 256-bit lowercase-hex value and must be accompanied by a server-derived rate-limit identity.
+2. Call the trusted resolver; map identity, rate-limit, unknown-resource and dependency errors into safe service failures.
+3. Convert the successful resolver response through `toPlaybackVersionBinding`.
+4. Fail with `VERSION_BINDING_INVALID` if the resolver lacks an exact matching asset/source version, source object key/version/digest or required source byte-size/MIME snapshot, or if no rendition is available.
+5. Run `authorizePlayback` with the trusted policy context and exact immutable version binding. Policy or grant-contract failure prevents adapter invocation.
+6. Invoke only the injected delivery adapter after every prior gate passes.
+7. Return only the opaque server-side adapter receipt, expiry and adapter-kind marker. The service result does not contain source/rendition IDs, storage keys, object versions, hashes or the share secret.
+
+The service does not configure a production adapter. The existing adapter used by CI remains test-only and returns only a fake opaque reference.
+
+### Tests and verification
+
+Added `tests/playback-grant-service.test.ts` with six cases covering invalid input short-circuit, resolver failure/rate limiting, policy denial, missing/changed/incomplete immutable version snapshots, exact source/latest rendition forwarding, and delivery-failure sanitization. The lineage snapshot tests assert that no delivery call occurs on failure.
+
+Verified commit `37634d3b659d59cbc76166cdc51e9154821f50c8`:
+
+- GitHub Actions push [#47696625532](https://github.com/Prakash7920/movieshub/actions/runs/47696625532): **SUCCESS**.
+- GitHub Actions pull request [#47696630057](https://github.com/Prakash7920/movieshub/actions/runs/47696630057): **SUCCESS**.
+- Prisma schema validation and Prisma Client generation: **PASS**.
+- Fresh disposable PostgreSQL migration deploy and migration status: **PASS**.
+- Full suite: **171 passed, 0 failed, 0 cancelled, 0 skipped**.
+- TypeScript and Next.js production build: **PASS**.
+- Vercel Preview status: **SUCCESS** — [deployment](https://vercel.com/nexa-cead/movieshub/2SRTPpJagnXfoVA1A977kstmYFqX).
+
+All database integration tests ran only against the disposable PostgreSQL service created and destroyed by GitHub Actions. The PR remains open and unmerged.
+## 5. Explicit security boundary
 
 - The adapter contract is fake-only. No real provider, provider account, signed URL, playback cookie, bearer token, HLS manifest/playlist/segment/subtitle, source URL or media bytes have been created or served.
 - Source/rendition IDs, object keys, object versions, digests and share credential identifiers remain server-only and must never be put into URLs, logs, analytics, React props or client DTOs.
 - No provider selection, paid resource, billing setting, runtime secret, Preview database, Neon database or Production resource is changed.
 - Real playback remains NO-GO until the complete server orchestration, playback route, provider implementation, per-child-resource authorization, cache isolation, revocation and end-to-end security tests are separately completed and verified.
 
-## 5. Next single task
+## 6. Next single task
 
-After separate approval: **Phase 4.9.3 — server-only authorization-to-grant orchestration**, joining the trusted Prisma resolver, `toPlaybackVersionBinding`, policy evaluation and fake delivery adapter in one tested service. Keep this subtask free of HTTP routes, real providers, signed URLs and media delivery.
+After separate approval: **Phase 4.9.4 — delivery-provider selection and cost/security gate.** Compare current provider candidates for immutable object-version pinning, HLS child-resource authorization, short-lived grants, revocation and cache isolation. Keep this review provider-neutral: no account, paid plan, billing change or resource creation. A concrete provider must be approved before provider-specific adapter or route implementation.
 
-Phase 4.9.1 and 4.9.2 are PASS. Phase 4.9 overall remains IN PROGRESS; real playback remains NO-GO.
+Phase 4.9.1, 4.9.2 and 4.9.3 are PASS. Phase 4.9 overall remains IN PROGRESS; real playback remains NO-GO.
