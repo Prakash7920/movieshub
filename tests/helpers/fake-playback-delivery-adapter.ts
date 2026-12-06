@@ -19,6 +19,8 @@ export class FakePlaybackDeliveryAdapter implements PlaybackDeliveryAdapter {
   async issuePlaybackGrant(request: PlaybackGrantRequest): Promise<IssuedPlaybackGrant> {
     this.calls.push({
       ...request,
+      sourceVersion: { ...request.sourceVersion },
+      renditions: request.renditions.map((rendition) => ({ ...rendition })),
       scopes: [...request.scopes],
       expiresAt: new Date(request.expiresAt),
     });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { prisma } from "../lib/prisma";
-import { createPlaybackContextResolver } from "../lib/playback/playback-context-resolver";
+import { createPlaybackContextResolver, toPlaybackVersionBinding } from "../lib/playback/playback-context-resolver";
 import { evaluatePlaybackAuthorization } from "../lib/playback/playback-authorization";
 import { hashShareSecret } from "../lib/security/share-secret";
 import type { getApiSession } from "../lib/security/api-session";
@@ -134,6 +134,22 @@ async function createFixture(options: FixtureOptions = {}) {
           storageObjectVersion: "rendition-version-" + suffix,
           sha256: "b".repeat(64),
           fileSizeBytes: 512n,
+          mimeType: "application/vnd.apple.mpegurl",
+        },
+      });
+
+      await prisma.videoRenditionVersion.create({
+        data: {
+          assetId: asset.id,
+          videoId,
+          sourceVersionId: sourceVersion.id,
+          sourceSha256: SHA256,
+          profileKey: "hls-720p",
+          revision: 2,
+          storageObjectKey: "private/renditions/" + suffix + "/hls-720p-r2.m3u8",
+          storageObjectVersion: "rendition-version-latest-" + suffix,
+          sha256: "c".repeat(64),
+          fileSizeBytes: 513n,
           mimeType: "application/vnd.apple.mpegurl",
         },
       });
@@ -311,11 +327,20 @@ test("Phase 4.5 PostgreSQL resolver: trusted session, assignments, release chain
     assert.equal(result.context.copyrightRelease?.reviewerAuthorized, true);
     assert.equal(result.internalVersionRefs.uploadIntentId !== null, true);
     assert.equal(result.internalVersionRefs.sourceVersionId !== null, true);
+    assert.equal(result.internalVersionRefs.sourceObjectKey, f.storageObjectKey);
+    assert.equal(result.internalVersionRefs.sourceSha256, SHA256);
     assert.equal(result.internalVersionRefs.sourceObjectVersion?.startsWith("source-version-"), true);
     assert.equal(result.internalVersionRefs.renditions.length, 1);
     assert.equal(result.internalVersionRefs.renditions[0].profileKey, "hls-720p");
-    assert.equal(result.internalVersionRefs.renditions[0].revision, 1);
-    assert.equal(result.internalVersionRefs.renditions[0].storageObjectVersion.startsWith("rendition-version-"), true);
+    assert.equal(result.internalVersionRefs.renditions[0].revision, 2);
+    assert.equal(result.internalVersionRefs.renditions[0].sha256, "c".repeat(64));
+    assert.equal(result.internalVersionRefs.renditions[0].storageObjectVersion.startsWith("rendition-version-latest-"), true);
+    const grantBinding = toPlaybackVersionBinding(result);
+    assert.equal(grantBinding?.sourceVersion.id, result.internalVersionRefs.sourceVersionId);
+    assert.equal(grantBinding?.sourceVersion.sha256, SHA256);
+    assert.equal(grantBinding?.renditions.length, 1);
+    assert.equal(grantBinding?.renditions[0].sourceVersionId, result.internalVersionRefs.sourceVersionId);
+    assert.equal(grantBinding?.renditions[0].revision, 2);
     assert.equal(evaluatePlaybackAuthorization(result.context).allowed, true);
   });
 

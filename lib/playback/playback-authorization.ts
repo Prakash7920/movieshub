@@ -3,6 +3,7 @@ import {
   PLAYBACK_RESOURCE_SCOPES,
   type IssuedPlaybackGrant,
   type PlaybackDeliveryAdapter,
+  type PlaybackVersionBinding,
 } from "./playback-delivery-adapter";
 
 export type PlaybackVisibility = "PUBLIC" | "UNLISTED" | "PRIVATE";
@@ -75,6 +76,7 @@ export type PlaybackDenialCode =
   | "PRIVATE_OWNER_ONLY"
   | "UNLISTED_CREDENTIAL_REQUIRED"
   | "INVALID_AUTHORIZATION_CONTEXT"
+  | "VERSION_BINDING_INVALID"
   | "DELIVERY_UNAVAILABLE";
 
 export type PlaybackAuthorizationDecision =
@@ -209,12 +211,76 @@ export type PlaybackAuthorizationResult =
  * Runs the pure policy first and invokes only the injected delivery adapter.
  * Production routes/providers are deliberately not wired by this checkpoint.
  */
+function isNonEmptyBoundedText(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.trim().length > 0 && value.length <= maxLength;
+}
+
+/** Validate the complete immutable lineage before any delivery adapter is invoked. */
+export function isValidPlaybackVersionBinding(
+  value: unknown,
+  expectedSourceSha256: string,
+): value is PlaybackVersionBinding {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  const source = candidate.sourceVersion;
+  const renditions = candidate.renditions;
+  if (!source || typeof source !== "object" || !Array.isArray(renditions) || renditions.length < 1 || renditions.length > 16) {
+    return false;
+  }
+
+  const sourceRecord = source as Record<string, unknown>;
+  if (
+    !isNonEmptyBoundedText(sourceRecord.id, 128) ||
+    !isNonEmptyBoundedText(sourceRecord.storageObjectKey, 512) ||
+    !isNonEmptyBoundedText(sourceRecord.storageObjectVersion, 512) ||
+    typeof sourceRecord.sha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(sourceRecord.sha256) ||
+    sourceRecord.sha256 !== expectedSourceSha256
+  ) {
+    return false;
+  }
+
+  const seenIds = new Set<string>();
+  const seenProfiles = new Set<string>();
+  for (const item of renditions) {
+    if (!item || typeof item !== "object") return false;
+    const rendition = item as Record<string, unknown>;
+    if (
+      !isNonEmptyBoundedText(rendition.id, 128) ||
+      seenIds.has(rendition.id) ||
+      rendition.sourceVersionId !== sourceRecord.id ||
+      !isNonEmptyBoundedText(rendition.profileKey, 64) ||
+      !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(rendition.profileKey) ||
+      seenProfiles.has(rendition.profileKey) ||
+      typeof rendition.revision !== "number" ||
+      !Number.isSafeInteger(rendition.revision) ||
+      (rendition.revision as number) < 1 ||
+      !isNonEmptyBoundedText(rendition.storageObjectKey, 512) ||
+      !isNonEmptyBoundedText(rendition.storageObjectVersion, 512) ||
+      typeof rendition.sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(rendition.sha256) ||
+      typeof rendition.fileSizeBytes !== "string" ||
+      !/^[1-9][0-9]{0,19}$/.test(rendition.fileSizeBytes) ||
+      !isNonEmptyBoundedText(rendition.mimeType, 127)
+    ) {
+      return false;
+    }
+    seenIds.add(rendition.id);
+    seenProfiles.add(rendition.profileKey);
+  }
+  return true;
+}
+
 export async function authorizePlayback(
   context: PlaybackAuthorizationContext,
   delivery: PlaybackDeliveryAdapter,
+  versionBinding: PlaybackVersionBinding | null | undefined,
 ): Promise<PlaybackAuthorizationResult> {
   const decision = evaluatePlaybackAuthorization(context);
   if (!decision.allowed) return { ok: false, code: decision.code };
+  if (!isValidPlaybackVersionBinding(versionBinding, decision.assetSha256)) {
+    return { ok: false, code: "VERSION_BINDING_INVALID" };
+  }
 
   const expiresAt = new Date(context.now.getTime() + PLAYBACK_GRANT_TTL_SECONDS * 1000);
   try {
@@ -222,6 +288,8 @@ export async function authorizePlayback(
       videoId: decision.videoId,
       assetId: decision.assetId,
       assetSha256: decision.assetSha256,
+      sourceVersion: versionBinding.sourceVersion,
+      renditions: versionBinding.renditions,
       audience: "nexafilm-hls-playback",
       scopes: PLAYBACK_RESOURCE_SCOPES,
       expiresAt,

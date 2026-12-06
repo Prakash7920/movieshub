@@ -8,6 +8,7 @@ import type {
 import { getApiSession } from "@/lib/security/api-session";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { hashShareSecret, isWellFormedShareSecret } from "@/lib/security/share-secret";
+import type { PlaybackVersionBinding } from "./playback-delivery-adapter";
 
 type ApiSession = Awaited<ReturnType<typeof getApiSession>>;
 
@@ -547,6 +548,42 @@ export function createPlaybackContextResolver(dependencies: ResolverDependencies
     } catch {
       return { ok: false, code: "CONTEXT_UNAVAILABLE" };
     }
+  };
+}
+
+
+/**
+ * Convert a successful resolver result into the exact provider-neutral version
+ * binding. Callers must keep this value server-side and must not serialize it.
+ */
+export function toPlaybackVersionBinding(
+  resolution: PlaybackContextResolution,
+): PlaybackVersionBinding | null {
+  if (!resolution.ok) return null;
+  const refs = resolution.internalVersionRefs;
+  if (
+    !refs.sourceVersionId ||
+    !refs.sourceObjectKey ||
+    !refs.sourceObjectVersion ||
+    !refs.sourceSha256 ||
+    !resolution.context.asset ||
+    refs.sourceSha256 !== resolution.context.asset.sourceSha256 ||
+    refs.renditions.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    sourceVersion: {
+      id: refs.sourceVersionId,
+      storageObjectKey: refs.sourceObjectKey,
+      storageObjectVersion: refs.sourceObjectVersion,
+      sha256: refs.sourceSha256,
+    },
+    renditions: refs.renditions.map((rendition) => ({
+      ...rendition,
+      sourceVersionId: refs.sourceVersionId!,
+    })),
   };
 }
 

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  authorizePlayback,
   evaluatePlaybackAuthorization,
   type PlaybackAuthorizationContext,
   type PlaybackReleaseDecision,
 } from "../lib/playback/playback-authorization";
+import type { PlaybackVersionBinding } from "../lib/playback/playback-delivery-adapter";
+import { authorizePlayback as authorizePlaybackWithBinding } from "../lib/playback/playback-authorization";
 import { PLAYBACK_GRANT_TTL_SECONDS } from "../lib/playback/playback-delivery-adapter";
 import { FakePlaybackDeliveryAdapter } from "./helpers/fake-playback-delivery-adapter";
 
@@ -15,6 +16,34 @@ const VIDEO_ID = "video-1";
 const ASSET_ID = "asset-1";
 const CHANNEL_ID = "channel-1";
 const SHA256 = "a".repeat(64);
+
+const VERSION_BINDING: PlaybackVersionBinding = {
+  sourceVersion: {
+    id: "source-version-1",
+    storageObjectKey: "private/source/source-1.mp4",
+    storageObjectVersion: "source-object-version-1",
+    sha256: SHA256,
+  },
+  renditions: [{
+    id: "rendition-version-1",
+    sourceVersionId: "source-version-1",
+    profileKey: "hls-720p",
+    revision: 1,
+    storageObjectKey: "private/renditions/rendition-1/index.m3u8",
+    storageObjectVersion: "rendition-object-version-1",
+    sha256: "b".repeat(64),
+    fileSizeBytes: "512",
+    mimeType: "application/vnd.apple.mpegurl",
+  }],
+};
+
+function authorizePlayback(
+  input: PlaybackAuthorizationContext,
+  delivery: FakePlaybackDeliveryAdapter,
+  binding: PlaybackVersionBinding | null = VERSION_BINDING,
+) {
+  return authorizePlaybackWithBinding(input, delivery, binding);
+}
 
 function allowDecision(overrides: Partial<PlaybackReleaseDecision> = {}): PlaybackReleaseDecision {
   return {
@@ -322,6 +351,49 @@ test("no delivery adapter is called for any denied decision", async () => {
   assert.equal(delivery.calls.length, 0);
 });
 
+test("provider grant requires an exact source version and at least one bound rendition", async () => {
+  const missing = new FakePlaybackDeliveryAdapter();
+  assert.deepEqual(await authorizePlaybackWithBinding(context(), missing, null), {
+    ok: false,
+    code: "VERSION_BINDING_INVALID",
+  });
+  assert.equal(missing.calls.length, 0);
+
+  const noRenditions = new FakePlaybackDeliveryAdapter();
+  assert.deepEqual(await authorizePlaybackWithBinding(context(), noRenditions, {
+    ...VERSION_BINDING,
+    renditions: [],
+  }), { ok: false, code: "VERSION_BINDING_INVALID" });
+  assert.equal(noRenditions.calls.length, 0);
+
+  const wrongSourceDigest = new FakePlaybackDeliveryAdapter();
+  assert.deepEqual(await authorizePlaybackWithBinding(context(), wrongSourceDigest, {
+    ...VERSION_BINDING,
+    sourceVersion: { ...VERSION_BINDING.sourceVersion, sha256: "c".repeat(64) },
+  }), { ok: false, code: "VERSION_BINDING_INVALID" });
+  assert.equal(wrongSourceDigest.calls.length, 0);
+
+  const crossSourceRendition = new FakePlaybackDeliveryAdapter();
+  assert.deepEqual(await authorizePlaybackWithBinding(context(), crossSourceRendition, {
+    ...VERSION_BINDING,
+    renditions: [{
+      ...VERSION_BINDING.renditions[0],
+      sourceVersionId: "another-source-version",
+    }],
+  }), { ok: false, code: "VERSION_BINDING_INVALID" });
+  assert.equal(crossSourceRendition.calls.length, 0);
+
+  const duplicateProfile = new FakePlaybackDeliveryAdapter();
+  assert.deepEqual(await authorizePlaybackWithBinding(context(), duplicateProfile, {
+    ...VERSION_BINDING,
+    renditions: [
+      VERSION_BINDING.renditions[0],
+      { ...VERSION_BINDING.renditions[0], id: "rendition-version-2", revision: 2 },
+    ],
+  }), { ok: false, code: "VERSION_BINDING_INVALID" });
+  assert.equal(duplicateProfile.calls.length, 0);
+});
+
 test("fake delivery grant is scoped, opaque and expires within five minutes", async () => {
   const delivery = new FakePlaybackDeliveryAdapter();
   const result = await authorizePlayback(context(), delivery);
@@ -334,6 +406,8 @@ test("fake delivery grant is scoped, opaque and expires within five minutes", as
   assert.equal(request.videoId, VIDEO_ID);
   assert.equal(request.assetId, ASSET_ID);
   assert.equal(request.assetSha256, SHA256);
+  assert.deepEqual(request.sourceVersion, VERSION_BINDING.sourceVersion);
+  assert.deepEqual(request.renditions, VERSION_BINDING.renditions);
   assert.equal(
     request.expiresAt.getTime() - NOW.getTime(),
     PLAYBACK_GRANT_TTL_SECONDS * 1000,
@@ -343,7 +417,9 @@ test("fake delivery grant is scoped, opaque and expires within five minutes", as
     "assetSha256",
     "audience",
     "expiresAt",
+    "renditions",
     "scopes",
+    "sourceVersion",
     "videoId",
   ]);
 
