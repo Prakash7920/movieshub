@@ -1,0 +1,33 @@
+name: NexaFilm Local Workers CPU Feasibility
+
+on:
+  push:
+    branches: ["rebuild/youtube-style-video-platform"]
+    paths:
+      - "tests/fixtures/cloudflare-r2-local/**"
+      - "docs/PHASE_3_WORKERS_FREE_CPU_FEASIBILITY.md"
+      - ".github/workflows/cloudflare-r2-local-cpu-benchmark.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-workers-cpu:
+    name: Local Worker CPU screening (no remote Cloudflare)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install local fixture dependencies
+        working-directory: tests/fixtures/cloudflare-r2-local
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        working-directory: tests/fixtures/cloudflare-r2-local
+        run: npm run typecheck
+      - name: Existing local R2 proof checks plus CPU benchmark
+        working-directory: tests/fixtures/cloudflare-r2-local
+        run: npm test
