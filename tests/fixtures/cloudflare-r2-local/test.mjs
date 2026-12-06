@@ -117,7 +117,7 @@ function httpPutStream(options) {
           data,
           text,
           bodyBytesSent,
-          sentSha256: bytesToSend === PART_BYTES ? hash.digest("hex") : null,
+          sentSha256: hash.digest("hex"),
         });
       });
     });
@@ -410,6 +410,75 @@ async function run() {
     assert.equal(disconnectStatus.abortCalls, 1);
     assert.deepEqual(disconnectStatus.uploadedParts, []);
     assert.equal(disconnectStatus.objectExists, false);
+
+    // Local-only CPU feasibility screening: two warm-ups + ten measured uploads per size.
+    const benchmarkSizes = [
+      { label: "1 MiB", bytes: 1 * 1024 * 1024 },
+      { label: "8 MiB", bytes: 8 * 1024 * 1024 },
+      { label: "64 MiB", bytes: 64 * 1024 * 1024 },
+    ];
+    const benchmarkGroups = [];
+    const quantile = (values, fraction) => {
+      const sorted = values.slice().sort((a, b) => a - b);
+      const position = (sorted.length - 1) * fraction;
+      const lower = Math.floor(position);
+      const upper = Math.ceil(position);
+      return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+    };
+    const stats = (values) => ({
+      p50: Number(quantile(values, 0.50).toFixed(4)),
+      p95: Number(quantile(values, 0.95).toFixed(4)),
+      max: Number(Math.max(...values).toFixed(4)),
+    });
+
+    for (const size of benchmarkSizes) {
+      const measured = [];
+      for (let iteration = 0; iteration < 12; iteration += 1) {
+        const intent = await createIntent({ expectedBytes: size.bytes });
+        const clientStartedAt = performance.now();
+        const upload = await httpPutStream({
+          intentId: intent.intentId,
+          token: intent.parts[0].token,
+          bytesToSend: size.bytes,
+          contentLength: size.bytes,
+        });
+        const clientWallMs = performance.now() - clientStartedAt;
+        assert.equal(upload.status, 201, size.label + " CPU benchmark upload: " + upload.text);
+        assert.equal(upload.data.bytesAccepted, size.bytes);
+        assert.equal(upload.data.sha256, upload.sentSha256);
+        assert.ok(upload.data.cpuBenchmark, "Worker must return local CPU screening timings");
+        assert.ok(upload.data.cpuBenchmark.localScreeningEstimateMs >= 0);
+        const cleanup = await adminRequest("DELETE", "/__proof__/intents/" + intent.intentId);
+        assert.equal(cleanup.status, 200, cleanup.text);
+        if (iteration >= 2) {
+          measured.push({
+            ...upload.data.cpuBenchmark,
+            clientWallMs,
+          });
+        }
+      }
+      benchmarkGroups.push({
+        size: size.label,
+        iterations: measured.length,
+        localScreeningEstimateMs: stats(measured.map((row) => row.localScreeningEstimateMs)),
+        tokenVerificationElapsedMs: stats(measured.map((row) => row.tokenVerificationElapsedMs)),
+        meterActiveMs: stats(measured.map((row) => row.meterActiveMs)),
+        hashUpdateMs: stats(measured.map((row) => row.hashUpdateMs)),
+        digestInitElapsedMs: stats(measured.map((row) => row.digestInitElapsedMs)),
+        digestFinalizeElapsedMs: stats(measured.map((row) => row.digestFinalizeElapsedMs)),
+        streamElapsedMs: stats(measured.map((row) => row.streamElapsedMs)),
+        clientWallMs: stats(measured.map((row) => row.clientWallMs)),
+      });
+    }
+    const cpuBenchmarkReport = {
+      mode: "local-miniflare-screening-only",
+      warmupsPerSize: 2,
+      measuredIterationsPerSize: 10,
+      thresholdsMs: { screeningTarget: 8, workersFreeDocumentedCpuLimit: 10 },
+      note: "Not Cloudflare CPU telemetry. Token verification is async elapsed time; meter timing is active synchronous JS section timing. Local results cannot certify remote Free-plan CPU compatibility.",
+      groups: benchmarkGroups,
+    };
+    console.log("CPU_BENCHMARK_REPORT=" + JSON.stringify(cpuBenchmarkReport));
 
     console.log(JSON.stringify({
       status: "PASS",
