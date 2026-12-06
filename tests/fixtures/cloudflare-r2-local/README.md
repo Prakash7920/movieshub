@@ -21,6 +21,8 @@ npm test
 
 npm test starts wrangler dev --local, uses a loopback-only HTTP client, runs synthetic tests, deletes test objects/aborts open multipart uploads and stops Wrangler. Local R2 state is stored under .wrangler/proof-state and is ignored from source control.
 
+The same local-only test command also runs the Workers Free CPU feasibility screen: two warm-ups plus ten measured uploads for each of 1 MiB, 8 MiB and 64 MiB. It emits a `CPU_BENCHMARK_REPORT=` JSON line with token-verification elapsed time, digest setup/finalization, active meter-transform time, stream wall time and client wall time. The screening estimate is deliberately labelled as a local proxy, not Cloudflare CPU telemetry. The benchmark uses only Miniflare's local R2 state and synthetic bytes; it does not contact a Cloudflare account or require paid Workers.
+
 ## What a pass proves
 
 The test proves the Worker-side stream-to-local-R2 path respects the reserved part size, binds one-time signed local test capabilities to owner/intent/upload/part/expiry, rejects replay (including concurrent in-flight replay) and altered manifests, computes SHA-256 while streaming, binds the provider-issued ETag and SHA-256 in the completion manifest, aborts overrun/underrun/disconnect cases once, and verifies the completed local R2 object size. Miniflare's local ETag is treated as an opaque emulator value; this fixture does not claim it matches deployed R2's ETag format. It also performs a source-level check that the Worker does not call whole-body buffering methods.
