@@ -217,6 +217,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
 
   let bytesSeen = 0;
   let maxChunkBytes = 0;
+  let observedChunkCount = 0;
   let byteCounterActiveMs = 0;
   let hashUpdateMs = 0;
   let digestWriteElapsedMs = 0;
@@ -234,6 +235,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
       const transformStartedAt = performance.now();
       const counterStartedAt = performance.now();
       bytesSeen += chunk.byteLength;
+      observedChunkCount += 1;
       maxChunkBytes = Math.max(maxChunkBytes, chunk.byteLength);
       byteCounterActiveMs += performance.now() - counterStartedAt;
 
