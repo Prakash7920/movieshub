@@ -156,7 +156,7 @@ export function createPlaybackWriteServices(dependencies: Dependencies) {
         ]);
         if (!grantor) return { ok: false as const, code: "UNAUTHORIZED" as const };
         if (!adminEligible(grantor)) return { ok: false as const, code: "FORBIDDEN" as const };
-        if (!accountEligible(reviewer)) return { ok: false as const, code: "FORBIDDEN" as const };
+        if (!reviewer || !accountEligible(reviewer)) return { ok: false as const, code: "FORBIDDEN" as const };
 
         if (scope.capability === "MODERATION_RELEASE") {
           const source = await tx.moderationCase.findUnique({
