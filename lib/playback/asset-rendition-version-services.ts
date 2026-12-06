@@ -64,7 +64,7 @@ function databaseFailure(error: unknown): AssetLineageFailureCode {
 
 async function takeSourceLock(tx: Prisma.TransactionClient, assetId: string): Promise<void> {
   const lockName = "nexafilm-asset-source-version:" + assetId;
-  await tx.$queryRaw\`SELECT pg_advisory_xact_lock(hashtext(\${lockName})) AS locked\`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockName})) AS locked`;
 }
 
 async function takeRenditionLock(
@@ -73,7 +73,7 @@ async function takeRenditionLock(
   profileKey: string,
 ): Promise<void> {
   const lockName = "nexafilm-rendition-version:" + sourceVersionId + ":" + profileKey;
-  await tx.$queryRaw\`SELECT pg_advisory_xact_lock(hashtext(\${lockName})) AS locked\`;
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockName})) AS locked`;
 }
 
 export function createAssetRenditionVersionServices(dependencies: Dependencies) {
