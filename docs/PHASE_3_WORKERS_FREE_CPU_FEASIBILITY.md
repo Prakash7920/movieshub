@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-12-06 (Asia/Kolkata)  
 **Checkpoint:** No-cost local feasibility benchmark  
-**Status:** INSTRUMENTATION + BENCHMARK HARNESS IMPLEMENTED — CI execution pending; measurements NOT YET VERIFIED  
+**Status:** BENCHMARK EXECUTED — LOCAL CPU SCREENING AT RISK; remote Cloudflare CPU NOT VERIFIED  
 **Scope:** Existing test-only Worker + local Miniflare R2 simulation only  
 **Purchase policy:** All additional purchases, including Workers Paid, are deferred until the final consolidated cost review.
 
@@ -56,13 +56,37 @@ A future remote CPU confirmation would require a separately approved isolated de
 
 - [x] Instrumentation is confined to the explicitly local-only test fixture and is absent from NexaFilm production routes.
 - [x] No account, subscription, bucket, Worker deployment, binding, route, secret or database change was made.
-- [ ] Branch-scoped GitHub Actions workflow completes the fixture typecheck, all existing local proof checks and the CPU benchmark successfully.
+- [x] Branch-scoped GitHub Actions workflow completed fixture typecheck, all 21 existing local proof checks and the CPU benchmark successfully (run #3, commit `822c54b65aef880519dedc1f2d8052534c3eb132`).
 - [ ] Measurements cover 1 MiB, 8 MiB and 64 MiB synthetic cases with two warm-ups and ten measured runs each.
 - [ ] p50/p95/max CPU-section estimates and wall times are recorded separately.
 - [ ] Existing 21 local proof checks still pass; TypeScript and source checks pass.
 - [ ] No whole-request buffering is introduced.
 - [ ] Overflow, underflow, disconnect and replay protections remain intact.
 - [ ] Report labels local measurements as screening estimates, not Cloudflare platform CPU telemetry.
+
+## 6. Measured result — AT RISK (2026-12-06)
+
+GitHub Actions run [#3 — NexaFilm Local Workers CPU Feasibility](https://github.com/Prakash7920/movieshub/actions/runs/47661933786), source commit `822c54b65aef880519dedc1f2d8052534c3eb132`:
+
+- Fixture dependency installation: PASS.
+- Fixture TypeScript validation: PASS.
+- All 21 existing local proof checks: PASS.
+- Benchmark: 2 warm-ups and 10 measured exact-size uploads for each of 1 MiB, 8 MiB and 64 MiB: PASS.
+- No whole-body buffering or remote R2 binding was introduced; existing overflow, underflow, disconnect, owner, replay and manifest checks passed.
+
+| Synthetic part | Local screening estimate p50 | p95 | Max | Meter-active p95 |
+|---|---:|---:|---:|---:|
+| 1 MiB | 15.00 ms | 18.55 ms | 19.00 ms | 18.55 ms |
+| 8 MiB | 118.50 ms | 124.55 ms | 125.00 ms | 124.10 ms |
+| 64 MiB | 921.50 ms | 943.65 ms | 945.00 ms | 943.20 ms |
+
+Separate stream wall-time p95: 35.55 ms, 317.15 ms and 2,154.65 ms respectively. Client wall-time p95: 38.96 ms, 321.34 ms and 2,183.47 ms respectively.
+
+**Decision: AT RISK.** Every size exceeded the internal 8 ms screening target, including 1 MiB. This is a warning that the current per-request streaming SHA-256/byte-meter path may not fit a 10 ms CPU budget. These are local Workerd `performance.now()` measurements on a GitHub-hosted runner, not Cloudflare's authoritative per-invocation CPU telemetry. Token verification is async elapsed time (which may include scheduling); the local estimate is not a pure CPU counter. The results cannot prove that a deployed Worker would exceed Cloudflare's limit, but they are sufficient to block any claim of Workers Free compatibility pending redesign and a later, separately approved remote measurement.
+
+No Workers Paid purchase is recommended or triggered by this result. The user deferred all additional purchases until final consolidated cost review. Keep Workers Free unchanged and keep remote deployment/creator uploads blocked.
+
+**Next engineering direction:** investigate whether byte metering and checksum work can be safely reduced or separated without weakening server-side integrity, exact byte-cap enforcement, abort semantics or the no-whole-body-buffering rule. Do that locally and document trade-offs before any further plan or provider decision.
 
 ## 6. Exit decision
 
