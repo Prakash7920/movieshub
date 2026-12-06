@@ -21,6 +21,7 @@ function allowDecision(overrides: Partial<PlaybackReleaseDecision> = {}): Playba
     decision: "ALLOW",
     policyVersion: "trust-policy-v1",
     decidedByUserId: "moderator-1",
+    reviewerAuthorized: true,
     decidedAt: new Date("2026-12-05T12:00:00.000Z"),
     ...overrides,
   };
@@ -142,6 +143,16 @@ test("private video is owner-only and owner preview does not require publication
     video: { ...context().video!, visibility: "PRIVATE", publishedAt: null },
   });
   expectDenied(anonymous, "PRIVATE_OWNER_ONLY");
+});
+
+test("missing videos and unknown visibility values fail closed", () => {
+  expectDenied(context({ video: null }), "VIDEO_NOT_FOUND");
+  expectDenied(
+    context({
+      video: { ...context().video!, visibility: "UNLISTED_OR_PRIVATE" as "PUBLIC" | "UNLISTED" | "PRIVATE" },
+    }),
+    "VIDEO_VISIBILITY_INVALID",
+  );
 });
 
 test("non-READY video states fail closed", () => {
@@ -266,6 +277,10 @@ test("moderation release is mandatory, explicit, complete and not future-dated",
     "MODERATION_NOT_RELEASED",
   );
   expectDenied(
+    context({ moderationRelease: allowDecision({ reviewerAuthorized: false }) }),
+    "MODERATION_NOT_RELEASED",
+  );
+  expectDenied(
     context({ moderationRelease: allowDecision({ decidedAt: new Date("2026-12-07T00:00:00.000Z") }) }),
     "MODERATION_NOT_RELEASED",
   );
@@ -361,6 +376,14 @@ test("delivery errors and unsafe grant expiries fail closed", async () => {
 
   const emptyReference = new FakePlaybackDeliveryAdapter({ opaqueGrantReference: "" });
   assert.deepEqual(await authorizePlayback(context(), emptyReference), {
+    ok: false,
+    code: "DELIVERY_UNAVAILABLE",
+  });
+
+  const urlShapedReference = new FakePlaybackDeliveryAdapter({
+    opaqueGrantReference: "https://example.invalid/playback",
+  });
+  assert.deepEqual(await authorizePlayback(context(), urlShapedReference), {
     ok: false,
     code: "DELIVERY_UNAVAILABLE",
   });
