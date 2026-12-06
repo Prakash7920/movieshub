@@ -372,6 +372,26 @@ test("Phase 4.8 PostgreSQL asset lineage: immutable source versions and exact re
       renditionInput(firstSource.value.id, second.assetId, "wrong-asset"),
     ), { ok: false, code: "SOURCE_MISMATCH" });
 
+    const wrongBinding = renditionInput(firstSource.value.id, second.assetId, "db-wrong-asset");
+    await assert.rejects(() => prisma.videoRenditionVersion.create({
+      data: {
+        ...wrongBinding,
+        videoId: second.videoId,
+        sourceSha256: firstSource.value.sourceSha256,
+        revision: 1,
+      },
+    }));
+
+    const wrongDigest = renditionInput(firstSource.value.id, first.assetId, "db-wrong-digest");
+    await assert.rejects(() => prisma.videoRenditionVersion.create({
+      data: {
+        ...wrongDigest,
+        videoId: first.videoId,
+        sourceSha256: digest("not-the-source-version-hash"),
+        revision: 1,
+      },
+    }));
+
     assert.deepEqual(await services().appendRenditionVersion({
       ...renditionInput(firstSource.value.id, first.assetId, "bad-profile"),
       profileKey: "H264 1080P",
