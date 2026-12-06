@@ -1,0 +1,73 @@
+# NexaFilm Phase 3 — Workers Free CPU Feasibility
+
+**Prepared:** 2026-12-06 (Asia/Kolkata)  
+**Checkpoint:** No-cost local feasibility benchmark  
+**Status:** PLAN READY — benchmark implementation and measurements NOT YET RUN  
+**Scope:** Existing test-only Worker + local Miniflare R2 simulation only  
+**Purchase policy:** All additional purchases, including Workers Paid, are deferred until the final consolidated cost review.
+
+## 1. Purpose
+
+Determine whether the current Cloudflare Worker byte-counting and streaming-hash path is plausibly compatible with the Workers Free CPU budget before considering any further subscription. The existing local Worker + Miniflare proof passed 21 correctness checks, but it did not measure CPU time against the account plan limit.
+
+Cloudflare's official Workers limits page (last updated 2026-11-25) lists Workers Free at 100,000 requests/day and **10 ms CPU per HTTP request**. Workers Paid permits up to **5 minutes CPU per HTTP request** (default 30 seconds). CPU time measures execution of Worker code; waiting for network I/O does not count. The page also states the incoming request-body limit depends on the Cloudflare zone plan, not the Workers plan; Free and Pro zones list 100 MB. Therefore the Worker plan's CPU limit and the zone's request-body limit must be evaluated independently.
+
+Reference: https://developers.cloudflare.com/workers/platform/limits/
+
+## 2. Strict no-purchase / no-remote boundary
+
+- Do not activate Workers Paid or any other paid add-on. The user explicitly deferred all remaining purchases until the final cost review.
+- Do not create an R2 bucket, deploy or modify a remote Worker, enable a remote binding, add a route/domain, or transfer any bytes to Cloudflare.
+- Do not connect the NexaFilm database, issue upload capabilities, or use creator/user content.
+- Do not create API tokens or ask the user for credentials.
+- Use only synthetic bytes and the existing fixture at `tests/fixtures/cloudflare-r2-local/`, with its local-only configuration and Miniflare R2 state.
+- Keep the current Cloudflare R2 Paid subscription unchanged; it is already active. Workers Free remains the account's currently shown Workers plan.
+
+## 3. Benchmark scope
+
+Instrument and measure the existing hot path without changing its security behavior:
+
+1. Part capability HMAC verification and claim validation.
+2. Streaming byte counting and SHA-256 digest updates.
+3. `FixedLengthStream` enforcement and local multipart `uploadPart` path.
+4. Completion-manifest verification and final local object-size check.
+
+Use synthetic payload sizes of **1 MiB, 8 MiB and 64 MiB**. The 8 MiB size matches the previously proposed remote synthetic proof; 64 MiB represents the proposed production part size. Include exact-size success and existing overflow/underflow/disconnect cases, but do not broaden the fixture into a real upload feature.
+
+For each success-path size, run at least two warm-up iterations followed by ten measured iterations. Record median (p50), p95 and maximum for:
+- synchronous CPU-heavy sections (hash updates and token/signature verification);
+- total handler wall time;
+- byte count and checksum result.
+
+Separate CPU-section timing from elapsed stream/wall time. Do not count waiting on local I/O as Worker CPU.
+
+## 4. Measurement interpretation
+
+Local `performance.now()`/Workerd timing is a **screening estimate only**. It is not Cloudflare's authoritative billed CPU metric and cannot establish that a deployed invocation meets the Workers Free limit.
+
+Use **8 ms** as an internal screening target (20% headroom against the documented 10 ms Free limit), not as proof of remote plan compatibility:
+- Local p95 above 8 ms: mark Free-plan compatibility as **AT RISK** and investigate lower CPU work per request, digest strategy or part sizing before any remote test.
+- Local p95 at or below 8 ms: mark only **LOCAL SCREENING PASS**; remote CPU remains unverified.
+- Correctness, exact byte limits, no-buffering and abort behavior must continue to pass independently of timing.
+
+A future remote CPU confirmation would require a separately approved isolated deployment and inspection of Cloudflare invocation CPU-time telemetry. That remote action is outside this no-cost checkpoint and must not be performed implicitly.
+
+## 5. Acceptance criteria
+
+- [ ] Instrumentation is test-only or safely gated and is absent from production routes.
+- [ ] No account, subscription, bucket, Worker deployment, binding, route, secret or database change.
+- [ ] Measurements cover 1 MiB, 8 MiB and 64 MiB synthetic cases with two warm-ups and ten measured runs each.
+- [ ] p50/p95/max CPU-section estimates and wall times are recorded separately.
+- [ ] Existing 21 local proof checks still pass; TypeScript and source checks pass.
+- [ ] No whole-request buffering is introduced.
+- [ ] Overflow, underflow, disconnect and replay protections remain intact.
+- [ ] Report labels local measurements as screening estimates, not Cloudflare platform CPU telemetry.
+
+## 6. Exit decision
+
+The result must be one of:
+- **LOCAL SCREENING PASS** — measured p95 is at or below 8 ms, with no claim of remote compatibility;
+- **AT RISK** — local p95 exceeds 8 ms or the measurements are unstable;
+- **BLOCKED** — local Workerd timing cannot provide an adequate CPU estimate.
+
+Workers Paid purchase and remote proof remain deferred until the final consolidated cost review. Creator uploads and public playback remain NO-GO.
