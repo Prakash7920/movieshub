@@ -299,6 +299,10 @@ test("copyright release is independently mandatory and explicit", () => {
     "COPYRIGHT_NOT_RELEASED",
   );
   expectDenied(
+    context({ copyrightRelease: allowDecision({ reviewerAuthorized: false }) }),
+    "COPYRIGHT_NOT_RELEASED",
+  );
+  expectDenied(
     context({ copyrightRelease: allowDecision({ decidedAt: new Date("invalid") }) }),
     "COPYRIGHT_NOT_RELEASED",
   );
