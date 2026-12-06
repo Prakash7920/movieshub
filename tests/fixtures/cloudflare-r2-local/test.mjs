@@ -73,6 +73,7 @@ async function createPlanIntent(options) {
     expectedTotalBytes: options.expectedTotalBytes,
     parts: options.parts,
     ttlSeconds: 300,
+    hashMode: options.hashMode || "baseline",
   });
   assert.equal(response.status, 201, response.text);
   createdIntentIds.push(intentId);
@@ -90,6 +91,8 @@ function httpPutStream(options) {
   const token = options.token;
   const bytesToSend = options.bytesToSend;
   const contentLength = options.contentLength;
+  const partNumber = options.partNumber || 1;
+  const chunkBytes = options.chunkBytes || CHUNK_BYTES;
   const abortAfterBytes = options.abortAfterBytes === undefined ? null : options.abortAfterBytes;
   const fillByte = options.fillByte === undefined ? 0x5a : options.fillByte;
   const allowServerReset = options.allowServerReset === true;
@@ -105,7 +108,7 @@ function httpPutStream(options) {
     const request = http.request({
       hostname: "127.0.0.1",
       port: PORT,
-      path: "/__proof__/intents/" + intentId + "/parts/1",
+      path: "/__proof__/intents/" + intentId + "/parts/" + partNumber,
       method: "PUT",
       headers,
     }, (response) => {
@@ -149,7 +152,7 @@ function httpPutStream(options) {
       let remaining = bytesToSend;
       while (remaining > 0) {
         if (settled || responseReceived || request.destroyed) return;
-        const length = Math.min(CHUNK_BYTES, remaining);
+        const length = Math.min(chunkBytes, remaining);
         const chunk = Buffer.alloc(length, fillByte);
         hash.update(chunk);
         bodyBytesSent += length;
@@ -547,15 +550,19 @@ async function run() {
     assert.deepEqual(disconnectStatus.uploadedParts, []);
     assert.equal(disconnectStatus.objectExists, false);
 
-    // Local-only comparative CPU screen: JS baseline vs native DigestStream.
-    // For each size, each mode receives two warm-ups and ten measured runs.
-    // Mode order alternates on every iteration and flips for successive sizes.
-    const benchmarkSizes = [
-      { label: "1 MiB", bytes: 1 * 1024 * 1024 },
-      { label: "8 MiB", bytes: 8 * 1024 * 1024 },
-      { label: "64 MiB", bytes: 64 * 1024 * 1024 },
+    // Local-only multipart tuning screen. Each benchmark reserves a two-part object:
+    // 5 MiB non-final part + 1 MiB final part. This validates the 5 MiB minimum
+    // through a real local multipart completion, not a standalone one-part upload.
+    // Baseline anchor: JS hash at 256 KiB. Native DigestStream: 64 KiB, 256 KiB, 1 MiB.
+    const multipartPartBytes = 5 * 1024 * 1024;
+    const finalPartBytes = 1 * 1024 * 1024;
+    const benchmarkConfigurations = [
+      { label: "JS baseline / 256 KiB", hashMode: "baseline", chunkBytes: 256 * 1024 },
+      { label: "Native / 64 KiB", hashMode: "native", chunkBytes: 64 * 1024 },
+      { label: "Native / 256 KiB", hashMode: "native", chunkBytes: 256 * 1024 },
+      { label: "Native / 1 MiB", hashMode: "native", chunkBytes: 1024 * 1024 },
     ];
-    const benchmarkGroups = [];
+    const benchmarkResults = new Map(benchmarkConfigurations.map((item) => [item.label, []]));
     const quantile = (values, fraction) => {
       const sorted = values.slice().sort((a, b) => a - b);
       const position = (sorted.length - 1) * fraction;
@@ -569,65 +576,136 @@ async function run() {
       max: Number(Math.max(...values).toFixed(4)),
     });
 
-    for (let sizeIndex = 0; sizeIndex < benchmarkSizes.length; sizeIndex += 1) {
-      const size = benchmarkSizes[sizeIndex];
-      const measuredByMode = { baseline: [], native: [] };
-      for (let iteration = 0; iteration < 24; iteration += 1) {
-        const mode = ((iteration + sizeIndex) % 2 === 0) ? "baseline" : "native";
-        const intent = await createIntent({ expectedBytes: size.bytes, hashMode: mode });
+    // Two warm-ups and ten measured runs per configuration; alternate configuration
+    // order each round to reduce systematic order bias.
+    for (let iteration = 0; iteration < 12; iteration += 1) {
+      const ordered = iteration % 2 === 0
+        ? benchmarkConfigurations
+        : benchmarkConfigurations.slice().reverse();
+      for (const configuration of ordered) {
+        const parts = [
+          {
+            partNumber: 1,
+            expectedBytes: multipartPartBytes,
+            expectedSha256: sha256Repeated(multipartPartBytes),
+          },
+          {
+            partNumber: 2,
+            expectedBytes: finalPartBytes,
+            expectedSha256: sha256Repeated(finalPartBytes),
+          },
+        ];
+        const intent = await createPlanIntent({
+          expectedTotalBytes: multipartPartBytes + finalPartBytes,
+          parts,
+          hashMode: configuration.hashMode,
+        });
+
         const clientStartedAt = performance.now();
-        const upload = await httpPutStream({
+        const nonFinalPart = await httpPutStream({
           intentId: intent.intentId,
           token: intent.parts[0].token,
-          bytesToSend: size.bytes,
-          contentLength: size.bytes,
+          partNumber: 1,
+          bytesToSend: multipartPartBytes,
+          contentLength: multipartPartBytes,
+          chunkBytes: configuration.chunkBytes,
         });
         const clientWallMs = performance.now() - clientStartedAt;
-        assert.equal(upload.status, 201, size.label + " " + mode + " CPU benchmark upload: " + upload.text);
-        assert.equal(upload.data.bytesAccepted, size.bytes);
-        assert.equal(upload.data.sha256, upload.sentSha256);
-        assert.equal(upload.data.hashMode, mode);
-        assert.equal(upload.data.cpuBenchmark.hashMode, mode);
-        assert.ok(upload.data.cpuBenchmark.localScreeningEstimateMs >= 0);
+        assert.equal(
+          nonFinalPart.status,
+          201,
+          configuration.label + " 5 MiB non-final part: " + nonFinalPart.text,
+        );
+        assert.equal(nonFinalPart.data.bytesAccepted, multipartPartBytes);
+        assert.equal(nonFinalPart.data.sha256, nonFinalPart.sentSha256);
+        assert.equal(nonFinalPart.data.hashMode, configuration.hashMode);
+        assert.equal(nonFinalPart.data.cpuBenchmark.maxActiveDigestWrites,
+          configuration.hashMode === "native" ? 1 : 0);
+        assert.equal(nonFinalPart.data.maximumObservedChunkBytes <= configuration.chunkBytes, true,
+          configuration.label + " observed chunk exceeded requested bound: " +
+            nonFinalPart.data.maximumObservedChunkBytes);
+        assert.ok(nonFinalPart.data.cpuBenchmark.observedChunkCount >= 1);
+
+        // Upload a distinct 1 MiB final part and complete the local two-part R2 object.
+        const finalPart = await httpPutStream({
+          intentId: intent.intentId,
+          token: intent.parts[1].token,
+          partNumber: 2,
+          bytesToSend: finalPartBytes,
+          contentLength: finalPartBytes,
+          chunkBytes: CHUNK_BYTES,
+        });
+        assert.equal(finalPart.status, 201, configuration.label + " final part: " + finalPart.text);
+        assert.equal(finalPart.data.sha256, finalPart.sentSha256);
+        const completion = await adminRequest(
+          "POST",
+          "/__proof__/intents/" + intent.intentId + "/complete",
+          {
+            parts: [
+              { partNumber: 1, etag: nonFinalPart.data.etag, sha256: nonFinalPart.data.sha256 },
+              { partNumber: 2, etag: finalPart.data.etag, sha256: finalPart.data.sha256 },
+            ],
+          },
+        );
+        assert.equal(completion.status, 200, configuration.label + " multipart completion: " + completion.text);
+        assert.equal(completion.data.state, "COMPLETE");
+        assert.equal(completion.data.manifestVerified, true);
+        assert.equal(completion.data.verifiedPartCount, 2);
+        assert.equal(completion.data.objectSize, multipartPartBytes + finalPartBytes);
+
+        const status = await readStatus(intent.intentId);
+        assert.equal(status.state, "COMPLETE");
+        assert.equal(status.bytesSeenByPart["1"], multipartPartBytes);
+        assert.equal(status.bytesSeenByPart["2"], finalPartBytes);
+        assert.equal(status.maxChunkBytesByPart["1"], nonFinalPart.data.maximumObservedChunkBytes);
+
         const cleanup = await adminRequest("DELETE", "/__proof__/intents/" + intent.intentId);
         assert.equal(cleanup.status, 200, cleanup.text);
-        if (iteration >= 4) {
-          measuredByMode[mode].push({
-            ...upload.data.cpuBenchmark,
+        assert.equal(cleanup.data.state, "CLEANED");
+
+        if (iteration >= 2) {
+          benchmarkResults.get(configuration.label).push({
+            ...nonFinalPart.data.cpuBenchmark,
+            maximumObservedChunkBytes: nonFinalPart.data.maximumObservedChunkBytes,
             clientWallMs,
           });
         }
       }
-      const summarizeMode = (rows) => ({
-        iterations: rows.length,
+    }
+
+    const summarizedConfigurations = benchmarkConfigurations.map((configuration) => {
+      const rows = benchmarkResults.get(configuration.label);
+      assert.equal(rows.length, 10, configuration.label + " must have ten measured runs");
+      return {
+        label: configuration.label,
+        hashMode: configuration.hashMode,
+        requestedChunkBytes: configuration.chunkBytes,
+        measuredIterations: rows.length,
+        nativeDigestWriteElapsedMs: stats(rows.map((row) => row.digestWriteElapsedMs)),
+        jsHashUpdateMs: stats(rows.map((row) => row.hashUpdateMs)),
         localScreeningEstimateMs: stats(rows.map((row) => row.localScreeningEstimateMs)),
-        tokenVerificationElapsedMs: stats(rows.map((row) => row.tokenVerificationElapsedMs)),
-        byteCounterActiveMs: stats(rows.map((row) => row.byteCounterActiveMs)),
-        hashUpdateMs: stats(rows.map((row) => row.hashUpdateMs)),
-        digestWriteElapsedMs: stats(rows.map((row) => row.digestWriteElapsedMs)),
-        maxActiveDigestWrites: stats(rows.map((row) => row.maxActiveDigestWrites)),
         meterTransformElapsedMs: stats(rows.map((row) => row.meterTransformElapsedMs)),
-        digestInitElapsedMs: stats(rows.map((row) => row.digestInitElapsedMs)),
-        digestFinalizeElapsedMs: stats(rows.map((row) => row.digestFinalizeElapsedMs)),
         streamElapsedMs: stats(rows.map((row) => row.streamElapsedMs)),
         clientWallMs: stats(rows.map((row) => row.clientWallMs)),
-      });
-      assert.equal(measuredByMode.baseline.length, 10);
-      assert.equal(measuredByMode.native.length, 10);
-      benchmarkGroups.push({
-        size: size.label,
-        baseline: summarizeMode(measuredByMode.baseline),
-        native: summarizeMode(measuredByMode.native),
-      });
-    }
+        maximumObservedChunkBytes: stats(rows.map((row) => row.maximumObservedChunkBytes)),
+        observedChunkCount: stats(rows.map((row) => row.observedChunkCount)),
+        maxActiveDigestWrites: stats(rows.map((row) => row.maxActiveDigestWrites)),
+      };
+    });
     const cpuBenchmarkReport = {
-      mode: "local-miniflare-baseline-vs-native-digeststream",
-      warmupsPerModePerSize: 2,
-      measuredIterationsPerModePerSize: 10,
-      order: "alternating baseline/native order; starting mode flips by size",
+      mode: "local-miniflare-5mib-nonfinal-native-digest-chunk-sizing",
+      multipartProof: {
+        nonFinalPartBytes: multipartPartBytes,
+        finalPartBytes,
+        completedObjectBytes: multipartPartBytes + finalPartBytes,
+        completionVerifiedTwoParts: true,
+      },
+      warmupsPerConfiguration: 2,
+      measuredIterationsPerConfiguration: 10,
+      order: "alternating forward/reverse configuration order each round",
+      configurations: summarizedConfigurations,
       thresholdsMs: { screeningTarget: 8, workersFreeDocumentedCpuLimit: 10 },
-      note: "Not Cloudflare CPU telemetry. The native digest write timing includes stream-writer scheduling/backpressure; it is a local comparative elapsed-time proxy, not pure CPU. No remote Cloudflare endpoint is used.",
-      groups: benchmarkGroups,
+      note: "Local Workerd/Miniflare elapsed-time screen only, not Cloudflare CPU telemetry. Every 5 MiB test part is part 1 of a successfully completed two-part multipart object; part 2 is a 1 MiB final part. No remote Cloudflare endpoint is used.",
     };
     console.log("CPU_BENCHMARK_REPORT=" + JSON.stringify(cpuBenchmarkReport));
 
@@ -662,6 +740,8 @@ async function run() {
         "native DigestStream underrun aborts multipart exactly once",
         "native DigestStream client disconnect aborts multipart exactly once",
         "baseline and native DigestStream benchmarks each include two warm-ups and ten measured samples per size",
+        "5 MiB non-final R2 multipart part completes with a 1 MiB final part for all four chunk configurations",
+        "native DigestStream compared at requested 64 KiB, 256 KiB and 1 MiB chunk bounds with observed chunk telemetry",
       ],
       partBytes: PART_BYTES,
       chunkBytes: CHUNK_BYTES,
