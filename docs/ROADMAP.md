@@ -343,13 +343,13 @@ No remote R2 bucket, public Worker deployment, app upload route, database, Produ
 No billing setting, subscription, Worker, route, bucket, binding, secret, application database, upload capability, media bytes or Production resource was created or changed during this read-only checkpoint. The remote 8 MiB provider proof and creator uploads remain **NO-GO**. See `docs/PHASE_3_CLOUDFLARE_REMOTE_PROOF_APPROVAL.md` Section 11 for the detailed evidence and scope limitations.
 
 ## Phase 4 — Secure playback and viewer engagement
-**Status: Phase 4.1 design PASS; Phase 4.2 provider-independent policy implementation + tests PASS; real playback remains NO-GO.**
+**Status: Phase 4.1 design PASS; Phase 4.2 provider-independent policy implementation + tests PASS; Phase 4.3 trusted context resolver design PASS; Phase 4.4 typed release/share persistence + isolated PostgreSQL tests PASS; real playback remains NO-GO.**
 
 - **Phase 4.1 DESIGN PASS (2026-12-06):** provider-neutral access-control design recorded in `docs/PHASE_4_PLAYBACK_AUTHORIZATION_DESIGN.md`.
 - **Phase 4.2 IMPLEMENTATION + CI PASS (2026-12-06):** pure server-input authorization policy and fake-only delivery contract added in `lib/playback/`; test-only fake adapter in `tests/helpers/fake-playback-delivery-adapter.ts`; 19 focused denial/positive-path tests in `tests/playback-authorization.test.ts`, included in `npm test`. Implementation evidence: `docs/PHASE_4_PLAYBACK_AUTHORIZATION_IMPLEMENTATION.md`.
 - The policy denies unless video and asset are READY, channel ACTIVE, owner and signed-in viewer are eligible, publication rules pass, and separate explicit ALLOW moderation and copyright decisions are present with an authorized reviewer assertion. PRIVATE is owner-only; UNLISTED requires a server-validated share credential for non-owners. Grant request scope is one video/asset, HLS manifest/variant/segment/subtitle classes and at most five minutes.
 - **Verification:** GitHub Actions [#47670672024](https://github.com/Prakash7920/movieshub/actions/runs/47670672024) SUCCESS — Prisma validation/generation, disposable PostgreSQL migrations/status, full unit tests, TypeScript and Next.js production build all PASS. Vercel commit status SUCCESS for the same commit.
-- **Important gap:** the current Prisma schema does not yet persist machine-readable moderation/copyright release decisions or unlisted share credentials. The policy accepts trusted server-resolved context; there is no context loader, playback API, player, provider implementation, real token, HLS route or media path. The fake adapter is test-only. Current sample video detail remains placeholder-only.
+- **Persistence gap resolved in Phase 4.4:** Prisma now models separate, versioned moderation/copyright playback-release decisions and hash-only, video-bound unlisted share credentials. The SQL migration enforces append-only decision history, sequential single-successor chains, same-video source-case binding, owner-only creation for UNLISTED videos, one unrevoked credential per video, immutable token hashes and revoke-only lifecycle. This does not itself establish reviewer authority or implement credential issuance/verification.
 - **No schema migration, database change, provider, secret, real grant, source URL, HLS delivery, media bytes, billing action or Production change was made.**
 
 - Short-lived playback grants and private HLS delivery.
@@ -367,7 +367,17 @@ No billing setting, subscription, Worker, route, bucket, binding, secret, applic
 - Existing `ModerationCase`/`CopyrightClaim` statuses and `AdminAuditLog` do not currently provide typed playback-release authority; current roles have no explicit moderator/copyright capability; no share-credential model or immutable rendition-version reference exists. These dependencies are documented as not yet implemented.
 - **No code, Prisma schema/migration, database, permission, route, secret, provider, token, media byte or Production change was made.**
 
-**Phase 4.3 exit: DESIGN PASS.** Next single task: implement the persistence/data model for two typed playback-release gates and hash-only unlisted-share credentials, with migration design and isolated database tests only. Do not add the context loader, playback route, provider or real token delivery in that task.
+**Phase 4.3 exit: DESIGN PASS.**
+
+**Phase 4.4 — Typed playback-release and unlisted-share persistence: PASS (2026-12-06).** See `docs/PHASE_4_PLAYBACK_PERSISTENCE.md`.
+
+- Added `VideoPlaybackReleaseDecision` with independent `MODERATION` / `COPYRIGHT` gates, `ALLOW` / `HOLD` / `REMOVE`, policy and authority versions, reason codes, reviewer-capability evidence, optional same-video source case/claim, and append-only sequential supersession history.
+- Added `VideoShareCredential` with SHA-256 hash-only storage, UNLISTED-video and channel-owner insert guards, expiry/revocation timestamps, one unrevoked credential per video, and one-way rotation/revocation constraints. The schema has no plaintext-secret field.
+- Added additive migration `20261206180000_playback_release_persistence` and PostgreSQL integration test `tests/playback-persistence.test.ts`; test execution is explicitly enabled only inside the disposable PostgreSQL CI workflow.
+- **Verification on implementation commit `dc6efd24434ed588fbf3a13a3e7eecbdd34f510a`:** push workflow [#47672947608](https://github.com/Prakash7920/movieshub/actions/runs/47672947608) SUCCESS; PR workflow [#47672952310](https://github.com/Prakash7920/movieshub/actions/runs/47672952310) SUCCESS. Both passed Prisma validation/generation, fresh disposable PostgreSQL migration deployment/status, full unit tests including the DB persistence test, TypeScript and Next.js build. Vercel commit status SUCCESS.
+- No reviewer capability assignment/verification service, separation-of-duty enforcement, share-secret generation/verification API, context resolver, playback route, player, provider adapter, grant issuance, HLS delivery or media bytes were added. No Neon/Production database or provider resource was changed. PR #20 remains open and unmerged.
+
+**Phase 4.4 exit: PASS (schema + additive migration + isolated PostgreSQL persistence tests + push/PR CI + Vercel).** Next single task after approval: Phase 4.5 — implement the trusted playback-context resolver over these persisted records, including live reviewer-authority/separation-of-duty checks and hash-only share-credential verification, with unit and isolated PostgreSQL tests only. Keep playback API/route, provider integration, grant delivery and media serving out of that checkpoint.
 
 ## Phase 5 — Trust, safety, copyright and moderation
 **Status: NOT STARTED — design begins before open uploads**
