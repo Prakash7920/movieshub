@@ -170,4 +170,52 @@ The first attempt used the loopback HTTP client to write 64 KiB/256 KiB/1 MiB pa
 
 This is a **controlled local stream-path PASS only**. The separate actual loopback HTTP test revealed 4 KiB Workerd input chunking, so the synthetic chunk-boundary result cannot be applied directly to real incoming requests. Cloudflare's authoritative per-invocation CPU time and deployed request-body chunking remain unverified; Workers Free compatibility stays **AT RISK / UNVERIFIED**. Do not enable upload or remote resources from this result.
 
-**Next engineering step:** test a bounded 256 KiB coalescing transform on the real local HTTP Request.body path (compare 64 KiB, 256 KiB and 1 MiB aggregation targets) while preserving backpressure, one in-flight DigestStream write, exact byte counting, FixedLengthStream, abort-on-overrun/underrun/disconnect and no whole-body buffering. Record maximum retained buffer size and observed input/output chunk counts separately. Do not deploy remotely or purchase Workers Paid.
+**Checkpoint completion:** the real local HTTP Request.body coalescing comparison is recorded in Section 10. It preserves the bounded staging buffer, serial DigestStream writes, actual-byte counting, FixedLengthStream, and abort-on-overrun/underrun/disconnect. Remote deployment and Workers Paid remain out of scope.
+
+
+## 10. Bounded coalescing on the actual HTTP Request.body ingress path — PASS (local only)
+
+**Source revision:** 8a39753250e81d13d36a201e4bad4c0de166bc3a  
+**Local workflow:** [NexaFilm Local Workers CPU Feasibility run #23](https://github.com/Prakash7920/movieshub/actions/runs/47667536663) — SUCCESS  
+**Full application CI:** [NexaFilm Video Platform CI](https://github.com/Prakash7920/movieshub/actions/runs/47667542285) — SUCCESS (Prisma validation/generation, disposable migrations/status, unit tests, type check and Next.js build).
+
+### Method
+
+- The test sends bytes over the real loopback HTTP path and consumes the Workerd Request.body; it no longer synthesizes the input stream inside the Worker for this comparison.
+- The Node sender uses identical 256 KiB writes in every configuration. The request is streamed without a declared Content-Length, so actual request bytes remain authoritative.
+- Four configurations are compared: uncoalesced baseline, then bounded aggregation targets of 64 KiB, 256 KiB and 1 MiB. All use the native SHA-256 crypto.DigestStream.
+- Two warm-up runs and ten measured runs per configuration, alternating forward/reverse order.
+- Every measured upload uses an exact 5 MiB non-final part and a 1 MiB final part. The local two-part object must complete at exactly 6 MiB with its SHA-256/ETag manifest verified; the object is deleted after each run.
+- Raw ingress chunks are measured before coalescing. Output chunks and digest-write timings are measured after coalescing. The staging-buffer peak is measured independently.
+
+### Actual ingress observations and results
+
+Workerd received a median of **1,306 input chunks per 5 MiB part**, with a maximum input chunk of **4,096 bytes**, for all four configurations. That is the observed local HTTP bridge behavior for this pinned runtime, not a general statement about Cloudflare's remote edge.
+
+| Configuration | Output chunks | Output max | Staging-buffer peak | Digest p95 | Local screening p95 | Stream wall p95 | Client wall p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Uncoalesced | 1,306 | 4 KiB | 0 | 20.75 ms | 21.20 ms | 148.10 ms | 153.62 ms |
+| Coalesced 64 KiB | 80 | 64 KiB | 64 KiB | 7.65 ms | 7.65 ms | 123.15 ms | 127.78 ms |
+| Coalesced 256 KiB | 20 | 256 KiB | 256 KiB | 5.00 ms | 5.55 ms | 125.80 ms | 130.35 ms |
+| Coalesced 1 MiB | 5 | 1 MiB | 1 MiB | 4.55 ms | 5.00 ms | 111.40 ms | 115.86 ms |
+
+The input chunk count and 4 KiB maximum remained the same across configurations. Coalescing changed only the downstream chunk shape: 1,306 raw input chunks became 80, 20 or 5 output chunks. Native DigestStream writes remained serialized (maxActiveDigestWrites = 1) in every run.
+
+### Decision
+
+- **No coalescing is not a good local candidate:** the local screening p95 was 21.20 ms, above the internal 8 ms screening target.
+- **64 KiB passes the local screen** at 7.65 ms, but retains 80 output chunks and is closest to the threshold.
+- **256 KiB is the balanced local candidate:** 5.55 ms screening p95, 20 output chunks and a 256 KiB staging-buffer cap.
+- **1 MiB is the fastest local latency candidate:** 5.00 ms screening p95 and the lowest stream/client wall p95, but it uses four times the staging-buffer capacity of 256 KiB.
+
+For the next design discussion, retain **256 KiB as the conservative memory/CPU balance** and keep 1 MiB as the measured latency alternative. This is a local candidate selection, not a production setting or a deployment approval.
+
+### Integrity and boundary checks
+
+- All four configurations completed the exact 5 MiB non-final + 1 MiB final object and passed SHA-256, ETag/manifest and exact object-size checks.
+- The coalescing staging buffer never exceeded its configured target.
+- The local suite also verified coalesced HTTP overrun, underflow and client disconnect; each incomplete multipart upload was aborted exactly once and no object was completed.
+- Existing owner/intent/part/expiry/replay, checksum substitution, exact byte cap and no-whole-body-buffering checks remained PASS.
+- Local Worker fixture TypeScript validation and all local proof checks passed. Full application CI passed on the same source revision.
+
+**Limitations:** timings are local Workerd/Miniflare performance.now() elapsed-time measurements, not Cloudflare CPU telemetry. This does not prove remote request chunking, Cloudflare edge early termination, R2 provider persistence, Workers Free compatibility, browser behavior or production ingress. No Cloudflare account/resource, real R2 bucket, deployed Worker, database, application route, upload capability or Production resource was used or changed. Workers Free compatibility remains **AT RISK / UNVERIFIED**; creator uploads and public playback remain NO-GO.

@@ -36,4 +36,15 @@ The local CPU suite creates a two-part multipart object for each benchmark confi
 
 The test-only /parts/:number/synthetic route is protected by both the local fixture admin token and the issued one-use part capability. It creates a synthetic ReadableStream inside Workerd at exactly 64 KiB, 256 KiB or 1 MiB per chunk, with highWaterMark 0. This bypasses the loopback HTTP/TCP bridge because that bridge coalesced the sender's 64 KiB/256 KiB/1 MiB writes into 4 KiB Worker chunks. The synthetic benchmark therefore isolates stream-chunk sizing in the Worker digest/byte-meter path; it does not prove actual HTTP ingress preserves the same chunk boundaries.
 
-The result on 2026-12-06 found 256 KiB to be the best balanced native local candidate. Actual local HTTP Request.body ingress still needs a bounded coalescing-transform test before drawing a conclusion about upload-path chunk sizes or Workers Free compatibility.
+The 2026-12-06 actual-ingress checkpoint is complete. On the real loopback HTTP Request.body path, Workerd received a median of 1,306 × 4 KiB chunks for each 5 MiB part. A bounded coalescer reduced downstream chunks to 80 at 64 KiB, 20 at 256 KiB and 5 at 1 MiB while retaining the exact bytes and SHA-256. The measured staging-buffer peak never exceeded the selected target.
+
+| Actual HTTP Request.body configuration | Output chunks | Staging-buffer peak | Digest p95 | Stream wall p95 |
+|---|---:|---:|---:|---:|
+| Uncoalesced | 1,306 | 0 | 20.75 ms | 148.10 ms |
+| 64 KiB coalescing | 80 | 64 KiB | 7.65 ms | 123.15 ms |
+| 256 KiB coalescing | 20 | 256 KiB | 5.00 ms | 125.80 ms |
+| 1 MiB coalescing | 5 | 1 MiB | 4.55 ms | 111.40 ms |
+
+**Local decision:** 256 KiB remains the balanced memory/CPU candidate; 1 MiB has the best local p95 latency but uses 4× the staging buffer. The actual 5 MiB non-final + 1 MiB final multipart object, manifest verification, exact size, and coalesced overflow/underflow/disconnect abort checks all passed. See [local workflow run #23](https://github.com/Prakash7920/movieshub/actions/runs/47667536663).
+
+These are local Workerd/Miniflare elapsed-time measurements, not Cloudflare CPU telemetry. They do not establish remote edge behavior or Workers Free compatibility. No remote Cloudflare resources or creator upload capability were enabled.
