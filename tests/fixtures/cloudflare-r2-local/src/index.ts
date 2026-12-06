@@ -220,6 +220,8 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   let byteCounterActiveMs = 0;
   let hashUpdateMs = 0;
   let digestWriteElapsedMs = 0;
+  let activeDigestWrites = 0;
+  let maxActiveDigestWrites = 0;
   let meterTransformElapsedMs = 0;
   const digestInitStartedAt = performance.now();
   const nativeDigest = intent.hashMode === "native" ? new NativeDigestStream!("SHA-256") : null;
@@ -241,7 +243,13 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
 
       if (intent.hashMode === "native") {
         const digestWriteStartedAt = performance.now();
-        await digestWriter!.write(chunk);
+        activeDigestWrites += 1;
+        maxActiveDigestWrites = Math.max(maxActiveDigestWrites, activeDigestWrites);
+        try {
+          await digestWriter!.write(chunk);
+        } finally {
+          activeDigestWrites -= 1;
+        }
         digestWriteElapsedMs += performance.now() - digestWriteStartedAt;
       } else {
         const hashStartedAt = performance.now();
@@ -327,6 +335,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
         byteCounterActiveMs,
         hashUpdateMs,
         digestWriteElapsedMs,
+        maxActiveDigestWrites,
         meterTransformElapsedMs,
         digestFinalizeElapsedMs,
         streamElapsedMs,
