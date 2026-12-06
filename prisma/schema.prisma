@@ -339,8 +339,11 @@ model VideoAsset {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  video           Video                    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  sourceVersions  VideoAssetSourceVersion[]
+  renditionVersions VideoRenditionVersion[]
 
+  @@unique([id, videoId])
   @@index([status, createdAt])
 }
 
@@ -554,8 +557,9 @@ model UploadIntent {
   owner       User                    @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   channel     Channel                 @relation(fields: [channelId, ownerUserId], references: [id, ownerUserId], onDelete: Restrict)
   video       Video                   @relation(fields: [videoId, channelId], references: [id, channelId], onDelete: Restrict)
-  parts       UploadPartPlan[]
-  reservation UploadQuotaReservation?
+  parts         UploadPartPlan[]
+  reservation   UploadQuotaReservation?
+  sourceVersion VideoAssetSourceVersion?
 
   @@unique([ownerUserId, idempotencyKeyHash])
   @@unique([id, ownerUserId])
@@ -729,4 +733,58 @@ model PlaybackReviewerCapabilityAssignment {
   @@index([userId, capability, revokedAt, expiresAt])
   @@index([moderationCaseId, revokedAt])
   @@index([copyrightClaimId, revokedAt])
+}
+
+
+model VideoAssetSourceVersion {
+  id                  String   @id @default(cuid())
+  assetId             String
+  videoId             String
+  uploadIntentId      String   @unique
+  version             Int
+  sourceObjectKey     String   @db.VarChar(512)
+  sourceObjectVersion String   @db.VarChar(512)
+  sourceSha256        String   @db.Char(64)
+  sourceFileSizeBytes BigInt
+  sourceMimeType      String   @db.VarChar(127)
+  durationSeconds     Int?
+  widthPixels         Int?
+  heightPixels        Int?
+  createdAt           DateTime @default(now())
+
+  asset        VideoAsset       @relation(fields: [assetId, videoId], references: [id, videoId], onDelete: Restrict)
+  uploadIntent UploadIntent     @relation(fields: [uploadIntentId], references: [id], onDelete: Restrict)
+  renditions   VideoRenditionVersion[]
+
+  @@unique([assetId, version])
+  @@unique([id, assetId, videoId, sourceSha256])
+  @@unique([sourceObjectKey, sourceObjectVersion])
+  @@index([videoId, createdAt])
+}
+
+model VideoRenditionVersion {
+  id                 String   @id @default(cuid())
+  assetId            String
+  videoId            String
+  sourceVersionId    String
+  sourceSha256       String   @db.Char(64)
+  profileKey         String   @db.VarChar(64)
+  revision           Int
+  storageObjectKey   String   @db.VarChar(512)
+  storageObjectVersion String @db.VarChar(512)
+  sha256             String   @db.Char(64)
+  fileSizeBytes      BigInt
+  mimeType           String   @db.VarChar(127)
+  durationSeconds    Int?
+  widthPixels        Int?
+  heightPixels       Int?
+  codec              String?  @db.VarChar(64)
+  createdAt          DateTime @default(now())
+
+  asset         VideoAsset             @relation(fields: [assetId, videoId], references: [id, videoId], onDelete: Restrict)
+  sourceVersion VideoAssetSourceVersion @relation(fields: [sourceVersionId, assetId, videoId, sourceSha256], references: [id, assetId, videoId, sourceSha256], onDelete: Restrict)
+
+  @@unique([sourceVersionId, profileKey, revision])
+  @@unique([storageObjectKey, storageObjectVersion])
+  @@index([assetId, sourceVersionId, profileKey])
 }
