@@ -6,6 +6,15 @@
 **Related evidence:** Local Worker + Miniflare R2 simulation PASS (21 checks) on source commit `c25ad4824e4cdffe1a8bc94d4258c11b0ccb474a`  
 **Production decision:** Creator uploads, remote media transfer and public playback remain NO-GO.
 
+## Current status update — 2026-12-06 (Asia/Kolkata)
+
+The owner has since activated the **R2 Paid** subscription. Dashboard evidence shows the R2 Overview page, zero current R2 usage for the displayed period, and the Subscriptions row **R2 Paid — renews 2027-01-06**. A read-only R2 bucket inventory request returned `total_count: 0`; no bucket exists. **Workers Free remains Active.** The Subscriptions page still presents Workers Paid as an optional upgrade at $5/month plus usage.
+
+The user has now explicitly deferred **all remaining purchases**, including Workers Paid, until the final consolidated cost review. Do not recommend or trigger another purchase during intermediate checkpoints. No additional paid add-ons are approved. The previously recorded USD $15 pre-tax budget remains a planning target, not a guaranteed invoice cap.
+
+This update does not approve remote proof execution. No bucket creation, remote binding, Worker deployment, route/domain change, NexaFilm database integration, creator upload capability or byte transfer is authorized. The next no-purchase checkpoint is the local-only Workers Free CPU feasibility benchmark in `docs/PHASE_3_WORKERS_FREE_CPU_FEASIBILITY.md`.
+
+
 ## 1. Purpose and strict boundary
 
 This plan defines one small, isolated proof of the Cloudflare Worker ingress + real R2 multipart behavior that the local Miniflare test cannot establish.
