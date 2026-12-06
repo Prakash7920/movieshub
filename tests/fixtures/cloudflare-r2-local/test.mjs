@@ -96,6 +96,7 @@ function httpPutStream(options) {
   const abortAfterBytes = options.abortAfterBytes === undefined ? null : options.abortAfterBytes;
   const fillByte = options.fillByte === undefined ? 0x5a : options.fillByte;
   const allowServerReset = options.allowServerReset === true;
+  const coalesceTargetBytes = options.coalesceTargetBytes;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -104,11 +105,14 @@ function httpPutStream(options) {
     const hash = createHash("sha256");
     const headers = { authorization: "Bearer " + token };
     if (contentLength !== undefined) headers["content-length"] = String(contentLength);
+    if (coalesceTargetBytes !== undefined) headers["x-proof-admin"] = ADMIN;
+    const requestPath = "/__proof__/intents/" + intentId + "/parts/" + partNumber +
+      (coalesceTargetBytes === undefined ? "" : "?coalesceBytes=" + coalesceTargetBytes);
 
     const request = http.request({
       hostname: "127.0.0.1",
       port: PORT,
-      path: "/__proof__/intents/" + intentId + "/parts/" + partNumber,
+      path: requestPath,
       method: "PUT",
       headers,
     }, (response) => {
@@ -234,6 +238,8 @@ async function run() {
   }
   assert.match(workerSource, /new FixedLengthStream\(/);
   assert.match(workerSource, /pipeThrough\(meter\)/);
+  assert.match(workerSource, /pipeThrough\\(coalescer\\)/);
+  assert.match(workerSource, /coalescingBufferPeakBytes/);
   assert.match(workerSource, /\.uploadPart\(/);
   assert.match(workerSource, /async transform\(chunk, controller\)/);
   assert.match(workerSource, /await digestWriter!\.write\(chunk\)/);
@@ -738,6 +744,193 @@ async function run() {
     };
     console.log("CPU_BENCHMARK_REPORT=" + JSON.stringify(cpuBenchmarkReport));
 
+    // Actual loopback HTTP Request.body benchmark. Every configuration uses identical
+    // sender write sizes; Worker input chunks are observed before coalescing.
+    const ingressPartBytes = 5 * 1024 * 1024;
+    const ingressFinalPartBytes = 1 * 1024 * 1024;
+    const ingressConfigurations = [
+      { label: "Uncoalesced ingress", targetBytes: undefined },
+      { label: "Coalesced ingress / 64 KiB", targetBytes: 64 * 1024 },
+      { label: "Coalesced ingress / 256 KiB", targetBytes: 256 * 1024 },
+      { label: "Coalesced ingress / 1 MiB", targetBytes: 1024 * 1024 },
+    ];
+    const ingressResults = new Map(ingressConfigurations.map((item) => [item.label, []]));
+
+    for (let iteration = 0; iteration < 12; iteration += 1) {
+      const ordered = iteration % 2 === 0
+        ? ingressConfigurations
+        : ingressConfigurations.slice().reverse();
+      for (const configuration of ordered) {
+        const intent = await createPlanIntent({
+          expectedTotalBytes: ingressPartBytes + ingressFinalPartBytes,
+          hashMode: "native",
+          parts: [
+            { partNumber: 1, expectedBytes: ingressPartBytes, expectedSha256: sha256Repeated(ingressPartBytes) },
+            { partNumber: 2, expectedBytes: ingressFinalPartBytes, expectedSha256: sha256Repeated(ingressFinalPartBytes) },
+          ],
+        });
+        const clientStartedAt = performance.now();
+        const nonFinalPart = await httpPutStream({
+          intentId: intent.intentId,
+          token: intent.parts[0].token,
+          partNumber: 1,
+          bytesToSend: ingressPartBytes,
+          chunkBytes: CHUNK_BYTES,
+          coalesceTargetBytes: configuration.targetBytes,
+        });
+        const clientWallMs = performance.now() - clientStartedAt;
+        assert.equal(nonFinalPart.status, 201,
+          configuration.label + " actual HTTP 5 MiB non-final part: " + nonFinalPart.text);
+        assert.equal(nonFinalPart.data.bytesAccepted, ingressPartBytes);
+        assert.equal(nonFinalPart.data.sha256, nonFinalPart.sentSha256);
+        assert.equal(nonFinalPart.data.hashMode, "native");
+        const ingressMetrics = nonFinalPart.data.cpuBenchmark;
+        assert.equal(ingressMetrics.ingressInputBytes, ingressPartBytes);
+        assert.ok(ingressMetrics.ingressInputChunkCount > 0);
+        assert.ok(ingressMetrics.ingressInputMaxChunkBytes > 0);
+        assert.equal(ingressMetrics.maxActiveDigestWrites, 1);
+        assert.equal(ingressMetrics.coalescingTargetBytes ?? null, configuration.targetBytes ?? null);
+        assert.ok(ingressMetrics.coalescingBufferPeakBytes <= (configuration.targetBytes ?? 0),
+          configuration.label + " exceeded its staging-buffer bound");
+        assert.equal(ingressMetrics.outputChunkCount, ingressMetrics.observedChunkCount);
+
+        if (configuration.targetBytes === undefined) {
+          assert.equal(ingressMetrics.outputChunkCount, ingressMetrics.ingressInputChunkCount,
+            "uncoalesced baseline must preserve actual Request.body chunk count");
+          assert.equal(ingressMetrics.outputMaxChunkBytes, ingressMetrics.ingressInputMaxChunkBytes);
+          assert.equal(ingressMetrics.coalescingBufferPeakBytes, 0);
+        } else {
+          assert.equal(ingressMetrics.outputChunkCount, ingressPartBytes / configuration.targetBytes,
+            configuration.label + " output chunk count mismatch");
+          assert.equal(ingressMetrics.outputMaxChunkBytes, configuration.targetBytes,
+            configuration.label + " output chunk size mismatch");
+          assert.equal(ingressMetrics.coalescingBufferPeakBytes, configuration.targetBytes,
+            configuration.label + " staging buffer did not reach its bounded target");
+        }
+
+        // The same transform also handles the final part's close/flush path.
+        const finalPart = await httpPutStream({
+          intentId: intent.intentId,
+          token: intent.parts[1].token,
+          partNumber: 2,
+          bytesToSend: ingressFinalPartBytes,
+          chunkBytes: CHUNK_BYTES,
+          coalesceTargetBytes: configuration.targetBytes,
+        });
+        assert.equal(finalPart.status, 201, configuration.label + " final part: " + finalPart.text);
+        assert.equal(finalPart.data.bytesAccepted, ingressFinalPartBytes);
+        assert.equal(finalPart.data.sha256, finalPart.sentSha256);
+        const completion = await adminRequest(
+          "POST",
+          "/__proof__/intents/" + intent.intentId + "/complete",
+          { parts: [
+            { partNumber: 1, etag: nonFinalPart.data.etag, sha256: nonFinalPart.data.sha256 },
+            { partNumber: 2, etag: finalPart.data.etag, sha256: finalPart.data.sha256 },
+          ] },
+        );
+        assert.equal(completion.status, 200, configuration.label + " multipart completion: " + completion.text);
+        assert.equal(completion.data.state, "COMPLETE");
+        assert.equal(completion.data.manifestVerified, true);
+        assert.equal(completion.data.verifiedPartCount, 2);
+        assert.equal(completion.data.objectSize, ingressPartBytes + ingressFinalPartBytes);
+        const status = await readStatus(intent.intentId);
+        assert.equal(status.state, "COMPLETE");
+        assert.equal(status.bytesSeenByPart["1"], ingressPartBytes);
+        assert.equal(status.bytesSeenByPart["2"], ingressFinalPartBytes);
+        const cleanup = await adminRequest("DELETE", "/__proof__/intents/" + intent.intentId);
+        assert.equal(cleanup.status, 200, cleanup.text);
+        assert.equal(cleanup.data.state, "CLEANED");
+        if (iteration >= 2) ingressResults.get(configuration.label).push({ ...ingressMetrics, clientWallMs });
+      }
+    }
+
+    const summarizeIngress = (values) => ({
+      p50: Number(quantile(values, 0.50).toFixed(4)),
+      p95: Number(quantile(values, 0.95).toFixed(4)),
+      max: Number(Math.max(...values).toFixed(4)),
+    });
+    const ingressSummaries = ingressConfigurations.map((configuration) => {
+      const rows = ingressResults.get(configuration.label);
+      assert.equal(rows.length, 10, configuration.label + " must have ten measured runs");
+      return {
+        label: configuration.label,
+        targetBytes: configuration.targetBytes ?? null,
+        measuredIterations: rows.length,
+        ingressInputChunkCount: summarizeIngress(rows.map((row) => row.ingressInputChunkCount)),
+        ingressInputMaxChunkBytes: summarizeIngress(rows.map((row) => row.ingressInputMaxChunkBytes)),
+        outputChunkCount: summarizeIngress(rows.map((row) => row.outputChunkCount)),
+        outputMaxChunkBytes: summarizeIngress(rows.map((row) => row.outputMaxChunkBytes)),
+        coalescingBufferPeakBytes: summarizeIngress(rows.map((row) => row.coalescingBufferPeakBytes)),
+        coalescingTransformElapsedMs: summarizeIngress(rows.map((row) => row.coalescingTransformElapsedMs)),
+        digestWriteElapsedMs: summarizeIngress(rows.map((row) => row.digestWriteElapsedMs)),
+        localScreeningEstimateMs: summarizeIngress(rows.map((row) => row.localScreeningEstimateMs)),
+        streamElapsedMs: summarizeIngress(rows.map((row) => row.streamElapsedMs)),
+        clientWallMs: summarizeIngress(rows.map((row) => row.clientWallMs)),
+        maxActiveDigestWrites: summarizeIngress(rows.map((row) => row.maxActiveDigestWrites)),
+      };
+    });
+    const ingressBenchmarkReport = {
+      mode: "local-miniflare-real-http-request-body-bounded-coalescing",
+      multipartProof: {
+        nonFinalPartBytes: ingressPartBytes,
+        finalPartBytes: ingressFinalPartBytes,
+        completedObjectBytes: ingressPartBytes + ingressFinalPartBytes,
+        completionVerifiedTwoParts: true,
+      },
+      senderWriteBytes: CHUNK_BYTES,
+      warmupsPerConfiguration: 2,
+      measuredIterationsPerConfiguration: 10,
+      order: "alternating forward/reverse configuration order each round",
+      configurations: ingressSummaries,
+      bufferBound: "one fixed-size staging buffer per request; peak occupancy cannot exceed configured target",
+      note: "Real loopback HTTP Request.body input chunks are measured before coalescing; output chunk metrics are measured before the awaited native DigestStream writer and FixedLengthStream. Local Workerd/Miniflare elapsed-time measurements only, not Cloudflare CPU telemetry.",
+    };
+    console.log("INGRESS_COALESCING_BENCHMARK_REPORT=" + JSON.stringify(ingressBenchmarkReport));
+
+    // Retain overflow, underflow and disconnect abort guarantees with coalescing enabled.
+    const coalescedFailureTarget = 256 * 1024;
+    const coalescedOverflowIntent = await createIntent({ hashMode: "native" });
+    const coalescedOverflow = await httpPutStream({
+      intentId: coalescedOverflowIntent.intentId,
+      token: coalescedOverflowIntent.parts[0].token,
+      bytesToSend: PART_BYTES + 1,
+      chunkBytes: CHUNK_BYTES,
+      coalesceTargetBytes: coalescedFailureTarget,
+    });
+    assert.equal(coalescedOverflow.status, 413, coalescedOverflow.text);
+    const coalescedOverflowStatus = await waitForStatus(coalescedOverflowIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(coalescedOverflowStatus.abortCalls, 1);
+    assert.deepEqual(coalescedOverflowStatus.uploadedParts, []);
+    assert.equal(coalescedOverflowStatus.objectExists, false);
+
+    const coalescedUnderflowIntent = await createIntent({ hashMode: "native" });
+    const coalescedUnderflow = await httpPutStream({
+      intentId: coalescedUnderflowIntent.intentId,
+      token: coalescedUnderflowIntent.parts[0].token,
+      bytesToSend: PART_BYTES - 1,
+      chunkBytes: CHUNK_BYTES,
+      coalesceTargetBytes: coalescedFailureTarget,
+    });
+    assert.equal(coalescedUnderflow.status, 413, coalescedUnderflow.text);
+    const coalescedUnderflowStatus = await waitForStatus(coalescedUnderflowIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(coalescedUnderflowStatus.abortCalls, 1);
+    assert.deepEqual(coalescedUnderflowStatus.uploadedParts, []);
+    assert.equal(coalescedUnderflowStatus.objectExists, false);
+
+    const coalescedDisconnectIntent = await createIntent({ hashMode: "native" });
+    const coalescedDisconnect = await httpPutStream({
+      intentId: coalescedDisconnectIntent.intentId,
+      token: coalescedDisconnectIntent.parts[0].token,
+      bytesToSend: PART_BYTES,
+      chunkBytes: CHUNK_BYTES,
+      abortAfterBytes: 2 * 1024 * 1024,
+      coalesceTargetBytes: coalescedFailureTarget,
+    });
+    assert.equal(coalescedDisconnect.aborted, true);
+    const coalescedDisconnectStatus = await waitForStatus(coalescedDisconnectIntent.intentId, (status) => status.state === "ABORTED");
+    assert.equal(coalescedDisconnectStatus.abortCalls, 1);
+    assert.deepEqual(coalescedDisconnectStatus.uploadedParts, []);
+    assert.equal(coalescedDisconnectStatus.objectExists, false);
     console.log(JSON.stringify({
       status: "PASS",
       tests: [
@@ -771,6 +964,11 @@ async function run() {
         "baseline and native DigestStream benchmarks each include two warm-ups and ten measured samples per size",
         "5 MiB non-final R2 multipart part completes with a 1 MiB final part for all four chunk configurations",
         "native DigestStream compared at requested 64 KiB, 256 KiB and 1 MiB chunk bounds with observed chunk telemetry",
+        "actual HTTP Request.body compared uncoalesced and with bounded 64 KiB/256 KiB/1 MiB aggregation targets",
+        "raw ingress and coalesced output chunk counts and maximum sizes recorded separately",
+        "coalescing staging buffer peak never exceeds its configured target",
+        "real HTTP 5 MiB non-final plus 1 MiB final multipart completion succeeds for every coalescing configuration",
+        "coalesced HTTP ingress overflow, underflow and disconnect abort multipart exactly once",
       ],
       partBytes: PART_BYTES,
       chunkBytes: CHUNK_BYTES,

@@ -183,7 +183,7 @@ async function createIntent(request: Request, env: Env): Promise<Response> {
   })) }, 201);
 }
 
-async function uploadPart(request: Request, intentId: string, partNumber: number, env: Env): Promise<Response> {
+async function uploadPart(request: Request, intentId: string, partNumber: number, env: Env, coalesceTargetBytes: number | null = null): Promise<Response> {
   const token = bearerToken(request);
   if (!token) return json({ error: "MISSING_PART_CAPABILITY" }, 401);
   const tokenVerificationStartedAt = performance.now();
@@ -201,7 +201,11 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   if (intent.state !== "RESERVED") return json({ error: "INTENT_NOT_ACTIVE" }, 409);
   if (intent.expiresAt <= Date.now()) { await abortIntent(intent, env); return json({ error: "UPLOAD_INTENT_EXPIRED" }, 410); }
   if (intent.usedPartNumbers.has(partNumber) || intent.uploadedParts.has(partNumber) || intent.inFlightPartNumbers.has(partNumber)) return json({ error: "PART_CAPABILITY_REPLAYED_OR_IN_FLIGHT" }, 409);
-  if (request.body === null) return json({ error: "MISSING_BODY" }, 400);
+  const requestBody = request.body;
+  if (requestBody === null) return json({ error: "MISSING_BODY" }, 400);
+  if (coalesceTargetBytes !== null && ![64 * 1024, 256 * 1024, 1024 * 1024].includes(coalesceTargetBytes)) {
+    return json({ error: "INVALID_COALESCING_TARGET" }, 400);
+  }
   const plan = intent.partPlan.find((part) => part.partNumber === partNumber);
   if (!plan) return json({ error: "PART_NOT_ISSUED" }, 403);
   const declared = parseContentLength(request);
@@ -218,6 +222,43 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   let bytesSeen = 0;
   let maxChunkBytes = 0;
   let observedChunkCount = 0;
+  let ingressInputChunkCount = 0;
+  let ingressInputBytes = 0;
+  let maxIngressInputChunkBytes = 0;
+  let coalescingBufferPeakBytes = 0;
+  let coalescingTransformElapsedMs = 0;
+  let uploadBody: ReadableStream<Uint8Array> = requestBody;
+  if (coalesceTargetBytes !== null) {
+    const targetBytes = coalesceTargetBytes;
+    let coalescingBuffer = new Uint8Array(targetBytes);
+    let bufferedBytes = 0;
+    const coalescer = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const transformStartedAt = performance.now();
+        ingressInputChunkCount += 1;
+        ingressInputBytes += chunk.byteLength;
+        maxIngressInputChunkBytes = Math.max(maxIngressInputChunkBytes, chunk.byteLength);
+        let offset = 0;
+        while (offset < chunk.byteLength) {
+          const copyBytes = Math.min(targetBytes - bufferedBytes, chunk.byteLength - offset);
+          coalescingBuffer.set(chunk.subarray(offset, offset + copyBytes), bufferedBytes);
+          bufferedBytes += copyBytes;
+          offset += copyBytes;
+          coalescingBufferPeakBytes = Math.max(coalescingBufferPeakBytes, bufferedBytes);
+          if (bufferedBytes === targetBytes) {
+            controller.enqueue(coalescingBuffer);
+            coalescingBuffer = new Uint8Array(targetBytes);
+            bufferedBytes = 0;
+          }
+        }
+        coalescingTransformElapsedMs += performance.now() - transformStartedAt;
+      },
+      flush(controller) {
+        if (bufferedBytes > 0) controller.enqueue(coalescingBuffer.subarray(0, bufferedBytes));
+      },
+    }, { highWaterMark: 1 }, { highWaterMark: 0 });
+    uploadBody = requestBody.pipeThrough(coalescer);
+  }
   let byteCounterActiveMs = 0;
   let hashUpdateMs = 0;
   let digestWriteElapsedMs = 0;
@@ -269,7 +310,7 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
   intent.uploadPartCalls += 1;
   try {
     const streamStartedAt = performance.now();
-    const pipePromise = request.body.pipeThrough(meter).pipeTo(fixed.writable);
+    const pipePromise = uploadBody.pipeThrough(meter).pipeTo(fixed.writable);
     const uploadPromise = multipart.uploadPart(partNumber, fixed.readable);
     const outcomes = await Promise.allSettled([uploadPromise, pipePromise]);
     const streamElapsedMs = performance.now() - streamStartedAt;
@@ -278,6 +319,9 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
 
     const uploadOutcome = outcomes[0];
     const pipeOutcome = outcomes[1];
+    const inputTelemetry = coalesceTargetBytes === null
+      ? { chunkCount: observedChunkCount, bytes: bytesSeen, maxChunkBytes }
+      : { chunkCount: ingressInputChunkCount, bytes: ingressInputBytes, maxChunkBytes: maxIngressInputChunkBytes };
 
     if (pipeOutcome.status !== "fulfilled") {
       await digestWriter?.abort(pipeOutcome.reason).catch(() => undefined);
@@ -340,6 +384,14 @@ async function uploadPart(request: Request, intentId: string, partNumber: number
         maxActiveDigestWrites,
         meterTransformElapsedMs,
         observedChunkCount,
+        ingressInputChunkCount: inputTelemetry.chunkCount,
+        ingressInputBytes: inputTelemetry.bytes,
+        ingressInputMaxChunkBytes: inputTelemetry.maxChunkBytes,
+        coalescingTargetBytes: coalesceTargetBytes,
+        coalescingBufferPeakBytes,
+        coalescingTransformElapsedMs,
+        outputChunkCount: observedChunkCount,
+        outputMaxChunkBytes: maxChunkBytes,
         digestFinalizeElapsedMs,
         streamElapsedMs,
         localScreeningEstimateMs,
@@ -473,6 +525,15 @@ export default {
     if (part && request.method === "PUT") {
       const partNumber = Number(part[2]);
       if (!Number.isSafeInteger(partNumber) || partNumber < 1 || partNumber > 64) return json({ error: "INVALID_PART_NUMBER" }, 400);
+      const coalesceParameter = url.searchParams.get("coalesceBytes");
+      if (coalesceParameter !== null) {
+        if (!adminAuthorized(request, env)) return json({ error: "FORBIDDEN_COALESCING_OVERRIDE" }, 403);
+        const targetBytes = Number(coalesceParameter);
+        if (![64 * 1024, 256 * 1024, 1024 * 1024].includes(targetBytes)) {
+          return json({ error: "INVALID_COALESCING_TARGET" }, 400);
+        }
+        return uploadPart(request, part[1], partNumber, env, targetBytes);
+      }
       return uploadPart(request, part[1], partNumber, env);
     }
     return json({ error: "NOT_FOUND" }, 404);
