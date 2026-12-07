@@ -156,7 +156,9 @@ A movie re-ingest may create additional temporary transfer and storage usage. Th
 
 ## 6. Decision and approval boundary
 
-**Recommendation: Amazon S3 Standard in ap-south-1 (Mumbai) as NexaFilm's source-of-truth staging provider.**
+**Initial recommendation:** Amazon S3 Standard in ap-south-1 (Mumbai).
+
+**Owner decision (2026-12-07): APPROVED — Google Cloud Storage Standard in asia-south1 (Mumbai) for Preview source staging.** This supersedes the initial S3 recommendation for this Preview checkpoint. Approval is limited to provider/region selection; it does not authorize resource provisioning, credential creation, media upload, application implementation, or any Production change. Before provisioning, confirm the rights/data-location constraints, retention and takedown policy, and Preview spend ceiling. Use GCS object generation as the immutable provider object-version identifier, with trusted server-computed SHA-256 and version-pinned short-lived signed GET access for Mux ingest.
 
 This choice prioritizes exact native object-version identities, strong retention controls, SHA-256 checksum support, and an India region. The trade-offs are AWS onboarding complexity and Mux-ingest egress cost. If AWS account access or operational setup remains a blocker, Google Cloud Storage in Mumbai is the strongest technical alternative. R2 may be reconsidered for low-cost Preview use if application-managed immutable locators and non-India APAC placement are explicitly accepted.
 
@@ -179,7 +181,7 @@ Before provisioning, obtain explicit owner approval for:
 - [ ] Legal confirmation of storage-location and retention obligations.
 - [ ] Separate provisioning checkpoint and Preview cost ceiling.
 
-**Checkpoint result: REVIEW COMPLETE; PROVIDER APPROVAL PENDING.**
+**Checkpoint result: PROVIDER/REGION APPROVED (Google Cloud Storage Mumbai); PROVISIONING NOT AUTHORIZED.**
 
 ## 8. Official references
 
