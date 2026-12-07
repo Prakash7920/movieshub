@@ -89,6 +89,14 @@ All database integration tests ran only against the disposable PostgreSQL servic
 
 ## 6. Next single task
 
-After separate approval: **Phase 4.9.4 — delivery-provider selection and cost/security gate.** Compare current provider candidates for immutable object-version pinning, HLS child-resource authorization, short-lived grants, revocation and cache isolation. Keep this review provider-neutral: no account, paid plan, billing change or resource creation. A concrete provider must be approved before provider-specific adapter or route implementation.
+**Phase 4.9.4 review: PASS (2026-12-07).** The strongest technical fit for the existing exact-version data contract is AWS S3 (versioned private bucket) + MediaConvert (HLS/ABR renditions) + CloudFront (OAC and path-scoped signed cookies). This is a recommendation for a constrained PoC, not final procurement or permission to provision.
 
-Phase 4.9.1, 4.9.2 and 4.9.3 are PASS. Phase 4.9 overall remains IN PROGRESS; real playback remains NO-GO.
+Key caveat: S3's VersionId exists natively, but the end-to-end CloudFront fetch/cache behavior for a specifically pinned VersionId has not yet been proven for every HLS child object. The PoC must also prove create-only rendition paths, signed-cookie coverage, cache isolation, direct S3 denial and single-grant revocation. A 2–5 minute cookie can bound exposure, but does not itself give immediate per-session revocation.
+
+Cloudflare Stream, Mux and Bunny Stream are lower-operations managed alternatives with signed/token access and simpler public pricing, but their reviewed interfaces model playback around provider video UIDs/playback IDs and generated HLS rather than the independently versioned object tuple in Phase 4.8. Choosing one requires a provider-asset version adapter or a deliberate data-model change. Cloudflare R2's compatibility reference marks `GetBucketVersioning` unsupported; its conditional create-only writes are useful but are not equivalent to S3 VersionIds.
+
+No account, bucket, CDN, transcoding job, paid subscription, billing setting, runtime secret or persistent database was touched. No real media URL or bytes were issued or served. AWS is the conditional technical recommendation only.
+
+**Next single task after separate approval:** **Phase 4.9.5 — AWS exact-version HLS delivery proof-of-concept**, using isolated test objects only. No production resource or public playback until the exact-version, authorization, cache and revocation tests pass.
+
+Phase 4.9.1, 4.9.2, 4.9.3 and the 4.9.4 provider review are PASS. Phase 4.9 overall remains IN PROGRESS; real playback remains NO-GO.
