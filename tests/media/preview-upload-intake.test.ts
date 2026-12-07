@@ -153,6 +153,28 @@ test("rejects a banned or deleted session user before reserving quota", async ()
   assert.equal(await prisma.uploadIntent.count(), 0);
 });
 
+test("rejects a deleted account referenced by an otherwise valid session", async () => {
+  const userId = await createTestUser();
+  await prisma.user.delete({ where: { id: userId } });
+
+  await assert.rejects(
+    () =>
+      runPreviewUploadIntake(prisma, {
+        session: { user: { id: userId } },
+        expectedBytes: 1n,
+        contentLength: "1",
+        source: sourceFromChunks([new Uint8Array([1])]),
+        writeSource: async ({ source }) => {
+          await consume(source);
+        },
+        now: FIXED_DECEMBER,
+      }),
+    PreviewUploadUnauthorizedError,
+  );
+
+  assert.equal(await prisma.uploadIntent.count(), 0);
+});
+
 test("reserves quota before streaming and finalizes after the sink consumes every byte", async () => {
   const userId = await createTestUser();
   let intentId = "";
