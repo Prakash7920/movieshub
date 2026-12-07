@@ -2,7 +2,7 @@
 
 ## Status
 
-**IN PROGRESS — isolated PostgreSQL model/service/tests only.**
+**PASS — isolated PostgreSQL model/service/tests verified on 2026-12-07.**
 
 This checkpoint adds a project-wide, concurrency-safe reservation ledger for Preview UploadIntents. It does not expose an upload API, integrate GCS or Mux, or authorize real-media intake.
 
@@ -51,6 +51,14 @@ GiB uses binary units (1 GiB = 1,073,741,824 bytes). Monthly periods are keyed b
 - 5 GiB per-source maximum and zero-byte rejection.
 - UTC month-boundary behavior.
 
+## Verification evidence
+
+- PR: https://github.com/Prakash7920/movieshub/pull/27
+- Quota GitHub Actions run: https://github.com/Prakash7920/movieshub/actions/runs/47754571334 — all 11 tests passed; Prisma validate/generate, isolated PostgreSQL migration deploy and TypeScript typecheck passed.
+- Streaming regression run: https://github.com/Prakash7920/movieshub/actions/runs/47754571349 — all 10 tests passed and TypeScript typecheck passed.
+- Vercel Preview status: SUCCESS.
+- Verified implementation commit: `6f67ccb90d61bfbdb201c7c28f3e035a86cc5e67`.
+
 ## Explicitly out of scope
 
 - No route, client, or UI currently calls these service functions.
@@ -74,11 +82,11 @@ Before a future Preview intake route can use this ledger, it must:
 
 ## Acceptance criteria
 
-- [ ] Prisma schema validates and client generates.
-- [ ] Migration deploys to isolated PostgreSQL 16 only.
-- [ ] Concurrent reservation test proves at most two active intents.
-- [ ] Monthly intent and byte limits pass boundary tests.
-- [ ] Live source cap passes cross-month boundary test.
-- [ ] Finalization and release accounting tests pass.
-- [ ] Typecheck passes.
-- [ ] No connected DB, cloud resource, upload, deployment or Production change.
+- [x] Prisma schema validates and client generates.
+- [x] Migration deploys to isolated PostgreSQL 16 only.
+- [x] Concurrent reservation test proves at most two active intents.
+- [x] Monthly intent and byte limits pass boundary tests.
+- [x] Live source cap passes cross-month boundary test.
+- [x] Finalization and release accounting tests pass.
+- [x] Typecheck passes.
+- [x] No Neon/Preview/Production DB, cloud resource, media upload or Production change. Only isolated PostgreSQL CI and PR Preview validation ran.
