@@ -1,6 +1,6 @@
 # Phase 4.9.8 — GCS Preview Bucket Security Policy and Cost Ceiling
 
-**Status:** Policy drafted; owner approval and legal confirmation required before provisioning  
+**Status:** Owner approved Preview budget and intake limits; legal and security confirmation required before provisioning  
 **Date:** 2026-12-07  
 **Provider decision:** Google Cloud Storage Standard, `asia-south1` (Mumbai), per Phase 4.9.7 owner decision  
 **Scope:** Preview source-staging policy only  
@@ -142,7 +142,7 @@ Signed URLs cannot be treated as instantly revocable once issued. Keep them shor
 
 ### 8.1 Proposed budget
 
-**Proposed maximum: USD $25 per calendar month for the dedicated Preview GCS workload**, including Standard storage, noncurrent/soft-deleted versions, operations, logging, and GCS network transfer associated with Mux ingest. Taxes and any separate Mux subscription, encoding, or delivery charges are outside this GCS-only amount and require their own budget review.
+**Owner-approved ceiling: USD $25 per calendar month for the dedicated Preview GCS workload**, including Standard storage, noncurrent/soft-deleted versions, operations, logging, and GCS network transfer associated with Mux ingest. Taxes and any separate Mux subscription, encoding, or delivery charges are outside this GCS-only amount and require their own budget review.
 
 This is a deliberately small initial test envelope. Recalculate with the Google Cloud Pricing Calculator for `asia-south1` using measured asset sizes, retained generations, request volume, log volume, and Mux ingest egress before provisioning. Do not treat a storage-only estimate as the complete cost.
 
@@ -172,11 +172,17 @@ Track monthly usage for:
 
 Any increase to the budget or quotas requires a separate owner approval supported by observed costs and a tested workload.
 
-## 9. Provisioning gate — not yet authorized
+## 9. Owner decision and provisioning gate
+
+**Owner approval recorded — 2026-12-07:** Approved the USD $25 per calendar month GCS Preview workload ceiling and the proposed initial Preview intake limits in Section 5: maximum 5 GiB per source object, 20 GiB new source intake per calendar month, 50 GiB live source storage, 2 concurrent active UploadIntents, and 10 active or pending UploadIntents per calendar month. The one-UploadIntent/one-object/one-source-version rule is also approved as the intended Preview control. The 60-minute URL/session lifetimes remain targets to validate in testing, not a guarantee of service behavior.
+
+This approval is limited to the GCS Preview policy and application-level guardrails. It does not create a Cloud Billing budget, hard spend cap, Google Cloud project, bucket, service account, key, or storage configuration. It does not approve Mux subscription, encoding, or delivery costs; those remain separately budgeted. Billing alerts remain advisory and small overruns remain possible.
+
+The following gates remain open before provisioning or real-media upload:
 
 Before a later provisioning checkpoint can begin, all of the following must be recorded:
 
-- [ ] Owner approves the USD $25/month GCS workload budget and proposed Preview quotas.
+- [x] Owner approved the USD $25/month GCS workload ceiling and proposed Preview intake quotas on 2026-12-07 (policy approval only; no billing resource created).
 - [ ] Legal/rights owner confirms Mumbai location suitability and source retention/takedown requirements.
 - [ ] Owner approves the initial soft-delete duration and confirms whether it conflicts with takedown obligations.
 - [ ] Security review approves the bucket IAM matrix, identity separation, public access prevention, and audit logging.
@@ -195,12 +201,12 @@ Before a later provisioning checkpoint can begin, all of the following must be r
 - [x] Address encryption, audit visibility, versioning, soft delete, lifecycle, retention lock, takedown, and recovery.
 - [x] Propose a monthly cost ceiling and distinguish budget alerts from a real spend cap.
 - [x] Keep the checkpoint documentation-only and Preview-scoped.
-- [ ] Owner approval of budget and proposed Preview quotas.
+- [x] Owner approval of the USD $25/month GCS workload ceiling and proposed Preview intake quotas (2026-12-07).
 - [ ] Legal/rights confirmation of region, soft-delete, retention, and takedown rules.
 - [ ] Security approval of IAM and audit design.
 - [ ] Separate provisioning checkpoint and tested implementation.
 
-**Checkpoint result: POLICY DRAFTED — APPROVAL REQUIRED; PROVISIONING BLOCKED.**
+**Checkpoint result: OWNER BUDGET/INTAKE APPROVAL RECORDED; LEGAL + SECURITY APPROVAL PENDING; PROVISIONING BLOCKED.**
 
 ## 11. Official references
 
