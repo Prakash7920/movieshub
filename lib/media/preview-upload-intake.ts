@@ -3,6 +3,7 @@ import { PrismaClient, UploadIntentStatus } from "@prisma/client";
 import {
   finalizePreviewUploadIntent,
   MAX_PREVIEW_SOURCE_BYTES,
+  recordPreviewUploadIntentProgress,
   reservePreviewUploadIntent,
 } from "./preview-upload-quota";
 import {
@@ -102,11 +103,19 @@ export function getPreviewUploadSessionUserId(session: unknown): string | null {
   return typeof id === "string" && id.trim().length > 0 ? id.trim() : null;
 }
 
-function observeStream(source: ReadableStream<Uint8Array>): ObservedStream {
+const PROGRESS_CHECKPOINT_BYTES = 1024n * 1024n;
+const PROGRESS_CHECKPOINT_INTERVAL_MS = 30_000;
+
+function observeStream(
+  source: ReadableStream<Uint8Array>,
+  onProgress: (transferredBytes: bigint) => Promise<void>,
+): ObservedStream {
   const reader = source.getReader();
   let totalBytes = 0;
   let ended = false;
   let readerReleased = false;
+  let lastCheckpointBytes = 0n;
+  let lastCheckpointAt = 0;
 
   const releaseReader = (): void => {
     if (readerReleased) return;
@@ -136,6 +145,17 @@ function observeStream(source: ReadableStream<Uint8Array>): ObservedStream {
           }
 
           totalBytes += result.value.byteLength;
+          const currentBytes = BigInt(totalBytes);
+          const checkpointAt = Date.now();
+          if (
+            lastCheckpointBytes === 0n ||
+            currentBytes - lastCheckpointBytes >= PROGRESS_CHECKPOINT_BYTES ||
+            checkpointAt - lastCheckpointAt >= PROGRESS_CHECKPOINT_INTERVAL_MS
+          ) {
+            await onProgress(currentBytes);
+            lastCheckpointBytes = currentBytes;
+            lastCheckpointAt = checkpointAt;
+          }
           controller.enqueue(result.value);
         } catch (error) {
           releaseReader();
@@ -239,7 +259,13 @@ export async function runPreviewUploadIntake(
       input.source,
       Number(input.expectedBytes),
     );
-    observed = observeStream(limited);
+    observed = observeStream(limited, async (transferredBytes) => {
+      await recordPreviewUploadIntentProgress(client, {
+        intentId: intent.id,
+        transferredBytes,
+        now: input.now,
+      });
+    });
 
     await input.writeSource({
       intentId: intent.id,
@@ -252,6 +278,11 @@ export async function runPreviewUploadIntake(
     }
 
     const transferredBytes = BigInt(observed.bytesRead);
+    await recordPreviewUploadIntentProgress(client, {
+      intentId: intent.id,
+      transferredBytes,
+      now: input.now,
+    });
     if (transferredBytes !== input.expectedBytes) {
       throw new PreviewUploadLengthMismatchError(
         input.expectedBytes,
