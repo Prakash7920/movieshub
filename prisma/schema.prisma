@@ -62,6 +62,14 @@ enum LicenseStatus {
   REJECTED
 }
 
+enum UploadIntentStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
 model User {
   id               String          @id @default(cuid())
   email            String          @unique
@@ -87,6 +95,7 @@ model User {
   recommendations Recommendation[]
   adminUser        AdminUser?
   passwordResetTokens PasswordResetToken[]
+  uploadIntents UploadIntent[]
 
   @@index([email])
   @@index([role])
@@ -355,4 +364,42 @@ model Session {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([sessionToken])
+}
+
+/// Singleton project-wide Preview quota counters. The row with id="preview"
+/// is created by the migration and locked for every reservation transition.
+model PreviewUploadQuota {
+  id                 String   @id
+  activeIntentCount  Int      @default(0)
+  liveBytesReserved  BigInt   @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
+/// Per-UTC-calendar-month intake accounting. Intent count is not refunded when
+/// an intent is cancelled; intake bytes are corrected to the actual transferred
+/// byte count when an intent leaves ACTIVE.
+model PreviewUploadMonth {
+  monthKey     String   @id
+  intentCount  Int      @default(0)
+  intakeBytes  BigInt   @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+/// A reservation represents a project-wide upload slot and byte reservation.
+/// It is not a live GCS object and does not itself authorize an upload.
+model UploadIntent {
+  id              String            @id @default(cuid())
+  userId          String
+  status          UploadIntentStatus @default(ACTIVE)
+  expectedBytes   BigInt
+  transferredBytes BigInt            @default(0)
+  monthKey        String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  completedAt     DateTime?
+  user            User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([monthKey])
 }

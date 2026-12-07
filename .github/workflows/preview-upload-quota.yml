@@ -1,0 +1,72 @@
+name: Preview UploadIntent quota validation
+
+on:
+  pull_request:
+    paths:
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - "lib/media/preview-upload-quota.ts"
+      - "tests/media/preview-upload-quota.test.ts"
+      - "package.json"
+      - ".github/workflows/preview-upload-quota.yml"
+  push:
+    branches:
+      - phase-4-9-8-7-uploadintent-quotas
+    paths:
+      - "prisma/schema.prisma"
+      - "prisma/migrations/**"
+      - "lib/media/preview-upload-quota.ts"
+      - "tests/media/preview-upload-quota.test.ts"
+      - "package.json"
+      - ".github/workflows/preview-upload-quota.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preview-upload-quota:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nexafilm_quota_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexafilm_quota_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nexafilm_quota_test?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/nexafilm_quota_test?schema=public
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Validate Prisma schema and generate client
+        run: |
+          npx prisma validate
+          npx prisma generate
+
+      - name: Deploy migrations to isolated PostgreSQL
+        run: npx prisma migrate deploy
+
+      - name: Run Preview UploadIntent quota tests
+        run: npm run test:media-quota
+
+      - name: Type check
+        run: npm run typecheck
