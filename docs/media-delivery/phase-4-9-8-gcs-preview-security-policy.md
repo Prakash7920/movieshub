@@ -140,7 +140,7 @@ Signed URLs cannot be treated as instantly revocable once issued. Keep them shor
 
 ## 8. Preview cost ceiling and controls
 
-### 8.1 Proposed budget
+### 8.1 Owner-approved budget
 
 **Owner-approved ceiling: USD $25 per calendar month for the dedicated Preview GCS workload**, including Standard storage, noncurrent/soft-deleted versions, operations, logging, and GCS network transfer associated with Mux ingest. Taxes and any separate Mux subscription, encoding, or delivery charges are outside this GCS-only amount and require their own budget review.
 
@@ -174,7 +174,7 @@ Any increase to the budget or quotas requires a separate owner approval supporte
 
 ## 9. Owner decision and provisioning gate
 
-**Owner approval recorded — 2026-12-07:** Approved the USD $25 per calendar month GCS Preview workload ceiling and the proposed initial Preview intake limits in Section 5: maximum 5 GiB per source object, 20 GiB new source intake per calendar month, 50 GiB live source storage, 2 concurrent active UploadIntents, and 10 active or pending UploadIntents per calendar month. The one-UploadIntent/one-object/one-source-version rule is also approved as the intended Preview control. The 60-minute URL/session lifetimes remain targets to validate in testing, not a guarantee of service behavior.
+**Owner approval recorded — 2026-12-07:** Approved the USD $25 per calendar month GCS Preview workload ceiling and the proposed initial Preview intake limits in Section 5: maximum 5 GiB per source object, 20 GiB new source intake per calendar month, 50 GiB live source storage, 2 concurrent active UploadIntents, and 10 active or pending UploadIntents per calendar month. The one-UploadIntent/one-object/one-source-version rule is also approved as the intended Preview control. The 60-minute targets apply to signed initiation authorization and Mux signed GET URL expiry only; a GCS resumable-session URI is a separate bearer credential that GCS documents as valid for up to one week and cancellable before expiry.
 
 This approval is limited to the GCS Preview policy and application-level guardrails. It does not create a Cloud Billing budget, hard spend cap, Google Cloud project, bucket, service account, key, or storage configuration. It does not approve Mux subscription, encoding, or delivery costs; those remain separately budgeted. Billing alerts remain advisory and small overruns remain possible.
 
@@ -227,7 +227,7 @@ The following gates remain open before provisioning or real-media upload:
 
 **Checkpoint result: DOCUMENT-LEVEL TECHNICAL VALIDATION PASS; OWNER BUDGET/INTAKE APPROVAL RECORDED; FORMAL SECURITY + LEGAL APPROVAL PENDING; PROVISIONING BLOCKED.**
 
-## 11. Official references
+## 12. Official references
 
 ### Cloud Storage security and identity
 - [Bucket locations](https://cloud.google.com/storage/docs/locations)
