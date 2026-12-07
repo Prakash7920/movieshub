@@ -12,7 +12,8 @@
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed-catalogue": "tsx prisma/seed-catalogue.ts"
+    "prisma:seed-catalogue": "tsx prisma/seed-catalogue.ts",
+    "test:media-limits": "node --import tsx --test tests/media/stream-limits.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",
