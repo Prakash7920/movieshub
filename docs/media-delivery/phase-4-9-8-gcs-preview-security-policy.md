@@ -1,6 +1,6 @@
 # Phase 4.9.8 — GCS Preview Bucket Security Policy and Cost Ceiling
 
-**Status:** Owner approved Preview budget and intake limits; legal and security confirmation required before provisioning  
+**Status:** Owner budget/intake approval recorded; document-level GCS technical validation PASS; legal and formal security approval required before provisioning  
 **Date:** 2026-12-07  
 **Provider decision:** Google Cloud Storage Standard, `asia-south1` (Mumbai), per Phase 4.9.7 owner decision  
 **Scope:** Preview source-staging policy only  
@@ -17,9 +17,9 @@ Use a **dedicated Preview-only GCS bucket in Mumbai** with:
 - Separate upload, source-read/signing, reviewer, and break-glass operator identities.
 - Google-managed encryption at rest by default and HTTPS/TLS for requests.
 - No locked bucket retention policy in this phase. It is irreversible and could conflict with a lawful takedown or deletion requirement.
-- A proposed **USD $25/month Google Cloud storage-workload ceiling**, with restrictive Preview intake quotas and billing alerts. This is an operational policy target, **not a GCS-enforced spend cap**.
+- The owner-approved **USD $25/month Google Cloud storage-workload ceiling**, with restrictive Preview intake quotas and billing alerts. This is an operational policy target, **not a GCS-enforced spend cap**.
 
-This policy is a design proposal. The $25 ceiling, object-size limits, soft-delete setting, retention schedule, and deletion procedure require owner approval and legal review before any resource is provisioned or any real media is uploaded.
+The owner has approved the $25/month ceiling and initial application-level intake limits for policy planning. The soft-delete setting, retention schedule, and deletion procedure still require legal/security review before any resource is provisioned or any real media is uploaded.
 
 ## 2. Approved region and bucket boundary
 
@@ -45,15 +45,15 @@ All grants must be bucket-scoped or narrower. Do not grant broad project-level S
 
 | Principal | Minimum intended capability | Explicitly prohibited |
 |---|---|---|
-| Upload service identity | Create new objects for a server-authorized UploadIntent; use resumable-upload permissions only if the chosen upload protocol needs them | Read/list objects, overwrite existing source keys, delete objects, change bucket policy, change versioning/retention |
-| Source verification / Mux URL signer | Read the exact object generation needed for trusted SHA-256 verification and the approved Mux ingest URL | Create, overwrite, delete, list all objects, change bucket settings |
+| Upload service identity | Create new objects for a server-authorized UploadIntent; use the JSON API resumable-upload flow with create-only preconditions | Read/list objects, overwrite existing source keys, delete objects, change bucket policy, change versioning/retention |
+| Source verification / Mux URL signer | Read the exact object generation for trusted SHA-256 verification and an approved Mux ingest URL; sign only through a dedicated URL-signing service account | Create, overwrite, delete, list all objects, change bucket settings, approve rights |
 | Rights reviewer | Review rights evidence and approve/reject a specific sourceVersionId in the application | Direct bucket access; upload service credentials; ability to generate ingest URLs |
 | Mux | No GCS service-account credential; receives only a short-lived, read-only, generation-pinned signed URL after approval | Bucket IAM membership, write access, broad or permanent object URL |
 | Break-glass storage operator | Time-limited, separately approved recovery/deletion and bucket administration | Routine application use; shared service credentials |
 
-Use `roles/storage.objectCreator` only as a possible starting point for a create-only uploader; verify the actual permission set against the selected upload protocol. It does not grant object read, overwrite, or delete permissions. For the signer, prefer a small custom role limited to `storage.objects.get` rather than `roles/storage.objectViewer` if listing is not required. The application should never use `roles/storage.objectUser`, `roles/storage.objectAdmin`, `roles/storage.editor`, or `roles/storage.admin` as its routine runtime identity.
+Use `roles/storage.objectCreator` as the starting predefined role for the uploader: Google's role definition confirms that it allows object creation but does not grant object read, list, overwrite, or delete permissions. Keep the upload flow on the JSON API resumable-upload path, where the create precondition is available; XML API multipart uploads do not support request preconditions. For the signer, use a custom role limited to `storage.objects.get` rather than `roles/storage.objectViewer`, which also grants object listing. The signer must also have a URL-signing mechanism: when using Google-managed service-account signing, the workload principal needs `iam.serviceAccounts.signBlob` on a dedicated signing service account. Prefer a custom role containing only `iam.serviceAccounts.signBlob`, granted on that one service account; use `roles/iam.serviceAccountTokenCreator` only if required and scope it to that one signing account. Enable the Service Account Credentials API only as part of a separately approved provisioning step. The signing service account must itself have the object-read permission encoded in the signed GET. The application should never use `roles/storage.objectUser`, `roles/storage.objectAdmin`, `roles/storage.editor`, or `roles/storage.admin` as its routine runtime identity.
 
-The bucket's IAM policy must not grant `allUsers` or `allAuthenticatedUsers`. Enforced Public Access Prevention and Uniform Bucket-Level Access are required together. Do not grant service-account key creation to the application runtime; prefer managed workload identity where the hosting environment supports it. Any key-based signing exception must be separately reviewed, stored in a secret manager, rotated, and excluded from logs and client bundles.
+The bucket's IAM policy must not grant `allUsers` or `allAuthenticatedUsers`. Enforced Public Access Prevention and Uniform Bucket-Level Access are required together. Public Access Prevention does not disable signed URLs: a signed URL remains a time-limited bearer capability, so keep it generation-pinned, read-only, short-lived, and out of logs. Do not grant service-account key creation to the application runtime; prefer workload identity federation or managed workload identity to call the Service Account Credentials API. Any key-based signing exception must be separately reviewed, stored in a secret manager, rotated, and excluded from logs and client bundles.
 
 ## 4. Immutable source identity and upload integrity
 
@@ -64,10 +64,10 @@ The authoritative lineage tuple is:
 Rules:
 
 1. Allocate a random, non-reusable object name for each UploadIntent. Never derive storage paths from an untrusted filename.
-2. Create the object with a generation-match precondition of `0` (create only if no live object exists at that name). Fail closed on precondition failure; allocate a new object name rather than retrying with overwrite semantics.
+2. Create the object through the JSON API resumable-upload flow with `ifGenerationMatch=0` (create only if no live object exists at that name). Fail closed on a `412 Precondition Failed`; allocate a new object name rather than retrying with overwrite semantics. Important GCS nuance: this precondition also succeeds when the name has only noncurrent generations and no live object. Therefore, the application must enforce a permanent no-reuse rule for object names, including after deletion/cleanup, backed by a unique database constraint or tombstone. Never recycle an object name.
 3. After upload completion, read the exact object generation and calculate a full-file SHA-256 in trusted server-side code. Do not trust a browser-supplied digest or an ETag as the full-file digest.
 4. Persist the returned GCS `generation` as the provider version identifier and bind it immutably to the application's `sourceVersionId`. Also record byte length, detected media type, verification result, upload intent, and timestamps.
-5. All verification and Mux reads must name the exact generation. Never resolve “latest object at this key” after the sourceVersionId is created.
+5. All verification and Mux reads must name the exact generation. Generate the Mux GET as a V4 signed URL against the GCS XML API endpoint and include the `generation` query parameter in the signed canonical request; GCS documents that this parameter selects the exact object generation. Signed URLs work only with Cloud Storage XML API endpoints. Never resolve “latest object at this key” after the sourceVersionId is created.
 6. Reject a mismatched checksum, byte length, media signature, missing generation, or unexpected content type. A rejected upload cannot enter the Mux ingest queue.
 7. A source replacement is a new UploadIntent and sourceVersionId, never an in-place update to an existing source.
 
@@ -85,10 +85,10 @@ These are deliberately conservative **proposed application-level guardrails**, n
 | Maximum concurrent active UploadIntents | 2 |
 | Maximum active or pending UploadIntents per calendar month | 10 |
 | Upload authorization | One UploadIntent, one unique object name, one source version |
-| Upload URL/session lifetime | Short-lived; target 60 minutes where compatible with the selected resumable-upload flow |
+| Upload initiation authorization | Target expiry of 60 minutes for any signed initiation URL; preferably have the server initiate the resumable session after re-authorizing the UploadIntent |
 | Mux ingest URL | Read-only, pinned to the approved generation, target expiry 60 minutes; renew only after rechecking rights and source identity |
 
-Enforce limits before issuing upload authorization and again after upload completion using trusted byte counts. Reject over-limit uploads and clean up incomplete upload sessions under a separately tested procedure. A signed URL or resumable session URI is a bearer capability: never expose it in logs, analytics, support tickets, or persistent client storage.
+Enforce limits before issuing upload authorization and again after upload completion using trusted byte counts. Reject over-limit uploads and clean up incomplete upload sessions under a separately tested procedure. A GCS resumable session URI is a bearer credential: anyone possessing it can upload to the session without further authentication. GCS documents that a session URI expires after one week, not 60 minutes, and can be cancelled before expiry. The 60-minute target applies only to a signed initiation authorization, not to the resulting session URI. Keep any session URI out of logs, analytics, support tickets, and persistent client storage; restrict its handling to the authorized upload flow and cancel abandoned sessions when possible. A Mux signed GET URL is a separate bearer capability with its own expiry.
 
 Before real-media upload, test the maximum size and URL-expiry behavior with a synthetic or rights-cleared asset. If Mux cannot reliably fetch a source within the proposed URL lifetime, adjust the lifetime only after a documented Preview test; do not turn the URL into a permanent public link.
 
@@ -96,7 +96,7 @@ Before real-media upload, test the maximum size and URL-expiry behavior with a s
 
 - Rely on GCS's standard Google-managed encryption at rest for the initial Preview bucket. Consider CMEK only if legal, contractual, or security requirements justify the added key lifecycle and operational dependencies.
 - Require HTTPS/TLS for all upload, verification, signing, and object-read requests.
-- Enable Cloud Audit Logs Data Access visibility for the bucket's relevant object read/write activity, after estimating log volume and charges. Retain the application audit trail even when provider logs are available.
+- Explicitly enable Cloud Audit Logs Data Access logging for relevant object `DATA_READ` and `DATA_WRITE` activity; these logs are disabled by default, while Admin Activity logs are enabled by default. Estimate log volume and charges first. Public access is not audited through Data Access logs, reinforcing the requirement to keep Public Access Prevention enforced. Retain the application audit trail even when provider logs are available.
 - Application audit events must include actor/service identity, UploadIntent, sourceVersionId, object generation, operation, result, timestamp, and reason. Do not log signed URLs, session URIs, credentials, or media bytes.
 - Alert on denied public-access changes, IAM changes, unexpected object deletion, unusual read volume, version-count growth, and repeated failed upload attempts.
 - Keep the bucket in a dedicated Preview project or equivalent isolated billing/security boundary. Never reuse this bucket for Production.
@@ -111,7 +111,7 @@ Before real-media upload, test the maximum size and URL-expiry behavior with a s
 - The first Preview rollout should use no automatic age-based deletion for accepted source masters. Only incomplete-upload cleanup may be automated after its behavior is tested.
 - Reassess noncurrent-version cleanup after measured Preview usage and legal retention rules are available.
 
-Object Versioning and soft delete can both preserve additional data and increase storage cost. Object Versioning does not protect against deletion of the entire bucket; soft delete is the recovery control for deleted buckets where supported.
+Object Versioning and soft delete can both preserve additional data and increase storage cost. Overwrites with Object Versioning enabled make the previous live generation noncurrent; deleting an exact generation with soft delete enabled moves that generation into soft-deleted state. Object Versioning is version history, not immutable/WORM retention: principals with sufficient delete permissions and lifecycle policies can still remove generations. Object Versioning does not protect against deletion of the entire bucket; soft delete is the recovery control for deleted buckets where supported.
 
 ### 7.2 Retention lock decision
 
@@ -148,7 +148,7 @@ This is a deliberately small initial test envelope. Recalculate with the Google 
 
 ### 8.2 Alert thresholds
 
-Create a monthly Cloud Billing budget scoped to the dedicated Preview project and Cloud Storage service, with notifications at:
+Create a monthly Cloud Billing budget scoped to the dedicated Preview project **without a Cloud Storage-only service filter**, so all billable project services are in scope, including any separately classified network, logging, or supporting-service charges. Keep the project dedicated to this Preview storage workload so the budget remains attributable. Configure notifications at:
 
 - 50% — review current storage, request, log, and network usage.
 - 75% — pause nonessential test uploads and inspect growth.
@@ -180,8 +180,6 @@ This approval is limited to the GCS Preview policy and application-level guardra
 
 The following gates remain open before provisioning or real-media upload:
 
-Before a later provisioning checkpoint can begin, all of the following must be recorded:
-
 - [x] Owner approved the USD $25/month GCS workload ceiling and proposed Preview intake quotas on 2026-12-07 (policy approval only; no billing resource created).
 - [ ] Legal/rights owner confirms Mumbai location suitability and source retention/takedown requirements.
 - [ ] Owner approves the initial soft-delete duration and confirms whether it conflicts with takedown obligations.
@@ -189,10 +187,30 @@ Before a later provisioning checkpoint can begin, all of the following must be r
 - [ ] Synthetic or rights-cleared test asset and Mux ingest test plan are identified.
 - [ ] Upload limits, generation-pinned reads, SHA-256 verification, URL lifetimes, and takedown flow have explicit acceptance tests.
 - [ ] Actual Google Cloud and Mux costs are calculated separately; the GCS budget notification recipients and pause operator are identified.
+- [ ] Upload-session tests confirm one-time object-key allocation, create-only precondition behavior, generation-pinned signed GETs, and session URI cancellation/expiry handling.
 
 **No cloud project, bucket, service account, key, budget, billing link, storage configuration, media upload, or Production change is authorized by this document.**
 
-## 10. Acceptance criteria for Phase 4.9.8
+## 10. Phase 4.9.8.2 — document-level technical validation
+
+**Validation date:** 2026-12-07  
+**Validation method:** Current official Google Cloud documentation review; no live bucket or service account exists in this checkpoint.
+
+| Control | Documentation result | Validation note |
+|---|---|---|
+| Upload role | PASS | `roles/storage.objectCreator` creates objects but does not grant read, list, overwrite, or delete |
+| Create-only precondition | PASS WITH APPLICATION GUARD | `ifGenerationMatch=0` rejects a live-name collision but succeeds if only noncurrent generations remain; permanent name non-reuse is mandatory |
+| Immutable source identity | PASS | Persist the exact GCS `generation`; the signed XML API GET must include the `generation` query parameter |
+| Signed URL trust | PASS WITH SIGNING GATE | The signed URL is a bearer capability; signer needs `storage.objects.get` and a scoped `iam.serviceAccounts.signBlob` signing path |
+| Public exposure controls | PASS | Uniform bucket-level access disables ACL grants; Public Access Prevention blocks public IAM/ACL grants, but does not disable signed URLs |
+| Resumable upload security | PASS WITH SESSION LIFETIME CORRECTION | A session URI is a bearer credential and can last one week; the 60-minute target applies only to an initiation authorization, not the session itself |
+| Versioning and soft delete | PASS WITH RETENTION CAVEAT | Versioning preserves noncurrent generations; soft delete is separately enabled by default for supported buckets with a seven-day default, but neither is a locked retention policy |
+| Audit visibility | PASS WITH ENABLEMENT ACTION | Data Access logs for object reads/writes must be explicitly enabled; Admin Activity logs are on by default |
+| Budget coverage | PASS WITH SCOPE CORRECTION | Scope the budget to the dedicated Preview project without a Cloud Storage-only filter; spend caps currently list Gemini API, Agent Platform, Cloud Run, and Cloud Run functions, not Cloud Storage |
+
+**Document-level technical validation: PASS.** This does not constitute a live configuration test, a formal security sign-off, legal approval, or authorization to provision resources.
+
+## 11. Acceptance criteria for Phase 4.9.8
 
 - [x] Define the Preview GCS region, privacy baseline, and separation from Production.
 - [x] Define least-privilege IAM roles and prohibit broad runtime storage roles.
@@ -201,12 +219,13 @@ Before a later provisioning checkpoint can begin, all of the following must be r
 - [x] Address encryption, audit visibility, versioning, soft delete, lifecycle, retention lock, takedown, and recovery.
 - [x] Propose a monthly cost ceiling and distinguish budget alerts from a real spend cap.
 - [x] Keep the checkpoint documentation-only and Preview-scoped.
+- [x] Complete document-level technical validation against current official GCS IAM, precondition, signed URL, resumable upload, access-control, versioning, soft-delete, audit-log, and billing documentation (2026-12-07).
 - [x] Owner approval of the USD $25/month GCS workload ceiling and proposed Preview intake quotas (2026-12-07).
 - [ ] Legal/rights confirmation of region, soft-delete, retention, and takedown rules.
 - [ ] Security approval of IAM and audit design.
 - [ ] Separate provisioning checkpoint and tested implementation.
 
-**Checkpoint result: OWNER BUDGET/INTAKE APPROVAL RECORDED; LEGAL + SECURITY APPROVAL PENDING; PROVISIONING BLOCKED.**
+**Checkpoint result: DOCUMENT-LEVEL TECHNICAL VALIDATION PASS; OWNER BUDGET/INTAKE APPROVAL RECORDED; FORMAL SECURITY + LEGAL APPROVAL PENDING; PROVISIONING BLOCKED.**
 
 ## 11. Official references
 
@@ -214,15 +233,22 @@ Before a later provisioning checkpoint can begin, all of the following must be r
 - [Bucket locations](https://cloud.google.com/storage/docs/locations)
 - [Uniform bucket-level access](https://cloud.google.com/storage/docs/uniform-bucket-level-access)
 - [Public access prevention](https://cloud.google.com/storage/docs/public-access-prevention)
-- [Cloud Storage IAM roles](https://cloud.google.com/storage/docs/access-control/iam-roles)
+- [Cloud Storage IAM roles and permissions](https://cloud.google.com/iam/docs/roles-permissions/storage)
+- [V4 signing process with Cloud Storage tools](https://cloud.google.com/storage/docs/access-control/signing-urls-with-helpers)
+- [Service account credentials and signing permissions](https://cloud.google.com/iam/docs/service-account-creds)
 - [Data encryption options](https://cloud.google.com/storage/docs/encryption)
 - [Customer-managed encryption keys](https://cloud.google.com/storage/docs/encryption/customer-managed-keys)
 
 ### Object integrity, recovery, retention, and lifecycle
 - [Object Versioning](https://cloud.google.com/storage/docs/object-versioning)
+- [Request preconditions, including generation-match 0](https://cloud.google.com/storage/docs/request-preconditions)
+- [XML API generation query parameter](https://cloud.google.com/storage/docs/xml-api/reference-headers)
+- [Signed URLs](https://cloud.google.com/storage/docs/access-control/signed-urls)
+- [Resumable uploads and session URIs](https://cloud.google.com/storage/docs/resumable-uploads)
 - [Soft delete](https://cloud.google.com/storage/docs/soft-delete)
 - [Bucket Lock and retention policies](https://cloud.google.com/storage/docs/bucket-lock)
 - [Object Lifecycle Management](https://cloud.google.com/storage/docs/lifecycle)
+- [Cloud Audit Logs for Cloud Storage](https://cloud.google.com/storage/docs/audit-logging)
 
 ### Billing and cost controls
 - [Cloud Storage pricing](https://cloud.google.com/storage/pricing)
