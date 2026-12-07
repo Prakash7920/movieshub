@@ -2,7 +2,7 @@
 
 ## Status
 
-**IN PROGRESS — isolated implementation and synthetic tests only.**
+**PASS — isolated implementation and synthetic tests verified on 2026-12-07.**
 
 This checkpoint implements the reusable 5 GiB source-byte guard and proves its behavior with in-memory synthetic streams. It does not connect to GCS, Mux, a database, a live intake route, or any real media.
 
@@ -32,6 +32,14 @@ The Node test suite covers:
 7. A single oversized chunk.
 8. Empty-stream and invalid-limit behavior.
 
+## Verification evidence
+
+- PR: https://github.com/Prakash7920/movieshub/pull/26
+- GitHub Actions run: https://github.com/Prakash7920/movieshub/actions/runs/47753344280
+- Result: 10 tests passed, 0 failed; Prisma Client generation passed; TypeScript typecheck passed.
+- Vercel Preview status: SUCCESS.
+- Verified head commit: `1c06bfc51c81fdc81737a6b59e434a51a310e598`.
+
 ## Explicitly out of scope
 
 - No GCP bucket or service account provisioning.
@@ -46,9 +54,9 @@ After this unit-level checkpoint passes, review integration into a dedicated upl
 
 ## Acceptance criteria
 
-- [ ] 5 GiB byte-limit utility added without buffering the full source.
-- [ ] Declared-length validation rejects oversized and malformed values.
-- [ ] Streamed-byte validation rejects overflow and cancels upstream.
-- [ ] Synthetic unit tests pass.
-- [ ] Typecheck passes.
-- [ ] No cloud, database, deployment, or Production changes.
+- [x] 5 GiB byte-limit utility added without buffering the full source.
+- [x] Declared-length validation rejects oversized and malformed values.
+- [x] Streamed-byte validation rejects overflow and cancels upstream.
+- [x] Synthetic unit tests pass — 10/10 passed in GitHub Actions.
+- [x] Typecheck passes in GitHub Actions.
+- [x] No GCP resources, database, media upload, or Production resources were created or changed. Vercel PR Preview validation ran successfully.
