@@ -272,6 +272,17 @@ No merge, cloud provisioning, service-account creation, bucket configuration, si
 
 **Checkpoint result: TECHNICAL DOCUMENTATION PASS; INDEPENDENT SECURITY DESIGN REVIEW APPROVED; LEGAL/RIGHTS CONFIRMATION AND IMPLEMENTATION TESTS PENDING; PROVISIONING BLOCKED.**
 
+
+## 14. Phase 4.9.8.4 — legal/rights review readiness
+
+**Prepared:** 2026-12-07  
+**Result:** Review package prepared; authorized legal/rights approval remains pending.
+
+The separate [Preview Legal and Rights Review Pack](./phase-4-9-8-4-legal-rights-review.md) defines per-work/version evidence, rights-grant scope, provider/location review, Mux processing-chain questions, retention/soft-delete/takedown decisions, UploadIntent rights-gate requirements, negative tests, and the required authorized approval record.
+
+This package is a checklist, not legal advice or sign-off. No title, sourceVersionId, test asset, territory, licence term, provider-processing use, or real-media upload is cleared by preparing it. A qualified legal reviewer and authorized rights owner must complete and sign the required decisions. GCP provisioning and real-media upload remain blocked.
+
+
 ## 13. Official references
 
 ### Cloud Storage security and identity
