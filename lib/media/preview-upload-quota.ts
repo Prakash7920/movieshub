@@ -449,7 +449,7 @@ export async function expireExpiredPreviewUploadIntents(
       >(Prisma.sql`
         SELECT "id", "expectedBytes", "transferredBytes", "monthKey"
         FROM "UploadIntent"
-        WHERE "status" = ${UploadIntentStatus.ACTIVE}
+        WHERE "status" = ${UploadIntentStatus.ACTIVE}::"UploadIntentStatus"
           AND "leaseExpiresAt" <= ${now}
         ORDER BY "leaseExpiresAt" ASC, "id" ASC
         LIMIT ${limit}
