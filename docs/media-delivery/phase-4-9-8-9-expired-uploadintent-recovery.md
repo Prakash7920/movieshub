@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implementation pending isolated CI and independent review.** This checkpoint adds a recoverable lease and a database-backed expiry service. It does not add a public upload route, provider adapter, scheduled cloud job, or enable real-media intake.
+**PASS — implementation and isolated CI verified on 2026-12-07; independent review required.** This checkpoint adds a recoverable lease and a database-backed expiry service. It does not add a public upload route, provider adapter, scheduled cloud job, or enable real-media intake.
 
 ## Lease and progress model
 
@@ -27,19 +27,28 @@ No periodic scheduler is wired in this checkpoint. The recovery function is a se
 
 ## Verification
 
-`npm run test:media-expiry` runs against the isolated PostgreSQL 16 CI service. It covers lease creation, monotonic checkpoints, lease renewal, the expiry boundary, durable progress accounting, concurrent retry, bounded batch draining, and invalid limits. Existing quota, intake, streaming, Prisma and TypeScript checks remain in the same validation gate.
+`npm run test:media-expiry` ran against the isolated PostgreSQL 16 CI service and passed all 6 tests. It covers lease creation, monotonic checkpoints, lease renewal, the expiry boundary, durable progress accounting, concurrent retry, bounded batch draining, and invalid limits. Existing quota tests passed 11/11; intake tests passed 11/11; streaming regression tests passed 10/10. Prisma validation and Client generation, all migrations on disposable PostgreSQL 16, TypeScript and the Vercel build all passed.
+
+## Verification evidence
+
+- PR #29: https://github.com/Prakash7920/movieshub/pull/29
+- Verified head before this documentation-only evidence update: `9b18df7d69d20d153cdb3fcb00afe375edb4222a`.
+- Preview quota + intake + expiry validation: https://github.com/Prakash7920/movieshub/actions/runs/47759896004 — SUCCESS.
+- Streaming regression validation: https://github.com/Prakash7920/movieshub/actions/runs/47759895994 — SUCCESS.
+- Vercel build validation: https://github.com/Prakash7920/movieshub/actions/runs/47759895981 — SUCCESS; Vercel commit status SUCCESS.
+- Branch-push quota + intake + expiry validation: https://github.com/Prakash7920/movieshub/actions/runs/47759889739 — SUCCESS.
 
 ## Acceptance criteria
 
-- [ ] New reservations receive a 15-minute lease.
-- [ ] Stream activity persists monotonic progress checkpoints and renews the lease.
-- [ ] Expired leases cannot be renewed.
-- [ ] Recovery expires only ACTIVE intents whose lease is due.
-- [ ] Recovery releases active slots and live reservations exactly once.
-- [ ] Monthly intake retains only durable transferred-byte checkpoints; intent count remains charged.
-- [ ] Concurrent and repeated recovery invocations are idempotent.
-- [ ] Recovery batch size is bounded to 100.
-- [ ] Isolated PostgreSQL migration, quota/intake/expiry tests, Prisma validation/generation, and TypeScript pass.
-- [ ] No scheduler, public upload route, cloud resource, connected database or Production change is made.
+- [x] New reservations receive a 15-minute lease.
+- [x] Stream activity persists monotonic progress checkpoints and renews the lease.
+- [x] Expired leases cannot be renewed.
+- [x] Recovery expires only ACTIVE intents whose lease is due.
+- [x] Recovery releases active slots and live reservations exactly once.
+- [x] Monthly intake retains only durable transferred-byte checkpoints; intent count remains charged.
+- [x] Concurrent and repeated recovery invocations are idempotent.
+- [x] Recovery batch size is bounded to 100.
+- [x] Isolated PostgreSQL migration, quota/intake/expiry tests, Prisma validation/generation, TypeScript and Vercel build pass.
+- [x] No scheduler, public upload route, cloud resource, connected database or Production change is made.
 
-**Checkpoint result: PENDING CI + INDEPENDENT REVIEW.**
+**Checkpoint result: TECHNICAL PASS — INDEPENDENT REVIEW REQUIRED. The recovery service is not scheduled yet; scheduler integration remains a separate Preview-only checkpoint.**
