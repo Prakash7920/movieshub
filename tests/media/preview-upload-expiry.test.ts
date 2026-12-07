@@ -197,7 +197,6 @@ test("recovery batches are bounded and drain remaining expired intents on retry"
   const intents = await Promise.all([
     createIntent(2n),
     createIntent(3n),
-    createIntent(4n),
   ]);
   const expiryTime = new Date(
     FIXED_NOW.getTime() + PREVIEW_UPLOAD_INTENT_LEASE_MS,
@@ -207,10 +206,12 @@ test("recovery batches are bounded and drain remaining expired intents on retry"
     now: expiryTime,
     limit: 2,
   });
+  const thirdIntent = await createIntent(4n);
   const second = await expireExpiredPreviewUploadIntents(prisma, {
     now: expiryTime,
     limit: 2,
   });
+  intents.push(thirdIntent);
 
   assert.equal(first.expiredCount, 2);
   assert.equal(second.expiredCount, 1);
