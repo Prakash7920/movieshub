@@ -1,0 +1,51 @@
+name: Media stream limits validation
+
+on:
+  pull_request:
+    paths:
+      - "lib/media/**"
+      - "tests/media/**"
+      - "package.json"
+      - ".github/workflows/media-stream-limits.yml"
+  push:
+    branches:
+      - phase-4-9-8-6-streaming-size-guard
+    paths:
+      - "lib/media/**"
+      - "tests/media/**"
+      - "package.json"
+      - ".github/workflows/media-stream-limits.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  media-stream-limits:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/movieshub
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/movieshub
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/movieshub
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/movieshub
+        run: npx prisma generate
+
+      - name: Run synthetic stream-limit tests
+        run: npm run test:media-limits
+
+      - name: Type check
+        run: npm run typecheck
