@@ -258,10 +258,11 @@ export async function finalizePreviewUploadIntent(
           id: string;
           status: UploadIntentStatus;
           expectedBytes: bigint;
+          transferredBytes: bigint;
           monthKey: string;
         }>
       >(Prisma.sql`
-        SELECT "id", "status", "expectedBytes", "monthKey"
+        SELECT "id", "status", "expectedBytes", "transferredBytes", "monthKey"
         FROM "UploadIntent"
         WHERE "id" = ${input.intentId}
         FOR UPDATE
@@ -274,6 +275,11 @@ export async function finalizePreviewUploadIntent(
       const intent = intentRows[0];
       if (intent.status !== UploadIntentStatus.ACTIVE) {
         throw new PreviewUploadIntentStateError();
+      }
+      if (input.transferredBytes < intent.transferredBytes) {
+        throw new InvalidPreviewUploadIntentError(
+          "Final transferredBytes cannot be below the last durable progress checkpoint.",
+        );
       }
       if (input.transferredBytes > intent.expectedBytes) {
         throw new InvalidPreviewUploadIntentError(
@@ -349,7 +355,9 @@ export async function recordPreviewUploadIntentProgress(
 
   return client.$transaction(
     async (tx) => {
-      await lockProjectQuota(tx);
+      // This progress-only operation never requests the project quota lock.
+      // Recovery/finalization may hold that lock while waiting for this row,
+      // so not acquiring it here avoids a reverse lock dependency.
       const rows = await tx.$queryRaw<
         Array<{
           id: string;
