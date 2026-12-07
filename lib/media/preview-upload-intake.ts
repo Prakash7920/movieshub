@@ -4,14 +4,13 @@ import {
   finalizePreviewUploadIntent,
   MAX_PREVIEW_SOURCE_BYTES,
   reservePreviewUploadIntent,
-} from "@/lib/media/preview-upload-quota";
+} from "./preview-upload-quota";
 import {
   assertDeclaredContentLengthWithinLimit,
   enforceReadableStreamByteLimit,
-  InvalidContentLengthError,
   MAX_SOURCE_BYTES,
   UploadTooLargeError,
-} from "@/lib/media/stream-limits";
+} from "./stream-limits";
 
 export class PreviewUploadUnauthorizedError extends Error {
   readonly code = "PREVIEW_UPLOAD_UNAUTHORIZED";
@@ -204,7 +203,10 @@ export async function runPreviewUploadIntake(
   if (input.expectedBytes <= 0n) {
     throw new RangeError("expectedBytes must be greater than zero.");
   }
-  if (input.expectedBytes > MAX_PREVIEW_SOURCE_BYTES || input.expectedBytes > BigInt(MAX_SOURCE_BYTES)) {
+  if (
+    input.expectedBytes > MAX_PREVIEW_SOURCE_BYTES ||
+    input.expectedBytes > BigInt(MAX_SOURCE_BYTES)
+  ) {
     throw new UploadTooLargeError(MAX_SOURCE_BYTES, {
       declaredBytes: input.expectedBytes.toString(),
     });
@@ -291,9 +293,11 @@ export async function runPreviewUploadIntake(
     throw intakeError;
   } finally {
     if (observed && !observed.ended) {
-      await observed.cancel("Preview intake finished before stream completion").catch(() => {
-        // Preserve the original intake or finalization result.
-      });
+      await observed
+        .cancel("Preview intake finished before stream completion")
+        .catch(() => {
+          // Preserve the original intake or finalization result.
+        });
     }
   }
 }
