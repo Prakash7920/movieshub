@@ -20,7 +20,8 @@ permissions:
   contents: read
 
 jobs:
-  media-stream-limits:
+  validate:
+    name: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
