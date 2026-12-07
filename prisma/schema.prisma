@@ -393,6 +393,7 @@ model UploadIntent {
   status          UploadIntentStatus @default(ACTIVE)
   expectedBytes   BigInt
   transferredBytes BigInt            @default(0)
+  leaseExpiresAt  DateTime
   monthKey        String
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
@@ -401,5 +402,6 @@ model UploadIntent {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([status, leaseExpiresAt])
   @@index([monthKey])
 }
