@@ -2,7 +2,7 @@
 
 ## Status
 
-**Implementation prepared — isolated CI verification pending.** This is a provider-agnostic server-side orchestration primitive. It does not expose an HTTP upload route or enable real-media intake.
+**PASS — provider-agnostic orchestration core and synthetic isolated CI verified on 2026-12-07.** This is a provider-agnostic server-side orchestration primitive. It does not expose an HTTP upload route or enable real-media intake.
 
 ## Scope and flow
 
@@ -40,13 +40,25 @@ The dedicated `npm run test:media-intake` suite exercises:
 
 The quota workflow deploys migrations only to its disposable PostgreSQL 16 service, then runs existing quota tests, the new orchestration tests, and TypeScript checks. No Neon, Preview database, Production database, GCP, Mux, or media provider is used.
 
+## Verification evidence
+
+- PR: https://github.com/Prakash7920/movieshub/pull/28
+- Verified latest head: `3ff952665fb6aee46453a625c8db347345e165d6`.
+- Preview UploadIntent quota + intake GitHub Actions run: https://github.com/Prakash7920/movieshub/actions/runs/47758374156 — existing quota tests 11/11; new intake orchestration tests 11/11; 0 failures; Prisma schema validation/client generation; all three migrations applied to disposable PostgreSQL 16; TypeScript passed.
+- Streaming regression GitHub Actions run: https://github.com/Prakash7920/movieshub/actions/runs/47758374179 — 10/10 tests passed; TypeScript passed.
+- Vercel build validation: https://github.com/Prakash7920/movieshub/actions/runs/47758374273 — SUCCESS.
+- Vercel Preview status: SUCCESS.
+
 ## Acceptance criteria
 
-- [ ] Trusted session and active-user checks pass.
-- [ ] UploadIntent reservation precedes sink consumption.
-- [ ] 5 GiB and reserved-byte streaming caps reject overflow without forwarding the over-limit chunk.
-- [ ] Successful complete streams finalize exactly once as COMPLETED.
-- [ ] Failure paths cancel unfinished streams and finalize actual transferred bytes as FAILED.
-- [ ] Existing quota and stream-limit regression tests remain green.
-- [ ] Prisma schema and migrations validate on isolated PostgreSQL 16; TypeScript passes.
-- [ ] No public intake route, cloud resource, provider integration, connected database migration, real-media upload, or Production change.
+- [x] Trusted session identity, active-user, deleted-user and banned-user checks pass before quota reservation.
+- [x] UploadIntent reservation precedes sink consumption.
+- [x] 5 GiB and reserved-byte streaming caps reject overflow and cancel upstream without forwarding the over-limit chunk.
+- [x] Successful complete streams finalize as COMPLETED only after exact byte-count verification.
+- [x] Failure paths cancel unfinished streams and finalize actual transferred bytes as FAILED, releasing active/live reservations.
+- [x] Existing quota (11/11) and stream-limit (10/10) regression tests remain green.
+- [x] New intake orchestration tests pass (11/11).
+- [x] Prisma schema and all migrations validate/apply on isolated PostgreSQL 16; Prisma Client generation and TypeScript pass.
+- [x] No public intake route, cloud resource, provider integration, connected database migration, real-media upload, or Production change.
+
+**Checkpoint result: TECHNICAL ORCHESTRATION PASS — REVIEW REQUIRED; PUBLIC INTAKE, PROVIDER PROVISIONING AND REAL-MEDIA INTAKE REMAIN BLOCKED.**
