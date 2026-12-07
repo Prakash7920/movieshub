@@ -1,6 +1,6 @@
 # Phase 4.9.8 — GCS Preview Bucket Security Policy and Cost Ceiling
 
-**Status:** Owner budget/intake approval recorded; document-level GCS technical validation PASS; Phase 4.9.8.3 security design assessment CONDITIONAL; independent security and legal approval required before provisioning  
+**Status:** Owner budget/intake approval recorded; document-level GCS technical validation PASS; independent security design review APPROVED on 2026-12-07; legal/rights confirmation and implementation tests remain pending; provisioning BLOCKED  
 **Date:** 2026-12-07  
 **Provider decision:** Google Cloud Storage Standard, `asia-south1` (Mumbai), per Phase 4.9.7 owner decision  
 **Scope:** Preview source-staging policy only  
@@ -185,7 +185,7 @@ The following gates remain open before provisioning or real-media upload:
 - [x] Owner approved the USD $25/month GCS workload ceiling and proposed Preview intake quotas on 2026-12-07 (policy approval only; no billing resource created).
 - [ ] Legal/rights owner confirms Mumbai location suitability and source retention/takedown requirements.
 - [ ] Owner approves the initial soft-delete duration and confirms whether it conflicts with takedown obligations.
-- [ ] Security review approves the bucket IAM matrix, identity separation, public access prevention, and audit logging.
+- [x] Independent security reviewer approved the documented bucket IAM matrix, identity separation, public access prevention, audit logging, and `signBlob` residual-risk treatment on 2026-12-07 (PR #24 review; design approval only, not live-configuration verification).
 - [ ] Synthetic or rights-cleared test asset and Mux ingest test plan are identified.
 - [ ] Upload limits, generation-pinned reads, SHA-256 verification, URL lifetimes, and takedown flow have explicit acceptance tests.
 - [ ] Actual Google Cloud and Mux costs are calculated separately; the GCS budget notification recipients and pause operator are identified.
@@ -217,7 +217,7 @@ The following gates remain open before provisioning or real-media upload:
 **Review date:** 2026-12-07  
 **Review scope:** The written Preview GCS security policy and its documented trust boundaries only.  
 **Evidence reviewed:** Current official Google Cloud documentation linked in Section 13, the Phase 4.9.7 provider decision, and the Phase 4.9.8.2 technical validation record.  
-**Reviewer status:** Assistant-prepared design assessment. No independent human security approver has been identified or recorded.  
+**Reviewer status:** Assistant-prepared design assessment plus independent human review: **APPROVED** by GitHub reviewer `Prakash79200-M` on 2026-12-07 at 04:33:20 UTC, against reviewed commit `5f70f7dcb694eaecb6e2a5c07d35ad06bf1121b0`. [Review record](https://github.com/Prakash7920/movieshub/pull/24#pullrequestreview-6215677823). The submitted review body was empty; the approval is recorded as approval of this documented design, not as evidence of live implementation tests.  
 **Live configuration tested:** No. No GCS bucket, service account, project policy, audit sink, or billing budget exists in this checkpoint.
 
 ### 11.1 Security control assessment
@@ -228,7 +228,7 @@ The following gates remain open before provisioning or real-media upload:
 | Upload identity | PASS — design | Use `roles/storage.objectCreator` only for the upload identity. Keep create-only writes on the JSON API with `ifGenerationMatch=0`; permanently never reuse object names. |
 | Source integrity and lineage | PASS — design | Trusted full-file SHA-256 plus exact GCS `generation` bound to one immutable `sourceVersionId`. |
 | Verification identity | PASS — design | Separate read-only verification identity with `storage.objects.get`; no URL-signing permission. |
-| URL-signing identity | CONDITIONAL — residual privilege | `iam.serviceAccounts.signBlob` can sign arbitrary payloads, including JWTs, and can support token creation. Isolate the caller and signing service account as specified in Section 3; independent reviewer must accept this capability. |
+| URL-signing identity | APPROVED — design; implementation verification pending | Independent reviewer approved the documented treatment of the `iam.serviceAccounts.signBlob` residual capability. During the later provisioning checkpoint, verify the exact custom role, single-service-account scope, source-bucket read-only permissions, and absence of downloaded keys or unrelated privileges. |
 | Signed URL exposure | CONDITIONAL — bearer risk | A generation-pinned V4 GET is narrowly scoped but remains usable by anyone holding it until expiry. Keep the 60-minute target, never log or persist the URL, and test the actual Mux fetch window. |
 | Resumable upload session | CONDITIONAL — bearer risk | The session URI is an upload credential valid for up to one week. Do not treat it as a 60-minute token; minimize its exposure and cancel abandoned sessions. |
 | Upload size and spend abuse | BLOCKED — implementation proof required | A 5 GiB post-upload check is not enough. Prove hard in-transfer size enforcement and server-side quota/rate checks before enabling real uploads. |
@@ -238,7 +238,7 @@ The following gates remain open before provisioning or real-media upload:
 
 ### 11.2 Required security conditions before provisioning
 
-1. **Independent signer privilege review:** Security approver must review the exact custom IAM role, the `signBlob` grant on the dedicated signing service account, its source-bucket read scope, and the absence of other permissions. The signer must not use downloaded service-account keys.
+1. **Provisioning-time signer IAM verification:** The documented signer privilege design has independent approval (PR #24). Before enabling signing in a provisioned Preview environment, verify the actual custom IAM role, the `signBlob` grant on exactly one dedicated signing service account, its source-bucket read scope, the absence of unrelated permissions, and that no downloaded service-account keys are used.
 2. **Upload byte-limit proof:** Test a transfer that reaches the 5 GiB threshold and confirm the transfer is actually stopped before additional bytes are accepted. Test retry/resume behavior, abandoned session cancellation, monthly intake and concurrent UploadIntent limits.
 3. **Signed URL proof:** Generate a V4 GET for a non-production synthetic object, include its exact `generation` in the signed query, verify the correct version is returned, and verify altered generation/query values fail. Confirm 60-minute expiry and the Mux fetch path.
 4. **Audit proof:** Confirm GCS object `DATA_READ`/`DATA_WRITE` audit records and the URL-signing call are visible to the designated security operator. Confirm no signed URL or resumable session URI is written to logs.
@@ -248,11 +248,11 @@ The following gates remain open before provisioning or real-media upload:
 
 ### 11.3 Review disposition
 
-**Security design assessment: CONDITIONAL — NOT FORMALLY APPROVED FOR PROVISIONING.**
+**Independent security design review: APPROVED — 2026-12-07. GCP PROVISIONING: NOT CLEARED.**
 
-The documented baseline is suitable to proceed to an independent security review, but the `signBlob` residual privilege and the unproven in-transfer upload-size enforcement are material gates. The review cannot be marked formally approved by this assistant-generated document assessment. An independent authorized security approver must record acceptance of the signing privilege and verify the implementation evidence. Legal/rights approval remains separate.
+The independent GitHub review by `Prakash79200-M` approved this documented Preview design on commit `5f70f7dcb694eaecb6e2a5c07d35ad06bf1121b0` ([review record](https://github.com/Prakash7920/movieshub/pull/24#pullrequestreview-6215677823)). This satisfies the independent approval gate for the written IAM/trust-boundary design, including the documented `signBlob` residual risk. It does not verify a live GCP configuration or complete the required implementation tests. In-transfer upload-size enforcement, generation-pinned signed GET/tamper/expiry tests, audit-log verification, public-access negative tests, recovery/takedown tabletop, and legal/rights confirmation remain open. GCP provisioning and real-media upload remain blocked pending those separate gates.
 
-No PR approval, merge, cloud provisioning, service-account creation, bucket configuration, signed URL, media upload, Mux asset, or Production change is performed by this assessment.
+No merge, cloud provisioning, service-account creation, bucket configuration, signed URL, media upload, Mux asset, database, deployment, or Production change is performed by this review-record update.
 
 ## 12. Acceptance criteria for Phase 4.9.8
 
@@ -267,10 +267,10 @@ No PR approval, merge, cloud provisioning, service-account creation, bucket conf
 - [x] Complete assistant-prepared security design assessment and record residual risks/approval conditions (2026-12-07).
 - [x] Owner approval of the USD $25/month GCS workload ceiling and proposed Preview intake quotas (2026-12-07).
 - [ ] Legal/rights confirmation of region, soft-delete, retention, and takedown rules.
-- [ ] Security approval of IAM and audit design.
+- [x] Independent security approval of the documented IAM and audit design recorded on 2026-12-07 (PR #24; no live configuration tested).
 - [ ] Separate provisioning checkpoint and tested implementation.
 
-**Checkpoint result: TECHNICAL DOCUMENTATION PASS; SECURITY DESIGN ASSESSMENT CONDITIONAL; INDEPENDENT FORMAL SECURITY + LEGAL APPROVAL PENDING; PROVISIONING BLOCKED.**
+**Checkpoint result: TECHNICAL DOCUMENTATION PASS; INDEPENDENT SECURITY DESIGN REVIEW APPROVED; LEGAL/RIGHTS CONFIRMATION AND IMPLEMENTATION TESTS PENDING; PROVISIONING BLOCKED.**
 
 ## 13. Official references
 
