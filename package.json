@@ -15,7 +15,8 @@
     "prisma:seed-catalogue": "tsx prisma/seed-catalogue.ts",
     "test:media-limits": "node --import tsx --test tests/media/stream-limits.test.ts",
     "test:media-quota": "node --import tsx --test tests/media/preview-upload-quota.test.ts",
-    "test:media-intake": "node --import tsx --test tests/media/preview-upload-intake.test.ts"
+    "test:media-intake": "node --import tsx --test tests/media/preview-upload-intake.test.ts",
+    "test:media-expiry": "node --import tsx --test tests/media/preview-upload-expiry.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.4.2",
