@@ -1,0 +1,64 @@
+name: NexaFilm Video Platform CI
+
+on:
+  push:
+    branches: [main, "rebuild/youtube-style-video-platform"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nexafilm_video_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexafilm_video_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nexafilm_video_test
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/nexafilm_video_test
+      NEXTAUTH_SECRET: ci-only-secret-value-with-more-than-32-characters
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      RATE_LIMIT_SECRET: ci-only-rate-limit-secret-value-with-more-than-32-characters
+      DEMO_MODE: "false"
+      NEXAFILM_UPLOAD_DB_TESTS: "true"
+      NEXAFILM_PLAYBACK_DB_TESTS: "true"
+      NEXAFILM_PLAYBACK_CONTEXT_DB_TESTS: "true"
+      NEXAFILM_PLAYBACK_WRITE_DB_TESTS: "true"
+      NEXAFILM_SHARE_CREDENTIAL_DB_TESTS: "true"
+      NEXAFILM_ASSET_LINEAGE_DB_TESTS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Validate video-platform Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma Client
+        run: npx prisma generate
+      - name: Apply fresh video-platform migrations to disposable CI database
+        run: npx prisma migrate deploy
+      - name: Confirm Prisma reports database up to date
+        run: npx prisma migrate status
+      - name: Unit tests
+        run: npm test
+      - name: Type check
+        run: npm run typecheck
+      - name: Build Next.js application
+        run: npm run build

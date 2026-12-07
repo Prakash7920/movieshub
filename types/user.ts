@@ -1,13 +1,14 @@
-export type MovieListItem = {
+export type ChannelSummary = { id: string; handle: string; name: string; avatarUrl?: string };
+
+export type VideoSummary = {
   id: string;
-  slug: string;
-  titleEn: string;
-  titleTa: string;
-  posterUrl: string;
-  rating: number;
-  movieType: "FREE" | "PREMIUM";
-  genre: string;
-  language: "ta" | "en";
+  title: string;
+  description: string;
+  channel: ChannelSummary;
+  durationSeconds?: number;
+  publishedAt?: string;
+  visibility: "PUBLIC" | "UNLISTED" | "PRIVATE";
+  format: "STANDARD" | "SHORT";
 };
 
 export type UserProfile = {
@@ -16,22 +17,4 @@ export type UserProfile = {
   email: string;
   avatarUrl?: string;
   languagePreference: "en" | "ta";
-  subscriptionStatus: "Free" | "Premium";
-};
-
-export type WatchlistEntry = {
-  id: string;
-  movieId: string;
-  title: string;
-  posterUrl: string;
-  addedAt: string;
-};
-
-export type WatchHistoryEntry = {
-  id: string;
-  movieId: string;
-  title: string;
-  posterUrl: string;
-  progress: number;
-  lastWatchedAt: string;
 };

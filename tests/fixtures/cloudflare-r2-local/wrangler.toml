@@ -1,0 +1,16 @@
+name = "nexafilm-phase3-r2-local-proof"
+main = "src/index.ts"
+compatibility_date = "2026-12-04"
+workers_dev = false
+preview_urls = false
+
+# No account_id, no remote binding, and no production configuration.
+# Without remote=true, wrangler dev uses Miniflare's local R2 simulation.
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "nexafilm-phase3-local-proof-only"
+
+[vars]
+PROOF_LOCAL_ONLY = "1"
+PROOF_ADMIN_TOKEN = "local-proof-admin-token-never-use-in-production"
+PROOF_SIGNING_SECRET = "local-proof-signing-secret-never-use-in-production"
